@@ -36,8 +36,8 @@ import com.example.metchu.ui.theme.Type
 
 /**
  * Logging in, or signing up with the link under the button, with a username and password in one box;
- * or with Google ([onGoogle] is null when this build has no Google client ID). [error] takes
- * the place of the line under the box.
+ * or with Google ([onGoogle] is null when this build has no Google client ID). [error] shows in
+ * yellow under the line below the box (the sign-up rules), which stays.
  */
 @Composable
 fun LoginScreen(
@@ -71,11 +71,8 @@ fun LoginScreen(
                     )
                 }
             }
-            if (error != null) {
-                Text(stringResource(error), Modifier.testTag("accountError"), style = Type.Caption, color = Palette.Text)
-            } else {
-                Text(stringResource(if (signUp) R.string.account_rules else R.string.account_why), style = Type.Caption)
-            }
+            Text(stringResource(if (signUp) R.string.account_rules else R.string.account_why), style = Type.Caption)
+            if (error != null) Text(stringResource(error), Modifier.testTag("accountError"), style = Type.Caption, color = Palette.Accent)
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             MetchuButton(
@@ -119,7 +116,7 @@ fun AccountScreen(account: Account, @StringRes error: Int?, onLinkGoogle: (() ->
                 chevron = link != null, divider = false, onClick = link
             )
         }
-        if (error != null) Text(stringResource(error), Modifier.testTag("accountError"), style = Type.Caption, color = Palette.Text)
+        if (error != null) Text(stringResource(error), Modifier.testTag("accountError"), style = Type.Caption, color = Palette.Accent)
         ListBox {
             ListRow(stringResource(R.string.account_log_out), Modifier.testTag("accountLogOut"), divider = false, onClick = onLogOut)
         }
