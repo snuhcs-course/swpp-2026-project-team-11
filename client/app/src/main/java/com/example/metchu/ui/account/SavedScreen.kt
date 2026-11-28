@@ -23,6 +23,7 @@ import com.example.metchu.ui.common.MetchuButton
 import com.example.metchu.ui.common.Page
 import com.example.metchu.ui.common.Spinner
 import com.example.metchu.ui.common.ThinIcons
+import com.example.metchu.ui.result.placeName
 import com.example.metchu.ui.theme.Palette
 import com.example.metchu.ui.theme.Type
 import java.time.OffsetDateTime
@@ -42,6 +43,16 @@ fun bookmarkRow(bookmark: Bookmark) = SavedRow(bookmark.restaurant, bookmark.add
 /** A history entry's row: the dish, then where and when it was recommended. */
 fun historyRow(entry: HistoryEntry, korean: Boolean, zone: ZoneId = ZoneId.systemDefault()) =
     SavedRow(entry.displayName, "${entry.restaurant} · ${recommendedAt(entry.createdAt, korean, zone) ?: entry.date}")
+
+/** A saved restaurant on its own map: the bar's [title] and the grey [lines] under its name, from [list]. */
+data class SavedPlace(val list: SavedList, val restaurant: String, val title: String, val lines: List<String>)
+
+/** A bookmark's restaurant, named in the bar, with its address when the server knows one. */
+fun bookmarkPlace(bookmark: Bookmark) = SavedPlace(SavedList.BOOKMARKS, bookmark.restaurant, placeName(bookmark.restaurant), listOfNotNull(bookmark.address))
+
+/** A history entry's restaurant under the dish it was recommended for, with its [address] if a bookmark gives one. */
+fun historyPlace(entry: HistoryEntry, address: String?) =
+    SavedPlace(SavedList.HISTORY, entry.restaurant, entry.displayName, listOfNotNull(entry.displayName, address))
 
 /** [createdAt] (the server's ISO time) in [zone], as "26/11/07 오후 1:23" or "11/07/26 1:23 PM"; null if unreadable. */
 fun recommendedAt(createdAt: String, korean: Boolean, zone: ZoneId): String? {

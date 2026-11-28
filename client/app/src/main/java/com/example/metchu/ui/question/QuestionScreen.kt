@@ -34,13 +34,15 @@ import com.example.metchu.ui.common.boldened
  *
  * Once the session holds a dish the question fades and Churi, surprised, names it ([reason]
  * says why next; null while it is being written, which [reasonWriting] says, or when there is
- * none). Continue on the reason opens the map ([onRevealed]); Back goes from the reason to the
- * dish and from the dish to the last question.
+ * none). On the session's [firstResult], when the dish can be turned down, Churi adds where to
+ * find another. Continue on the reason opens the map ([onRevealed]); Back goes from the reason to
+ * the dish and from the dish to the last question.
  */
 @Composable
 fun QuestionScreen(
     session: SessionState,
     loading: Boolean,
+    firstResult: Boolean,
     reason: String?,
     reasonWriting: Boolean,
     onAnswer: (String, Step) -> Unit,
@@ -66,7 +68,10 @@ fun QuestionScreen(
         Phase.ASK, Phase.HUSH -> AnnotatedString(asked?.text.orEmpty())
         Phase.NAME -> boldened(stringResource(R.string.result_intro_dish, stringResource(captionFor(session.meal)), dish), dish)
         Phase.REASON -> if (reasonWriting) AnnotatedString(stringResource(R.string.reason_writing))
-            else boldened(reason ?: stringResource(R.string.result_intro_reason), dish)
+            else {
+                val why = reason ?: stringResource(R.string.result_intro_reason)
+                boldened(if (firstResult && step.type == Step.GUESS) "$why\n${stringResource(R.string.result_more_hint)}" else why, dish)
+            }
     }
     var typed by remember(say) { mutableStateOf(false) }
 

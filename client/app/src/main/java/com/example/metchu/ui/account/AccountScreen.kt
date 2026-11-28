@@ -1,8 +1,11 @@
 package com.example.metchu.ui.account
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -12,9 +15,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.example.metchu.R
@@ -29,7 +35,7 @@ import com.example.metchu.ui.theme.Palette
 import com.example.metchu.ui.theme.Type
 
 /**
- * Logging in, or signing up with the white button, with a username and password in one box;
+ * Logging in, or signing up with the link under the button, with a username and password in one box;
  * or with Google ([onGoogle] is null when this build has no Google client ID). [error] takes
  * the place of the line under the box.
  */
@@ -74,15 +80,20 @@ fun LoginScreen(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             MetchuButton(
                 stringResource(if (signUp) R.string.account_sign_up else R.string.account_log_in), submit,
-                Modifier.padding(bottom = 8.dp).testTag("accountSubmit"), busy = busy
-            )
-            MetchuButton(
-                stringResource(if (signUp) R.string.account_log_in else R.string.account_sign_up),
-                { signUp = !signUp; onModeChange() }, Modifier.testTag("accountSwitch"), kind = ButtonKind.SECONDARY
+                Modifier.testTag("accountSubmit"), busy = busy
             )
             if (onGoogle != null) {
                 MetchuButton(stringResource(R.string.account_google), onGoogle, Modifier.testTag("accountGoogle"), kind = ButtonKind.SECONDARY, enabled = !busy)
             }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 9.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
+            Text(stringResource(if (signUp) R.string.account_have_one else R.string.account_have_none), style = Type.Caption)
+            Text(
+                stringResource(if (signUp) R.string.account_log_in else R.string.account_sign_up),
+                Modifier.clickable(role = Role.Button) { signUp = !signUp; onModeChange() }.testTag("accountSwitch"),
+                style = Type.Caption.copy(textDecoration = TextDecoration.Underline),
+                color = Palette.Text
+            )
         }
     }
 }

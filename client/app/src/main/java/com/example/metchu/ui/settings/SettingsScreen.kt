@@ -29,8 +29,8 @@ import com.example.metchu.ui.common.Page
 import com.example.metchu.ui.common.setLanguage
 import com.example.metchu.ui.theme.Type
 
-/** The settings' pages (Figma 02-settings); every one but [MAIN] goes back to it. */
-enum class SettingsPage { MAIN, LOGIN, ACCOUNT, BOOKMARKS, HISTORY, ALLERGIES, LANGUAGE, DEVELOPER }
+/** The settings' pages (Figma 02-settings); every one but [MAIN] goes back to it, but a saved [PLACE] to its list. */
+enum class SettingsPage { MAIN, LOGIN, ACCOUNT, BOOKMARKS, HISTORY, PLACE, ALLERGIES, LANGUAGE, DEVELOPER }
 
 /** The language the app is showing: Korean, or English for every other locale. */
 @Composable

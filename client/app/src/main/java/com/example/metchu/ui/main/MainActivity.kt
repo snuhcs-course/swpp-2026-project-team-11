@@ -12,6 +12,7 @@ import com.example.metchu.data.repository.AllergyStore
 import com.example.metchu.data.repository.AppContainer
 import com.example.metchu.data.repository.AuthRepository
 import com.example.metchu.data.repository.DeviceAccountStore
+import com.example.metchu.data.repository.PlaceStore
 import com.example.metchu.data.repository.SettingsStore
 import com.example.metchu.ui.account.AccountViewModel
 import com.example.metchu.ui.account.AccountViewModelFactory
@@ -47,9 +48,10 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         val allergies = AllergyStore(this)
         val settings = SettingsStore(this)
+        val places = PlaceStore(this)
         setContent {
             MetchuTheme {
-                MetchuApp(viewModel, group, accounts, AppContainer.google, allergies, settings)
+                MetchuApp(viewModel, group, accounts, AppContainer.google, allergies, settings, places)
             }
         }
     }

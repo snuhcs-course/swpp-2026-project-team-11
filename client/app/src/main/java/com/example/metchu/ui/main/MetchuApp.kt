@@ -39,12 +39,14 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.metchu.BuildConfig
+import com.example.metchu.R
 import com.example.metchu.data.auth.GoogleTokenSource
 import com.example.metchu.data.model.Allergen
 import com.example.metchu.data.model.RoomState
 import com.example.metchu.data.model.SessionState
 import com.example.metchu.data.model.Step
 import com.example.metchu.data.repository.AllergyStore
+import com.example.metchu.data.repository.PlaceStore
 import com.example.metchu.data.repository.Price
 import com.example.metchu.data.repository.SettingsStore
 import com.example.metchu.data.repository.Setup
@@ -54,21 +56,28 @@ import com.example.metchu.ui.account.AccountScreen
 import com.example.metchu.ui.account.AccountViewModel
 import com.example.metchu.ui.account.LoginScreen
 import com.example.metchu.ui.account.SavedList
+import com.example.metchu.ui.account.SavedPlace
 import com.example.metchu.ui.account.SavedScreen
+import com.example.metchu.ui.account.bookmarkPlace
 import com.example.metchu.ui.account.bookmarkRow
+import com.example.metchu.ui.account.historyPlace
 import com.example.metchu.ui.account.historyRow
 import com.example.metchu.ui.common.BoxShape
 import com.example.metchu.ui.common.Motion
 import com.example.metchu.ui.common.followSystemLanguage
 import com.example.metchu.ui.group.CreateRoomScreen
+import com.example.metchu.ui.group.DecideScreen
+import com.example.metchu.ui.group.DecidedScreen
 import com.example.metchu.ui.group.GroupQuestionScreen
 import com.example.metchu.ui.group.GroupResultScreen
 import com.example.metchu.ui.group.GroupViewModel
 import com.example.metchu.ui.group.JoinScreen
-import com.example.metchu.ui.group.LeaveRoomDialog
+import com.example.metchu.ui.group.LeaveRoomScreen
 import com.example.metchu.ui.group.LobbyScreen
 import com.example.metchu.ui.group.NameScreen
 import com.example.metchu.ui.question.QuestionScreen
+import com.example.metchu.ui.result.PlaceScreen
+import com.example.metchu.ui.result.Point
 import com.example.metchu.ui.result.ResultScreen
 import com.example.metchu.ui.settings.AllergySettingsScreen
 import com.example.metchu.ui.settings.DeveloperScreen
@@ -95,9 +104,9 @@ import kotlinx.coroutines.flow.first
  * ways into a room or the settings (whose pages change within). During one: the step's screen.
  * In a group room: the room's stage, ahead of everything else.
  */
-private enum class Screen {
+internal enum class Screen {
     GREETING, LANGUAGE, ALLERGIES, READY, HOME, FILTER, NAME, CREATE, JOIN, SETTINGS,
-    QUESTION, RESULT, UNAVAILABLE, LOBBY, GROUP_QUESTION, GROUP_RESULT
+    QUESTION, RESULT, UNAVAILABLE, LOBBY, GROUP_QUESTION, GROUP_RESULT, GROUP_NONE, GROUP_DECIDED
 }
 
 /** The screens before a session: each fades quickly into the next. */
@@ -111,19 +120,23 @@ private fun quickFade() = fadeIn(tween(180, delayMillis = 90)) togetherWith fade
 /** The least time the filter searches, so a quick first question does not cut Churi short. */
 private const val SEARCH_MIN_MILLIS = 700
 
-/**
- * A result stays on its question screen until Churi has named it: [revealed] holds the solo
- * proposals named so far, [roomRevealed] the room whose restaurants were named.
- */
+/** A result stays on its question screen until Churi has named it: [revealed] holds the solo proposals named so far. */
 private fun screenOf(
-    session: SessionState?, room: RoomState?, setup: Setup, settingsOpen: Boolean, entry: Entry, revealed: Set<String>, roomRevealed: String?
-): Screen = when {
-    room != null -> when (room.status) {
-        RoomState.LOBBY -> Screen.LOBBY
-        RoomState.ASKING -> Screen.GROUP_QUESTION
-        else -> if (room.code == roomRevealed || room.picks.isNullOrEmpty()) Screen.GROUP_RESULT else Screen.GROUP_QUESTION
-    }
-    else -> soloScreenOf(session, setup, settingsOpen, entry, revealed)
+    session: SessionState?, room: RoomState?, roomRevealed: Boolean, announced: Boolean, setup: Setup, settingsOpen: Boolean, entry: Entry, revealed: Set<String>
+): Screen = if (room != null) roomScreenOf(room, roomRevealed, announced) else soloScreenOf(session, setup, settingsOpen, entry, revealed)
+
+/**
+ * The room's screen. A room that ends with no restaurant says so; otherwise its restaurants stay
+ * on the question screen until Churi has named them ([revealed]), and once the host decides every
+ * phone hears it ([announced]) before seeing where.
+ */
+internal fun roomScreenOf(room: RoomState, revealed: Boolean, announced: Boolean): Screen = when {
+    room.status == RoomState.LOBBY -> Screen.LOBBY
+    room.status == RoomState.ASKING -> Screen.GROUP_QUESTION
+    room.picks.isNullOrEmpty() -> Screen.GROUP_NONE
+    !revealed -> Screen.GROUP_QUESTION
+    room.decided != null && !announced -> Screen.GROUP_DECIDED
+    else -> Screen.GROUP_RESULT
 }
 
 private fun soloScreenOf(session: SessionState?, setup: Setup, settingsOpen: Boolean, entry: Entry, revealed: Set<String>): Screen = when (session?.step?.type) {
@@ -153,7 +166,8 @@ fun MetchuApp(
     accounts: AccountViewModel,
     google: GoogleTokenSource,
     allergyStore: AllergyStore,
-    settings: SettingsStore
+    settings: SettingsStore,
+    places: PlaceStore
 ) {
     val session by viewModel.session.observeAsState()
     val loading by viewModel.loading.observeAsState(false)
@@ -197,8 +211,21 @@ fun MetchuApp(
     // Nobody can come back into a room once its questions have started, so leaving one is confirmed.
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     val askToLeave = { if (room?.decided != null) group.leave() else confirmLeave = true }
+    // The pick the host is asked about before deciding, and the room whose decision this phone has heard.
+    var deciding by rememberSaveable { mutableStateOf<Int?>(null) }
+    var announced by rememberSaveable { mutableStateOf<String?>(null) }
     // Once in a room, leaving it comes back home.
-    LaunchedEffect(room != null) { if (room != null) entry = Entry.HOME }
+    LaunchedEffect(room != null) {
+        if (room != null) entry = Entry.HOME else confirmLeave = false
+    }
+    LaunchedEffect(room?.decided, room == null) { if (room?.decided != null || room == null) deciding = null }
+    // Bookmarks and history name only the restaurant, so where each shown one stands is kept.
+    LaunchedEffect(session?.step?.food) {
+        session?.step?.food?.offers?.forEach { if (it.lat != null && it.lng != null) places.remember(it.restaurant, it.lat, it.lng) }
+    }
+    LaunchedEffect(room?.picks?.map { it.restaurant }) {
+        room?.picks?.forEach { if (it.lat != null && it.lng != null) places.remember(it.restaurant, it.lat, it.lng) }
+    }
 
     // The filter searches for a moment even when the first question comes back at once, so
     // Churi gets to say so. Timed as an animation, so it runs on the frame clock that UI tests drive.
@@ -217,7 +244,8 @@ fun MetchuApp(
         }
     }
     val held = holding && session != null
-    val screen = if (held) Screen.FILTER else screenOf(session, room, setup, settingsPage != null, entry, revealed, roomRevealed)
+    val screen = if (held) Screen.FILTER
+    else screenOf(session, room, room?.code == roomRevealed, room?.code == announced, setup, settingsPage != null, entry, revealed)
     // Home from a session's screen; Back from its first step goes to the filter it started from.
     val goHome = { entry = Entry.HOME; viewModel.startOver() }
     // Back to the first launch, signed in as before.
@@ -240,12 +268,12 @@ fun MetchuApp(
             targetState = screen,
             transitionSpec = {
                 when {
-                    // Churi has named the result: its map fades in over Churi.
+                    // Churi has named the result, or the room's decision: its map fades in over Churi.
                     initialState == Screen.QUESTION && targetState == Screen.RESULT ||
-                        initialState == Screen.GROUP_QUESTION && targetState == Screen.GROUP_RESULT ->
+                        initialState in setOf(Screen.GROUP_QUESTION, Screen.GROUP_DECIDED) && targetState == Screen.GROUP_RESULT ->
                         fadeIn(tween(Motion.MAP_FADE_MS)) togetherWith ExitTransition.KeepUntilTransitionsFinished
                     // Leaving a result: its sheet drops, then the map fades out, blurring, over the next screen.
-                    initialState == Screen.RESULT ->
+                    initialState == Screen.RESULT || initialState == Screen.GROUP_RESULT ->
                         (EnterTransition.None togetherWith fadeOut(tween(Motion.MAP_OUT_MS, delayMillis = Motion.SHEET_DOWN_MS)))
                             .apply { targetContentZIndex = -1f }
                     initialState in QuickScreens && targetState in QuickScreens -> quickFade()
@@ -353,13 +381,15 @@ fun MetchuApp(
                         onAllergies = { allergies = it; allergyStore.allergies = it },
                         engine = engine,
                         onEngine = { engine = it; settings.engine = it },
-                        onReset = resetApp
+                        onReset = resetApp,
+                        places = places
                     )
                 }
                 Screen.QUESTION -> if (current != null) {
                     QuestionScreen(
                         session = current,
                         loading = loading,
+                        firstResult = revealed.isEmpty(),
                         reason = reasons[current.step.proposalId],
                         reasonWriting = current.step.proposalId in reasons && reasons[current.step.proposalId] == null,
                         onAnswer = viewModel::answer,
@@ -397,7 +427,26 @@ fun MetchuApp(
                 }
                 Screen.GROUP_RESULT -> room?.let {
                     BackHandler(onBack = askToLeave)
-                    GroupResultScreen(it, roomBusy, onVote = group::vote, onDecide = group::decide, onAnother = group::another, onHome = askToLeave)
+                    GroupResultScreen(
+                        it, roomBusy,
+                        leaving = transition.targetState == EnterExitState.PostExit,
+                        onVote = group::vote,
+                        onDecide = { pick -> deciding = pick },
+                        onAnother = group::another,
+                        onHome = askToLeave
+                    )
+                }
+                Screen.GROUP_NONE -> {
+                    BackHandler(onBack = group::leave)
+                    ProblemScreen(
+                        stringResource(R.string.group_error_unavailable), ProblemButton.HOME,
+                        onButton = group::leave, onBack = group::leave, onHome = group::leave
+                    )
+                }
+                Screen.GROUP_DECIDED -> room?.let {
+                    val heard = { announced = it.code }
+                    BackHandler(onBack = heard)
+                    DecidedScreen(it.picks.orEmpty()[it.decided ?: 0].restaurant, onContinue = heard)
                 }
                 Screen.UNAVAILABLE -> if (current != null) {
                     val back = { if (current.canUndo) viewModel.undo() else viewModel.startOver() }
@@ -409,13 +458,23 @@ fun MetchuApp(
             }
         }
 
+        // Asking before deciding or leaving covers the screen under it, which keeps its state.
+        val decidePick = deciding.takeIf { screen == Screen.GROUP_RESULT && room?.decided == null }
+        Cover(decidePick) { pick ->
+            val back = { deciding = null }
+            BackHandler(onBack = back)
+            room?.picks?.getOrNull(pick)?.let { DecideScreen(it.restaurant, roomBusy, onBack = back, onDecide = { group.decide(pick) }) }
+        }
+        Cover(Unit.takeIf { confirmLeave && room != null && room?.status != RoomState.LOBBY }) {
+            val stay = { confirmLeave = false }
+            BackHandler(onBack = stay)
+            LeaveRoomScreen(onLeave = { confirmLeave = false; group.leave() }, onStay = stay)
+        }
+
         // A failed request covers the screen until it is retried or put away; the room's first.
         val roomProblem = roomError?.takeIf { problemButton(it.message) != null }
         val problem = roomProblem ?: error?.takeIf { problemButton(it.message) != null }
-        var lastProblem by remember { mutableStateOf(problem) }
-        if (problem != null) lastProblem = problem
-        AnimatedVisibility(problem != null, enter = fadeIn(tween(180)), exit = fadeOut(tween(180))) {
-            val shownProblem = lastProblem ?: return@AnimatedVisibility
+        Cover(problem) { shownProblem ->
             val fromRoom = shownProblem == roomProblem
             val dismiss = { if (fromRoom) group.clearError() else viewModel.clearError() }
             val home = {
@@ -442,19 +501,13 @@ fun MetchuApp(
         }
         // Becoming the host is news, not a problem: it shows for a moment over the screen.
         Notice(roomError?.takeIf { problemButton(it.message) == null }, Modifier.align(Alignment.TopCenter))
-
-        if (confirmLeave && room != null) {
-            LeaveRoomDialog(
-                onLeave = { confirmLeave = false; group.leave() },
-                onStay = { confirmLeave = false }
-            )
-        }
     }
 }
 
 /**
  * The settings' [page] and the pages it opens with [onPage], each fading into the next. A guest
  * who opens a saved list logs in first and then sees it; signing out leaves the account's pages.
+ * A saved restaurant opens on its own map, where [places] knows it.
  */
 @Composable
 private fun Settings(
@@ -466,7 +519,8 @@ private fun Settings(
     onAllergies: (List<Allergen>) -> Unit,
     engine: String,
     onEngine: (String) -> Unit,
-    onReset: () -> Unit
+    onReset: () -> Unit,
+    places: PlaceStore
 ) {
     val account by accounts.account.observeAsState()
     val busy by accounts.busy.observeAsState(false)
@@ -480,6 +534,13 @@ private fun Settings(
     val googleToken: suspend () -> String? = { google.idToken(context) }
     // Where a guest was headed when the login page opened.
     var afterLogIn by rememberSaveable { mutableStateOf(SettingsPage.MAIN) }
+    // The saved restaurant on the place page.
+    var place by remember { mutableStateOf<SavedPlace?>(null) }
+    val openPlace = { opened: SavedPlace ->
+        if (bookmarks == null) accounts.loadBookmarks()
+        place = opened
+        onPage(SettingsPage.PLACE)
+    }
     val korean = shownLanguage() == "ko"
 
     val open = { next: SettingsPage ->
@@ -498,11 +559,22 @@ private fun Settings(
             onPage(next)
         }
     }
-    val back = { accounts.clearError(); onPage(if (page == SettingsPage.MAIN) null else SettingsPage.MAIN) }
+    val back = {
+        accounts.clearError()
+        onPage(
+            when (page) {
+                SettingsPage.MAIN -> null
+                SettingsPage.PLACE -> if (place?.list == SavedList.BOOKMARKS) SettingsPage.BOOKMARKS else SettingsPage.HISTORY
+                else -> SettingsPage.MAIN
+            }
+        )
+    }
     LaunchedEffect(account != null) {
         if (account != null && page == SettingsPage.LOGIN) open(afterLogIn)
         if (account == null && page in AccountPages) onPage(SettingsPage.MAIN)
     }
+    // The place is not kept when the app is recreated: back to its list.
+    LaunchedEffect(page) { if (page == SettingsPage.PLACE && place == null) onPage(SettingsPage.MAIN) }
     BackHandler(onBack = back)
 
     AnimatedContent(page, transitionSpec = { quickFade() }, label = "settings") { shown ->
@@ -532,13 +604,26 @@ private fun Settings(
                     onBack = back
                 )
             }
-            // A tap on a saved row will open its restaurant; there is no such page yet.
             SettingsPage.BOOKMARKS -> SavedScreen(
-                SavedList.BOOKMARKS, bookmarks, ::bookmarkRow, failed, accounts::loadBookmarks, onOpen = null, onBack = back
+                SavedList.BOOKMARKS, bookmarks, ::bookmarkRow, failed, accounts::loadBookmarks,
+                onOpen = { openPlace(bookmarkPlace(it)) }, onBack = back
             )
             SettingsPage.HISTORY -> SavedScreen(
-                SavedList.HISTORY, history, { historyRow(it, korean) }, failed, accounts::loadHistory, onOpen = null, onBack = back
+                SavedList.HISTORY, history, { historyRow(it, korean) }, failed, accounts::loadHistory,
+                onOpen = { entry -> openPlace(historyPlace(entry, bookmarks?.firstOrNull { it.restaurant == entry.restaurant }?.address)) },
+                onBack = back
             )
+            SettingsPage.PLACE -> place?.let {
+                PlaceScreen(
+                    restaurant = it.restaurant,
+                    title = it.title,
+                    lines = it.lines,
+                    point = places.find(it.restaurant)?.let { (lat, lng) -> Point(lat, lng) },
+                    bookmarked = bookmarks?.any { saved -> saved.restaurant == it.restaurant },
+                    onBookmark = { accounts.toggleBookmark(it.restaurant) },
+                    onBack = back
+                )
+            }
             SettingsPage.ALLERGIES -> AllergySettingsScreen(allergies, onAllergies, back)
             SettingsPage.LANGUAGE -> LanguageSettingsScreen(back)
             SettingsPage.DEVELOPER -> DeveloperScreen(
@@ -554,8 +639,18 @@ private fun Settings(
     }
 }
 
+/** [content] for [value] over the whole screen while [value] is set, fading in and out with the last one. */
+@Composable
+private fun <T : Any> Cover(value: T?, content: @Composable (T) -> Unit) {
+    var last by remember { mutableStateOf(value) }
+    if (value != null) last = value
+    AnimatedVisibility(value != null, enter = fadeIn(tween(180)), exit = fadeOut(tween(180))) {
+        last?.let { content(it) }
+    }
+}
+
 /** The settings' pages that need an account. */
-private val AccountPages = setOf(SettingsPage.ACCOUNT, SettingsPage.BOOKMARKS, SettingsPage.HISTORY)
+private val AccountPages = setOf(SettingsPage.ACCOUNT, SettingsPage.BOOKMARKS, SettingsPage.HISTORY, SettingsPage.PLACE)
 
 /** A passing note under the top bar, such as becoming the room's host. It stays until the next request. */
 @Composable

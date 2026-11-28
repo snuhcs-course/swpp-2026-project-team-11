@@ -143,7 +143,6 @@
     <string name="offer_none">No cafeteria listed</string>
     <string name="result_menu">All menus</string>
     <string name="result_directions">Directions</string>
-    <string name="result_menu_note">Only dishes Metchu can suggest</string>
     <string name="result_menu_failed">Couldn’t load the menu. Tap to try again.</string>
 
     <!-- result reveal -->
@@ -181,7 +180,7 @@
     <string name="start_round_seconds">%1$d s</string>
     <string name="group_create">Create a room</string>
     <string name="group_join_open">Join by code</string>
-    <string name="group_create_ask">What’s everyone after?</string>
+    <string name="group_create_ask">What should you and your friends eat?</string>
     <string name="group_name_ask">What should I call you?</string>
     <string name="group_name_next">Next</string>
     <string name="group_join_ask">Type in the room code your friend sent you!</string>
@@ -195,7 +194,6 @@
     <string name="group_share">Send invite</string>
     <string name="group_share_text">Join my metchu! room with the code %1$s</string>
     <string name="group_count">%1$d here · up to 8</string>
-    <string name="group_me">Me</string>
     <string name="group_host">Host</string>
     <string name="group_me_row">%1$s (you)</string>
     <string name="group_no_allergies">No allergies</string>
@@ -203,33 +201,32 @@
     <string name="group_waiting_friends">Waiting for friends to join</string>
     <string name="group_note">Each question waits %1$d s, and no answer counts as “I’m not sure”. Nobody else sees what you pick.</string>
     <string name="group_start">Start · %1$d</string>
-    <string name="group_need_more">Need one more person</string>
-    <string name="group_host_will_start">We’ll begin as soon as the host starts</string>
+    <string name="group_host_will_start">We’ll start when the host does</string>
     <string name="group_now_host">You’re the host now</string>
     <string name="group_leave">Leave room</string>
     <string name="group_answered">%1$d of %2$d answered</string>
-    <string name="group_each_dish">Suggested dishes</string>
     <string name="group_decide">Go here</string>
     <string name="group_more">Find other places</string>
-    <string name="group_host_picking">The host is choosing</string>
-    <string name="group_meet">Meet at %1$s</string>
-    <string name="group_decided_title">Meet here</string>
-    <string name="group_decided_ok">OK</string>
-    <string name="group_decided_directions">Directions</string>
     <string name="group_agree">Agree %1$d</string>
     <string name="group_agree_action">Agree with this place</string>
-    <string name="group_popular">Popular</string>
     <string name="group_error_not_found">No room is open with this code. Please check it again.</string>
     <string name="group_error_started">That room has already started. Ask for a new room code.</string>
     <string name="group_error_full">That room is full. A room holds up to 8 people.</string>
     <string name="group_error_unavailable">There’s no restaurant everyone can eat at. Shall we try another meal, place or price range?</string>
     <string name="group_error_gone">The room has closed. Let’s pick together again next time!</string>
-    <string name="group_fit_great">Great fit</string>
-    <string name="group_fit_good">Good fit</string>
-    <string name="group_other_dishes">More at this place</string>
     <string name="group_error_attempts">Too many wrong codes. Please try again in a minute.</string>
-    <string name="group_leave_title">Leave this room?</string>
-    <string name="group_leave_body">Nobody can come back into a room once its questions have started.</string>
     <string name="group_leave_confirm">Leave</string>
     <string name="group_leave_stay">Stay</string>
+    <string name="group_pick_list">Places found</string>
+    <string name="group_decide_ask_euro">Shall we go with %1$s?</string>
+    <string name="group_decide_ask_ro">Shall we go with %1$s?</string>
+    <string name="group_decide_confirm">Decide</string>
+    <string name="group_decided_euro">It’s %1$s!\nSee you there!</string>
+    <string name="group_decided_ro">It’s %1$s!\nSee you there!</string>
+    <string name="group_leave_ask">Leave the room? You can’t come back in.</string>
+    <string name="group_lobby_title_full">The room is full! Shall we start?</string>
+    <string name="group_count_full">%1$d here</string>
+    <string name="account_have_none">No account yet?</string>
+    <string name="account_have_one">Already have an account?</string>
+    <string name="result_more_hint">Fancy something else? Tap + on the map.</string>
 </resources>
