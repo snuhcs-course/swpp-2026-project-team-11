@@ -262,13 +262,20 @@ class MainActivityTest {
         tap("setupNext")
     }
 
-    /** Past the greeting to the language; the locale switch arrives a moment later, which Compose does not wait for. */
-    private fun pickEnglishFirst() {
+    /** Past the greeting, English picked, to Churi confirming it; the locale switch arrives a moment later, which Compose does not wait for. */
+    private fun pickEnglish() {
         clearPrefs()
         relaunch()
         next()
         tap("language_en")
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Continue").fetchSemanticsNodes().isNotEmpty() }
+        next()
+        compose.onNodeWithText("Let’s talk in English!").assertIsDisplayed()
+    }
+
+    /** On to the allergies, the step after the language's confirmation. */
+    private fun pickEnglishFirst() {
+        pickEnglish()
         next()
     }
 
@@ -306,8 +313,19 @@ class MainActivityTest {
     }
 
     @Test
+    fun churiConfirmsThePickedLanguageAndBackReturnsToTheChoice() {
+        pickEnglish()
+        assertEquals(Setup.LANGUAGE_SET, SettingsStore(context).setup)
+        tap("back")
+        compose.onNodeWithTag("language_en").assertIsSelected()
+        assertEquals(Setup.LANGUAGE, SettingsStore(context).setup)
+    }
+
+    @Test
     fun backOnTheFirstLaunchKeepsTheLanguagePicked() {
         pickEnglishFirst()
+        tap("back")
+        compose.onNodeWithText("Let’s talk in English!").assertIsDisplayed()
         tap("back")
         compose.onNodeWithTag("language_en").assertIsSelected()
         // The kit marks only the picked one; the others carry no selection state.

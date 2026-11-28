@@ -46,6 +46,22 @@ class SettingsStoreTest {
     }
 
     @Test
+    fun churiConfirmsTheLanguageBetweenTheLanguageAndTheAllergies() {
+        assertEquals(Setup.LANGUAGE_SET, Setup.LANGUAGE.next)
+        assertEquals(Setup.ALLERGIES, Setup.LANGUAGE_SET.next)
+        assertEquals(Setup.LANGUAGE, Setup.LANGUAGE_SET.previous)
+        assertEquals(Setup.LANGUAGE_SET, Setup.ALLERGIES.previous)
+    }
+
+    @Test
+    fun theStepsRunFromTheGreetingToDone() {
+        assertEquals(Setup.LANGUAGE, Setup.GREETING.next)
+        assertEquals(Setup.DONE, Setup.READY.next)
+        assertEquals(Setup.DONE, Setup.DONE.next)
+        assertEquals(Setup.GREETING, Setup.GREETING.previous)
+    }
+
+    @Test
     fun aStoredStartScreenTipCountsAsDone() {
         assertEquals(Setup.DONE, storedSetup("TIP"))
     }
