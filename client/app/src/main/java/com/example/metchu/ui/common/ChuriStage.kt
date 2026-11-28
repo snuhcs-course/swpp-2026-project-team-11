@@ -2,10 +2,13 @@ package com.example.metchu.ui.common
 
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +30,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
@@ -50,8 +54,16 @@ import kotlinx.coroutines.flow.first
 /** How long Churi takes to fly from one screen's spot to the next. */
 internal const val CHURI_FLIGHT_MS = 420
 
-/** Where a spot's screen stands: [leaving] while it fades out, and whether it is a [cover] over the others. */
-private data class SpotScreen(val leaving: Boolean = false, val cover: Boolean = false)
+/**
+ * Where a screen stands in its transition ([scope]): [leaving] while it fades out, [settled]
+ * once it has fully come in, and whether it is a [cover] over the others.
+ */
+private data class SpotScreen(
+    val leaving: Boolean = false,
+    val settled: Boolean = true,
+    val cover: Boolean = false,
+    val scope: AnimatedVisibilityScope? = null
+)
 
 private val LocalSpotScreen = compositionLocalOf { SpotScreen() }
 private val LocalStage = compositionLocalOf<Stage?> { null }
@@ -159,13 +171,34 @@ private val LocalChuri = compositionLocalOf<@Composable (Modifier) -> Unit> { {}
 
 /**
  * Marks [content] as one screen of an [androidx.compose.animation.AnimatedContent], or a
- * [cover] shown over the screens, so its [ChuriSpot] knows when the screen is leaving.
+ * [cover] shown over the screens, so its [ChuriSpot] knows when the screen is leaving and its
+ * bubble pops in with it and types once it has come in.
  */
 @Composable
 fun AnimatedVisibilityScope.ChuriStaged(cover: Boolean = false, content: @Composable () -> Unit) {
     val leaving = transition.targetState == EnterExitState.PostExit
-    CompositionLocalProvider(LocalSpotScreen provides SpotScreen(leaving, cover), content = content)
+    val settled = transition.currentState == EnterExitState.Visible && !leaving
+    CompositionLocalProvider(LocalSpotScreen provides SpotScreen(leaving, settled, cover, this), content = content)
 }
+
+/** Whether this screen has fully come in (always, outside a [ChuriStaged] screen). */
+@Composable
+internal fun screenSettled(): Boolean = LocalSpotScreen.current.settled
+
+/**
+ * Scales and fades this in from [origin] as its screen fades in ([Motion.ENTER_DELAY_MS] after
+ * the screen starts coming in, over [Motion.ENTER_MS]), at its final size from the start.
+ */
+@Composable
+internal fun Modifier.popsIn(origin: TransformOrigin): Modifier {
+    val scope = LocalSpotScreen.current.scope ?: return this
+    if (!rememberMotion()) return this
+    val enter = fadeIn(tween(Motion.ENTER_MS, Motion.ENTER_DELAY_MS)) +
+        scaleIn(tween(Motion.ENTER_MS, Motion.ENTER_DELAY_MS, Motion.BACK_OUT), initialScale = POP_SCALE, transformOrigin = origin)
+    return with(scope) { animateEnterExit(enter = enter, exit = ExitTransition.None) }
+}
+
+private const val POP_SCALE = 0.8f
 
 /**
  * Where a screen's Churi stands, sized by [modifier]: it nods each time [nods] grows, hops

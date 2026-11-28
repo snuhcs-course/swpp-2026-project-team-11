@@ -119,6 +119,12 @@ private val QuickScreens = setOf(
 
 private fun quickFade() = fadeIn(tween(180, delayMillis = 90)) togetherWith fadeOut(tween(90))
 
+/** The screens without Churi's bubble. */
+private val Bubbleless = setOf(Screen.HOME, Screen.SETTINGS, Screen.RESULT, Screen.GROUP_RESULT)
+
+/** A screen with Churi's bubble fades in once the last one has gone and Churi has nearly reached it (its bubble pops in with it). */
+private fun enter() = fadeIn(tween(Motion.ENTER_MS, delayMillis = Motion.ENTER_DELAY_MS))
+
 /** The least time the filter searches, so a quick first question does not cut Churi short. */
 private const val SEARCH_MIN_MILLIS = 700
 
@@ -281,6 +287,7 @@ fun MetchuApp(
                     initialState == Screen.RESULT || initialState == Screen.GROUP_RESULT ->
                         (EnterTransition.None togetherWith fadeOut(tween(Motion.MAP_OUT_MS, delayMillis = Motion.SHEET_DOWN_MS)))
                             .apply { targetContentZIndex = -1f }
+                    targetState !in Bubbleless -> enter() togetherWith fadeOut(tween(180))
                     initialState in QuickScreens && targetState in QuickScreens -> quickFade()
                     // Otherwise one screen fades out before the next fades in, so two never show through each other.
                     else -> fadeIn(tween(260, delayMillis = 160)) togetherWith fadeOut(tween(180))
@@ -652,7 +659,7 @@ private fun Settings(
 private fun <T : Any> Cover(value: T?, content: @Composable (T) -> Unit) {
     var last by remember { mutableStateOf(value) }
     if (value != null) last = value
-    AnimatedVisibility(value != null, enter = fadeIn(tween(180)), exit = fadeOut(tween(180))) {
+    AnimatedVisibility(value != null, enter = enter(), exit = fadeOut(tween(180))) {
         ChuriStaged(cover = true) { last?.let { content(it) } }
     }
 }

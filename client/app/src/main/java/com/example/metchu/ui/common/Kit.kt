@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,6 +61,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.platform.LocalContext
@@ -529,6 +531,13 @@ object Motion {
      */
     val BACK_OUT = Easing { t -> 1 + 2.70158f * (t - 1) * (t - 1) * (t - 1) + 1.70158f * (t - 1) * (t - 1) }
 
+    /**
+     * A screen with Churi's bubble comes in once the last one has faded and Churi has nearly
+     * reached its place: its content fades in as the bubble pops, and the bubble types after.
+     */
+    const val ENTER_DELAY_MS = 300
+    const val ENTER_MS = 200
+
     /** After the last answer the question fades, Churi hops with a "!", and then it speaks. */
     const val QUESTION_FADE_MS = 200
     const val REVEAL_BANG_DELAY_MS = 250L
@@ -568,6 +577,7 @@ fun SpeechBubble(
     val shape = remember(tail) { BubbleShape(tail) }
     Box(
         modifier
+            .popsIn(if (tail == Tail.BOTTOM) TransformOrigin(0.5f, 1f) else TransformOrigin(1f, 0.5f))
             .clip(shape)
             .background(Palette.Surface)
             .border(1.dp, Palette.Divider, shape)
@@ -589,14 +599,18 @@ fun SpeechBubble(text: String, modifier: Modifier = Modifier, tail: Tail = Tail.
     SpeechBubble(AnnotatedString(text), modifier, tail, typed, onTyped)
 
 /**
- * Text that types itself in from left to right. The letters still to come take their place
- * (transparent), so the box holding it is its final size from the start.
+ * Text that types itself in from left to right once its screen has come in. The letters still
+ * to come take their place (transparent), so the box holding it is its final size from the start.
  */
 @Composable
 fun TypingText(text: AnnotatedString, style: TextStyle, modifier: Modifier = Modifier, typed: Boolean = true, onTyped: () -> Unit = {}) {
     val animate = rememberMotion()
     var shown by remember(text) { mutableIntStateOf(if (typed && animate) 0 else text.length) }
-    LaunchedEffect(text) {
+    // Typing waits for the screen to have come in, and goes on if it then leaves.
+    var began by remember { mutableStateOf(!animate) }
+    if (screenSettled()) began = true
+    LaunchedEffect(text, began) {
+        if (!began) return@LaunchedEffect
         while (shown < text.length) {
             if (!text[shown].isWhitespace()) delay(Motion.TYPE_CHAR_MS)
             shown++
