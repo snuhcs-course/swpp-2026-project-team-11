@@ -12,12 +12,15 @@ import com.example.metchu.ui.group.orIntro
 import com.example.metchu.ui.main.ProblemButton
 import com.example.metchu.ui.main.problemButton
 import com.example.metchu.ui.main.unavailableMessage
+import com.example.metchu.ui.result.Framing
 import com.example.metchu.ui.result.LabelBox
 import com.example.metchu.ui.result.Point
+import com.example.metchu.ui.result.framing
 import com.example.metchu.ui.result.labelsOverlap
 import com.example.metchu.ui.result.mapLinks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -102,6 +105,15 @@ class MapLabelsTest {
         val apart = listOf(LabelBox(0f, 0f, 50f, 30f), LabelBox(200f, 0f, 50f, 30f), LabelBox(400f, 0f, 50f, 30f))
         assertFalse(labelsOverlap(apart))
         assertTrue(labelsOverlap(apart + LabelBox(420f, 10f, 50f, 30f)))
+    }
+
+    @Test
+    fun theMapCentresOnOneSpotAndBoxesSeveral() {
+        val a = Point(37.46, 126.95)
+        val b = Point(37.48, 126.94)
+        assertNull(framing(emptyList()))
+        assertEquals(Framing.Around(a), framing(listOf(a, a)))
+        assertEquals(Framing.Span(Point(37.46, 126.94), Point(37.48, 126.95)), framing(listOf(a, b, a)))
     }
 
     @Test

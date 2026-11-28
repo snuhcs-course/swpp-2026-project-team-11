@@ -98,7 +98,7 @@ class MainActivityTest {
         AppContainer.repository = RecommendRepository(api)
         AppContainer.rooms = RoomRepository(roomApi)
         AppContainer.authRepository = AuthRepository(MemoryAccountStore(), authApi)
-        // Home draws no Google map, so nothing waits for one to load.
+        // The app draws no NAVER map, so nothing waits for one to load.
         AppContainer.maps = false
         clearPrefs()
         SettingsStore(context).setup = Setup.DONE
