@@ -264,8 +264,11 @@ fun MetchuApp(
         entry = Entry.HOME
     }
 
+    // The launch splash shows once, before the first screen comes in under its fade.
+    var splashing by rememberSaveable { mutableStateOf(true) }
+
     ChuriStage(Modifier.fillMaxSize().background(Palette.Surface)) {
-        AnimatedContent(
+        if (!splashing) AnimatedContent(
             targetState = screen,
             transitionSpec = {
                 when {
@@ -502,6 +505,7 @@ fun MetchuApp(
         }
         // Becoming the host is news, not a problem: it shows for a moment over the screen.
         Notice(roomError?.takeIf { problemButton(it.message) == null }, Modifier.align(Alignment.TopCenter))
+        Splash(splashing, onDone = { splashing = false })
     }
 }
 
