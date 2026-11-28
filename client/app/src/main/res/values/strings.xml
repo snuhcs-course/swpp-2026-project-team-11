@@ -42,7 +42,7 @@
     <string name="account_username">Username</string>
     <string name="account_password">Password</string>
     <string name="account_password_again">Password again</string>
-    <string name="account_rules">Username: 3–30 letters, digits or . @ + - _. Password: at least 8 characters, not only digits or a common word.</string>
+    <string name="account_rules">Username: 3–30 letters, digits or . @ + - _. Password: at least 8 characters.</string>
     <string name="account_log_in">Log in</string>
     <string name="account_sign_up">Sign up</string>
     <string name="account_google">Continue with Google</string>
@@ -224,9 +224,7 @@
     <string name="group_decided_euro">It’s %1$s!\nSee you there!</string>
     <string name="group_decided_ro">It’s %1$s!\nSee you there!</string>
     <string name="group_leave_ask">Leave the room? You can’t come back in.</string>
-    <string name="group_lobby_title_full">The room is full! Shall we start?</string>
     <string name="group_count_full">%1$d here</string>
     <string name="account_have_none">No account yet?</string>
     <string name="account_have_one">Already have an account?</string>
-    <string name="result_more_hint">Fancy something else? Tap + on the map.</string>
 </resources>

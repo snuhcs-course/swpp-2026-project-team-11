@@ -241,13 +241,13 @@ class GroupScreensTest {
     }
 
     @Test
-    fun aFullRoomSaysSoAndStillShares() {
+    fun aFullRoomCountsWithoutTheWaitingRowAndStillShares() {
         val lobby = Fixtures.room("room_lobby")
         val member = lobby.members.first()
         val full = lobby.copy(me = 0, host = 0, members = (0 until 8).map { member.copy(id = it, name = "사람 $it") })
         compose.setContent { LobbyScreen(full, busy = false, onStart = {}, onLeave = {}) }
         compose.onNodeWithTag("memberCount").assertTextEquals(context.getString(R.string.group_count_full, 8))
-        compose.onNode(hasAnyAncestor(hasTestTag("bubble")) and hasText(context.getString(R.string.group_lobby_title_full)), useUnmergedTree = true).assertExists()
+        compose.onNode(hasAnyAncestor(hasTestTag("bubble")) and hasText(context.getString(R.string.group_lobby_title_host)), useUnmergedTree = true).assertExists()
         compose.onNodeWithText(context.getString(R.string.group_waiting_friends)).assertDoesNotExist()
         compose.onNodeWithTag("share").assertIsDisplayed()
     }

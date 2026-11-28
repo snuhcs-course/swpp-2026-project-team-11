@@ -42,11 +42,7 @@ fun LobbyScreen(room: RoomState, busy: Boolean, onStart: () -> Unit, onLeave: ()
     val invite = stringResource(R.string.group_share_text, room.code)
     ChuriScreen(
         stringResource(
-            when {
-                !room.isHost -> R.string.group_lobby_title_member
-                full -> R.string.group_lobby_title_full
-                else -> R.string.group_lobby_title_host
-            }
+            if (room.isHost) R.string.group_lobby_title_host else R.string.group_lobby_title_member
         ),
         ChuriLayout.PINNED,
         onBack = onLeave,

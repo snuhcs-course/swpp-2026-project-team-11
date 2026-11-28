@@ -809,13 +809,6 @@ class MainActivityTest {
         compose.onNodeWithTag("findMenu").assertIsDisplayed()
     }
 
-    @Test
-    fun theFirstDishTellsWhereToFindAnother() {
-        startWith(guess)
-        proceed()
-        compose.onNodeWithText(text(R.string.result_more_hint), substring = true).assertIsDisplayed()
-    }
-
     // --- saved restaurants ---
 
     @Test

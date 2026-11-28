@@ -389,7 +389,6 @@ fun MetchuApp(
                     QuestionScreen(
                         session = current,
                         loading = loading,
-                        firstResult = revealed.isEmpty(),
                         reason = reasons[current.step.proposalId],
                         reasonWriting = current.step.proposalId in reasons && reasons[current.step.proposalId] == null,
                         onAnswer = viewModel::answer,
