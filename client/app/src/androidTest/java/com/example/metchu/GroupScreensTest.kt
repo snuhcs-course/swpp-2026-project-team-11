@@ -210,11 +210,11 @@ class GroupScreensTest {
     // --- lobby ---
 
     @Test
-    fun startingTheRoomSpinsInTheOrangeButton() {
+    fun startingTheRoomDisablesItsButtonWithoutASpinner() {
         val host = Fixtures.room("room_lobby").copy(me = 0)
         compose.setContent { LobbyScreen(host, busy = true, onStart = {}, onLeave = {}) }
         compose.onNodeWithTag("startRoom").assertIsNotEnabled()
-        compose.onNode(hasTestTag("loading") and hasAnyAncestor(hasTestTag("startRoom")), useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("loading", useUnmergedTree = true).assertDoesNotExist()
         val loading = context.getString(R.string.loading)
         compose.onNodeWithTag("startRoom").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, loading))
     }

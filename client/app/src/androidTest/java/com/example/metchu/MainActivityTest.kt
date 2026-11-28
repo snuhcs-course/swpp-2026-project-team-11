@@ -3,6 +3,8 @@ package com.example.metchu
 import android.content.Context
 import android.os.SystemClock
 import androidx.annotation.StringRes
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
@@ -476,11 +478,15 @@ class MainActivityTest {
     fun aSlowStartSearchesUntilTheQuestionComes() {
         val gate = api.hold()
         start()
-        compose.waitUntil(3_000) { compose.onAllNodesWithTag("loading").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(3_000) { compose.onAllNodes(hasTestTag("start") and isBusy()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("start").assertIsNotEnabled()
         gate.complete(question)
         compose.onNodeWithText(question.step.text).assertIsDisplayed()
-        compose.onNodeWithTag("loading").assertDoesNotExist()
+        compose.onAllNodes(isBusy()).assertCountEquals(0)
     }
+
+    /** A button whose request is running: disabled, and read out as loading (no spinner). */
+    private fun isBusy() = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text(R.string.loading))
 
     @Test
     fun aQuickFirstQuestionLetsTheSearchShowFirst() {
@@ -490,7 +496,7 @@ class MainActivityTest {
         compose.mainClock.autoAdvance = false
         tap("start")
         compose.mainClock.advanceTimeBy(600)
-        compose.onNodeWithTag("loading").assertExists()
+        compose.onNode(hasTestTag("start") and isBusy()).assertExists()
         compose.onNodeWithText(question.step.text).assertDoesNotExist()
         compose.mainClock.autoAdvance = true
         compose.onNodeWithText(question.step.text).assertIsDisplayed()
@@ -546,12 +552,13 @@ class MainActivityTest {
     }
 
     @Test
-    fun aSlowAnswerSpinsInContinue() {
+    fun aSlowAnswerDisablesContinue() {
         startWith(question)
         val gate = api.hold()
         answer("yes")
-        compose.waitUntil(3_000) { compose.onAllNodesWithTag("loading").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(hasTestTag("loading") and hasAnyAncestor(hasTestTag("continue")), useUnmergedTree = true).assertExists()
+        compose.waitUntil(3_000) { compose.onAllNodes(hasTestTag("continue") and isBusy()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("continue").assertIsNotEnabled()
+        compose.onNodeWithTag("loading", useUnmergedTree = true).assertDoesNotExist()
         gate.complete(guess)
         toMap()
         compose.onNodeWithTag("title").assertIsDisplayed()
