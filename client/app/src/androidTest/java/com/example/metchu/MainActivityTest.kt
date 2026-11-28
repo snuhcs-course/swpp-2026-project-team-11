@@ -12,7 +12,10 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -29,6 +32,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.metchu.data.model.Allergen
 import com.example.metchu.data.model.Reason
 import com.example.metchu.data.model.SessionState
+import com.example.metchu.data.network.Bookmark
+import com.example.metchu.data.network.BookmarksReply
 import com.example.metchu.data.repository.AllergyStore
 import com.example.metchu.data.repository.AppContainer
 import com.example.metchu.data.repository.Area
@@ -190,25 +195,41 @@ class MainActivityTest {
         assertEquals("create ${other.code} rl en", api.calls.last())
     }
 
-    /** The first launch's language step; the locale switch arrives a moment later, which Compose does not wait for. */
+    /** Taps the step's continue button once Churi has finished talking and it can be used. */
+    private fun next() {
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("setupNext") and isEnabled()).fetchSemanticsNodes().size == 1 }
+        tap("setupNext")
+    }
+
+    /** Past the greeting to the language; the locale switch arrives a moment later, which Compose does not wait for. */
     private fun pickEnglishFirst() {
         clearPrefs()
         relaunch()
+        next()
         tap("language_en")
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("accountSkip").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Continue").fetchSemanticsNodes().isNotEmpty() }
+        next()
     }
 
     private fun type(tag: String, text: String) = compose.onNodeWithTag(tag).performTextInput(text)
 
+    /** Logs in from the settings' first page and comes back to it. */
+    private fun logIn() {
+        tap("account")
+        type("accountUsername", "metchu_user")
+        type("accountPassword", "bap-meokja-2026")
+        authApi.reply(Fixtures.signedIn())
+        tap("accountSubmit")
+        compose.onNodeWithText("metchu_user").assertIsDisplayed()
+    }
+
     @Test
-    fun theFirstLaunchAsksTheLanguageThenTheAllergiesThenPointsToTheSettings() {
+    fun theFirstLaunchGreetsThenAsksTheLanguageAndTheAllergiesThenPointsToTheSettings() {
         pickEnglishFirst()
-        // An account is optional.
-        tap("accountSkip")
-        compose.onNodeWithTag("setupNext").assertIsDisplayed()
         tap("allergen_${Allergen.EGG.id}")
         tap("allergen_${Allergen.PINE_NUT.id}")
-        tap("setupNext")
+        next()
+        next()
         compose.onNodeWithTag("setupTip").assertIsDisplayed()
         tap("setupTipDone")
         compose.onNodeWithTag("start").assertIsDisplayed()
@@ -216,7 +237,7 @@ class MainActivityTest {
         pickMeal(R.string.meal_lunch)
         api.reply(question)
         tap("start")
-        assertEquals("create LU rl egg,pine_nut en", api.calls.last())
+        assertEquals("create LU rl @all egg,pine_nut en", api.calls.last())
 
         // Done, so the next launch goes straight to the start screen.
         relaunch()
@@ -226,27 +247,32 @@ class MainActivityTest {
     }
 
     @Test
-    fun signingUpOnTheFirstLaunchGoesOnToTheAllergies() {
+    fun backOnTheFirstLaunchKeepsTheLanguagePicked() {
         pickEnglishFirst()
-        tap("accountSwitch")
+        tap("back")
+        compose.onNodeWithTag("language_en").assertIsSelected()
+        compose.onNodeWithTag("language_ko").assertIsNotSelected()
+    }
+
+    @Test
+    fun aGuestOpeningTheBookmarksLogsInFirstAndThenSeesThem() {
+        tap("settings")
+        tap("settingsBookmarks")
         type("accountUsername", "metchu_user")
         type("accountPassword", "bap-meokja-2026")
-        type("accountConfirm", "bap-meokja-2026")
         authApi.reply(Fixtures.signedIn())
+        authApi.reply(BookmarksReply(listOf(Bookmark("홍콩반점 낙성대점", "서울 관악구 낙성대역길 8", id = 1))))
         tap("accountSubmit")
-        compose.onNodeWithTag("setupNext").assertIsDisplayed()
-        assertEquals(listOf("signup metchu_user"), authApi.calls)
-
-        // Signed in, back from the allergies skips the account step.
-        tap("back")
-        compose.onNodeWithTag("language_en").assertIsDisplayed()
+        compose.onNodeWithText("홍콩반점 낙성대점").assertIsDisplayed()
+        compose.onNodeWithText("서울 관악구 낙성대역길 8").assertIsDisplayed()
+        assertEquals(listOf("login metchu_user", "bookmarks Token ${Fixtures.signedIn().token}"), authApi.calls)
     }
 
     @Test
     fun aGuestLogsInFromTheSettingsAndOutAgain() {
         tap("settings")
         compose.onNodeWithText(text(R.string.account_guest)).assertIsDisplayed()
-        tap("accountOpen")
+        tap("account")
         type("accountUsername", "metchu_user")
         type("accountPassword", "wrong-pass-2026")
         authApi.fail(Fixtures.httpError(401, Fixtures.json("error_invalid_credentials")))
@@ -258,18 +284,49 @@ class MainActivityTest {
         authApi.reply(Fixtures.signedIn())
         tap("accountSubmit")
         // Signed in: back on the settings, which name the account.
-        compose.onNodeWithTag("accountName").assertTextEquals("metchu_user")
-        compose.onNodeWithTag("accountError").assertDoesNotExist()
+        compose.onNodeWithText("metchu_user").assertIsDisplayed()
 
+        tap("account")
         authApi.reply(retrofit2.Response.success(Unit))
         tap("accountLogOut")
-        compose.onNodeWithTag("accountOpen").assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.account_guest)).assertIsDisplayed()
         assertEquals(listOf("login metchu_user", "login metchu_user", "logout Token ${Fixtures.signedIn().token}"), authApi.calls)
+    }
+
+    @Test
+    fun theDeveloperMenuClearsTheHistoryOnceSignedIn() {
+        tap("settings")
+        tap("settingsDeveloper")
+        compose.onNodeWithTag("clearHistory").assertIsNotEnabled()
+        tap("back")
+        logIn()
+        tap("settingsDeveloper")
+        authApi.reply(retrofit2.Response.success(Unit))
+        tap("clearHistory")
+        compose.onNodeWithText(text(R.string.dev_cleared)).assertIsDisplayed()
+        assertEquals("clear history Token ${Fixtures.signedIn().token}", authApi.calls.last())
+    }
+
+    @Test
+    fun resettingTheAppStartsTheFirstLaunchAgainStillSignedIn() {
+        SettingsStore(context).engine = Engine.DECISION_TREE
+        AllergyStore(context).allergies = listOf(Allergen.MILK)
+        relaunch()
+        tap("settings")
+        logIn()
+        tap("settingsDeveloper")
+        tap("resetApp")
+        compose.onNodeWithText(text(R.string.intro_start)).assertIsDisplayed()
+        assertEquals(Setup.GREETING, SettingsStore(context).setup)
+        assertEquals(Engine.RL, SettingsStore(context).engine)
+        assertEquals(emptyList<Allergen>(), AllergyStore(context).allergies)
+        assertEquals(listOf("login metchu_user"), authApi.calls)
     }
 
     @Test
     fun pickingAnAllergyMovesNoChip() {
         tap("settings")
+        tap("settingsAllergies")
         val chips = Allergen.entries.map { "allergen_${it.id}" }
         fun bounds() = chips.map { compose.onNodeWithTag(it).getBoundsInRoot() }
         val before = bounds()
@@ -291,6 +348,7 @@ class MainActivityTest {
     @Test
     fun theLlmEngineCannotBeChosen() {
         tap("settings")
+        tap("settingsDeveloper")
         compose.onNodeWithTag("engine_llm").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithTag("engine_rl").assertIsSelected()
     }
@@ -326,8 +384,10 @@ class MainActivityTest {
         SettingsStore(context).engine = Engine.LLM
         relaunch()
         tap("settings")
+        tap("settingsDeveloper")
         compose.onNodeWithTag("engine_rl").performScrollTo().assertIsSelected()
         compose.onNodeWithTag("engine_llm").assertIsNotSelected()
+        tap("back")
         tap("back")
         pickMeal(R.string.meal_lunch)
         api.reply(Fixtures.state("question_rl"))
@@ -338,7 +398,9 @@ class MainActivityTest {
     @Test
     fun theDecisionTreeChosenInTheSettingsSurvivesRelaunch() {
         tap("settings")
+        tap("settingsDeveloper")
         compose.onNodeWithTag("engine_decision_tree").performScrollTo().performClick()
+        tap("back")
         tap("back")
         relaunch()
         pickMeal(R.string.meal_lunch)
