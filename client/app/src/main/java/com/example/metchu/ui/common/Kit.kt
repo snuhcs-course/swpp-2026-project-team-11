@@ -523,6 +523,12 @@ class BubbleShape(private val tail: Tail) : Shape {
 object Motion {
     const val TYPE_CHAR_MS = 20L
 
+    /**
+     * Overshoots a little and settles, like EaseOutBack, which can throw near its end on
+     * this Compose version ("The cubic curve ... has no solution").
+     */
+    val BACK_OUT = Easing { t -> 1 + 2.70158f * (t - 1) * (t - 1) * (t - 1) + 1.70158f * (t - 1) * (t - 1) }
+
     /** After the last answer the question fades, Churi hops with a "!", and then it speaks. */
     const val QUESTION_FADE_MS = 200
     const val REVEAL_BANG_DELAY_MS = 250L

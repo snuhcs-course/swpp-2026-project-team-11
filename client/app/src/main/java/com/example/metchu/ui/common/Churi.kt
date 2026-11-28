@@ -1,7 +1,6 @@
 package com.example.metchu.ui.common
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.EaseOutBack
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -227,7 +226,7 @@ internal object ChuriTiming {
     const val BANG_IN_MS = 180
     const val BANG_HOLD_MS = 800L
     const val BANG_OUT_MS = 100
-    val BANG_EASING: Easing = EaseOutBack
+    val BANG_EASING: Easing = Motion.BACK_OUT
 
     /** The body sways and breathes around where it sits on its feet. */
     val pivot = Offset(560f, 740f)
