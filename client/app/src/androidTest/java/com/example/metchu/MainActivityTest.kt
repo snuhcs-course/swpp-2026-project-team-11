@@ -358,6 +358,8 @@ class MainActivityTest {
         authApi.fail(Fixtures.httpError(401, Fixtures.json("error_invalid_credentials")))
         tap("accountSubmit")
         compose.onNodeWithTag("accountError").assertTextEquals(text(R.string.account_error_credentials))
+        // The problem shows under the line about accounts, which stays.
+        compose.onNodeWithText(text(R.string.account_why)).assertIsDisplayed()
 
         compose.onNodeWithTag("accountPassword").performTextClearance()
         type("accountPassword", "bap-meokja-2026")
