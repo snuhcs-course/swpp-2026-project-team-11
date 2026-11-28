@@ -21,11 +21,12 @@
     <string name="start_pick_area">장소를 선택해주세요</string>
     <string name="start_pick_price">가격을 선택해주세요</string>
     <string name="search_finding">잠시만요, 메뉴를 찾고 있어요!</string>
+    <string name="intro_language_set">한국어로 얘기해요!</string>
     <string name="intro_start">시작하기</string>
     <string name="intro_continue">계속하기</string>
     <string name="intro_allergies">혹시 알러지가 있거나 못 먹는 재료가 있나요?</string>
     <string name="intro_allergies_note">알러지 정보는 나중에 설정에서 바꿀 수 있어요.\n정확한 식재료 정보는 식당에서 한 번 더 확인해 주세요.</string>
-    <string name="intro_ready">이제 오늘 먹을 메뉴를 찾아볼까요?</string>
+    <string name="intro_ready">좋아요! 이제 오늘 먹을 메뉴를 찾아볼까요?</string>
 
     <string name="account_username">아이디</string>
     <string name="account_password">비밀번호</string>

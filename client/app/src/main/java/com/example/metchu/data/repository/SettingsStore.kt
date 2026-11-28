@@ -42,10 +42,18 @@ private fun <T : Enum<T>> picks(stored: String?, legacy: String?, entries: List<
 private fun Set<Enum<*>>.joined(): String = sortedBy { it.ordinal }.joinToString(",") { it.name }
 
 /**
- * How far the first launch has got: Churi's greeting, the language, the allergies and a last
- * word. Stored by name, so a step added here does not shift the others.
+ * How far the first launch has got, in order: Churi's greeting, the language, Churi confirming
+ * it, the allergies and a last word. Stored by name, so a step added here does not shift the others.
  */
-enum class Setup { GREETING, LANGUAGE, ALLERGIES, READY, DONE }
+enum class Setup {
+    GREETING, LANGUAGE, LANGUAGE_SET, ALLERGIES, READY, DONE;
+
+    /** The step after this one. */
+    val next: Setup get() = entries[minOf(ordinal + 1, DONE.ordinal)]
+
+    /** The step before this one, which Back returns to. */
+    val previous: Setup get() = entries[maxOf(ordinal - 1, 0)]
+}
 
 /**
  * The step stored as [name]. Steps of older versions that came after the language (an account,

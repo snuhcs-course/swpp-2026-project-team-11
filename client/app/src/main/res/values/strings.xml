@@ -32,11 +32,13 @@
     <string name="search_finding">Hang on, I’m looking for your meal!</string>
     <string name="intro_hello" translatable="false">안녕하세요, 추리예요!\nHi, I’m Churi!</string>
     <string name="intro_language" translatable="false">어떤 언어로 이야기할까요?\nWhich language should I speak?</string>
+    <!-- Churi confirms the language just picked, in that language. -->
+    <string name="intro_language_set">Let’s talk in English!</string>
     <string name="intro_start">Start</string>
     <string name="intro_continue">Continue</string>
     <string name="intro_allergies">Any allergies, or anything you can’t eat?</string>
     <string name="intro_allergies_note">You can change these later in Settings.\nPlease double-check ingredients with the restaurant.</string>
-    <string name="intro_ready">Shall we find something to eat today?</string>
+    <string name="intro_ready">Great! Shall we find something to eat today?</string>
 
     <!-- account -->
     <string name="account_username">Username</string>

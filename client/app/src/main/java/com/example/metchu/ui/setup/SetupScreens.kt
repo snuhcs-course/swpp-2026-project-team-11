@@ -27,7 +27,7 @@ import com.example.metchu.ui.theme.Palette
 import com.example.metchu.ui.theme.Type
 
 /*
- * The first launch (Figma 00-intro): Churi says hello, asks the language and about allergies,
+ * The first launch (Figma 00-intro): Churi says hello, asks the language, confirms it, asks about allergies,
  * and sends the user off home. Each step is a full screen.
  */
 
@@ -50,6 +50,14 @@ fun LanguageScreen(onBack: () -> Unit, onNext: () -> Unit) {
                 kind = ButtonKind.SECONDARY, selected = tag == current
             )
         }
+        MetchuButton(stringResource(R.string.intro_continue), onNext, Modifier.testTag("setupNext"), enabled = typed)
+    }
+}
+
+/** intro3: Churi says, in the language just picked, that it will speak it. */
+@Composable
+fun LanguageSetScreen(onBack: () -> Unit, onNext: () -> Unit) {
+    ChuriScreen(stringResource(R.string.intro_language_set), ChuriLayout.CENTRED, onBack = onBack) { typed ->
         MetchuButton(stringResource(R.string.intro_continue), onNext, Modifier.testTag("setupNext"), enabled = typed)
     }
 }

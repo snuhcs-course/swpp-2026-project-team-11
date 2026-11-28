@@ -90,6 +90,7 @@ import com.example.metchu.ui.settings.SettingsScreen
 import com.example.metchu.ui.setup.AllergyPickScreen
 import com.example.metchu.ui.setup.GreetingScreen
 import com.example.metchu.ui.setup.LanguageScreen
+import com.example.metchu.ui.setup.LanguageSetScreen
 import com.example.metchu.ui.setup.ReadyScreen
 import com.example.metchu.ui.start.Entry
 import com.example.metchu.ui.start.FilterScreen
@@ -107,13 +108,13 @@ import kotlinx.coroutines.flow.first
  * In a group room: the room's stage, ahead of everything else.
  */
 internal enum class Screen {
-    GREETING, LANGUAGE, ALLERGIES, READY, HOME, FILTER, NAME, CREATE, JOIN, SETTINGS,
+    GREETING, LANGUAGE, LANGUAGE_SET, ALLERGIES, READY, HOME, FILTER, NAME, CREATE, JOIN, SETTINGS,
     QUESTION, RESULT, UNAVAILABLE, LOBBY, GROUP_QUESTION, GROUP_RESULT, GROUP_NONE, GROUP_DECIDED
 }
 
 /** The screens before a session: each fades quickly into the next. */
 private val QuickScreens = setOf(
-    Screen.GREETING, Screen.LANGUAGE, Screen.ALLERGIES, Screen.READY, Screen.HOME, Screen.FILTER, Screen.NAME, Screen.CREATE,
+    Screen.GREETING, Screen.LANGUAGE, Screen.LANGUAGE_SET, Screen.ALLERGIES, Screen.READY, Screen.HOME, Screen.FILTER, Screen.NAME, Screen.CREATE,
     Screen.JOIN, Screen.SETTINGS
 )
 
@@ -151,6 +152,7 @@ private fun soloScreenOf(session: SessionState?, setup: Setup, settingsOpen: Boo
     null -> when {
         setup == Setup.GREETING -> Screen.GREETING
         setup == Setup.LANGUAGE -> Screen.LANGUAGE
+        setup == Setup.LANGUAGE_SET -> Screen.LANGUAGE_SET
         setup == Setup.ALLERGIES -> Screen.ALLERGIES
         setup == Setup.READY -> Screen.READY
         settingsOpen -> Screen.SETTINGS
@@ -299,27 +301,13 @@ fun MetchuApp(
             val current = keptWhileLeaving(session)
             val shownRoom = keptWhileLeaving(room)
             when (target) {
-                Screen.GREETING -> GreetingScreen(onNext = { advance(Setup.LANGUAGE) })
-                Screen.LANGUAGE -> {
-                    val back = { advance(Setup.GREETING) }
-                    BackHandler(onBack = back)
-                    LanguageScreen(onBack = back, onNext = { advance(Setup.ALLERGIES) })
+                Screen.GREETING -> GreetingScreen(onNext = { advance(Setup.GREETING.next) })
+                Screen.LANGUAGE -> SetupStep(Setup.LANGUAGE, advance) { back, next -> LanguageScreen(back, next) }
+                Screen.LANGUAGE_SET -> SetupStep(Setup.LANGUAGE_SET, advance) { back, next -> LanguageSetScreen(back, next) }
+                Screen.ALLERGIES -> SetupStep(Setup.ALLERGIES, advance) { back, next ->
+                    AllergyPickScreen(allergies, { allergies = it; allergyStore.allergies = it }, back, next)
                 }
-                Screen.ALLERGIES -> {
-                    val back = { advance(Setup.LANGUAGE) }
-                    BackHandler(onBack = back)
-                    AllergyPickScreen(
-                        allergies = allergies,
-                        onAllergies = { allergies = it; allergyStore.allergies = it },
-                        onBack = back,
-                        onNext = { advance(Setup.READY) }
-                    )
-                }
-                Screen.READY -> {
-                    val back = { advance(Setup.ALLERGIES) }
-                    BackHandler(onBack = back)
-                    ReadyScreen(onBack = back, onNext = { advance(Setup.DONE) })
-                }
+                Screen.READY -> SetupStep(Setup.READY, advance) { back, next -> ReadyScreen(back, next) }
                 Screen.HOME -> HomeScreen(
                     areas = areas,
                     onFind = { entry = Entry.FILTER },
@@ -652,6 +640,18 @@ private fun Settings(
             )
         }
     }
+}
+
+/**
+ * A first-launch [step] after the greeting: [content] gets Back (also the system's) to the step
+ * before and the way on to the next. Both name their step rather than the current one, so a
+ * second tap while the screen fades out does not skip a step.
+ */
+@Composable
+private fun SetupStep(step: Setup, advance: (Setup) -> Unit, content: @Composable (back: () -> Unit, next: () -> Unit) -> Unit) {
+    val back = { advance(step.previous) }
+    BackHandler(onBack = back)
+    content(back) { advance(step.next) }
 }
 
 /** [content] for [value] over the whole screen while [value] is set, fading in and out with the last one. */
