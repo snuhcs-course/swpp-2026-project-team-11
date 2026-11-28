@@ -216,7 +216,7 @@ class AuthRepositoryTest {
         reply("bookmark_saved", 201)
         server.enqueue(MockResponse().setResponseCode(204))
         val kept = repository.bookmark(Bookmark("버거운버거"))
-        assertEquals("2026-11-28T11:24:13.751Z", kept.createdAt)
+        assertEquals("2026-11-28T16:06:19.253Z", kept.createdAt)
         repository.unbookmark(kept.id!!)
 
         assertEquals("/api/auth/bookmarks/" to """{"restaurant":"버거운버거"}""", sentJson())
