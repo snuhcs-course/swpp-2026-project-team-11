@@ -154,7 +154,7 @@ result map keeps it just above the sheet with map padding.
 ### Google sign-in (optional)
 
 Signing in with a username and password needs nothing more. "Continue with Google" and
-Settings' "Link Google" appear only in a build with a web OAuth client ID; set it up once in
+the Account page's Google row (to link one) appear only in a build with a web OAuth client ID; set it up once in
 the Google Cloud project (Google Auth Platform):
 
 1. **Branding / Audience**: an External app in testing, with the team's Google accounts as
@@ -197,10 +197,10 @@ map app picks the start itself.
 
 | When | Screen | Actions |
 | --- | --- | --- |
-| first launch | Language (asked in both), then Account (log in or sign up, optional), then Allergies (the Settings chips and a Next button), then Start dimmed but for the globe and the gear (bottom-left), with a tip that both change there anytime | a language goes on at once; on Account, "Not now" goes on as a guest and signing in goes on by itself; ‹ on Allergies returns to Account (to Language once signed in); on the tip a tap anywhere, Back or "Got it" closes it for good, and the gear also opens Settings |
+| first launch | Churi says hello (in both languages), asks the language (Korean or English, asked in both), asks about allergies (a four-column grid of round toggles that scrolls, a note that they change in Settings), then "Shall we find something to eat today?"; then Start dimmed but for the globe and the gear (bottom-left), with a tip that both change there anytime | each step is a full screen; its continue button turns yellow once Churi has finished talking; a language switches the app at once; ‹ returns to the step before; an older install that stopped at the removed account or location step goes on at Allergies; on the tip a tap anywhere, Back or "Got it" closes it for good, and the gear also opens Settings |
 | no session | Start: "Today I'll have [lunch] [anywhere] [at a fair price] [for me]", a round start button, a faded map around the picked area (the SNU administration building for campus and anywhere, else the station) | the meal, the area (campus, 서울대입구역, 낙성대역 or anywhere) and the price range open a small menu under them, without dimming the screen; the price range is picked as "any price" or one to three ₩ signs and read in words ("on a budget", "at a fair price", "for a treat"), and the small "?" beside it shows the won each covers; the globe (bottom-left) grows into the language menu; the gear beside it opens Settings; "Resume" (top-right) returns to a session left with home; "for me" / "with friends" switches to group mode, where the button creates a room (a guest names themselves first), chips under the sentence pick how long each question waits (10, 15, 30 or 60 s; 15 at first) and "Join with a code" (top-right) opens Join |
-| gear | Settings: the account (signed out: "Log in or sign up"; signed in: the username, whether Google is linked, "Bookmarks", "History", "Link Google" and "Log out"), one chip per allergen (a picked one changes only its fill, so the chips never move), a note that the tags are AI estimates, the engine (decision tree, RL or LLM) | Back keeps the choices; there is no save button; "Log in or sign up" opens the Account screen, which returns here once signed in; "Bookmarks" and "History" open the account's lists |
-| Bookmarks, History | The account's saved restaurants (name, and the address under it when the server knows one; the campus cafeterias have none) or the dishes it was recommended (name, restaurant, date and meal), newest first | ‹ returns to Settings; a failed load offers "Try again"; the rows do nothing when tapped |
+| gear | Settings: the account row (signed out: "Not signed in"; signed in: the username), a box with Bookmarks and History, a box with Allergies and Language (what is picked on the right), the Developer menu, and the team's names | every change is kept at once; the account row opens Log in (one box for the username and password, "Log in", and "Sign up" which adds the confirmation; "Continue with Google" when built with it) or, signed in, Account (username, Google link, "Log out"); a guest who opens Bookmarks or History logs in first and then sees the list; Allergies is the first launch's grid with the AI note; Language checks the one shown; the Developer menu picks the engine (an engine that is off is greyed out and says so), resets the app to its first launch (choices, allergies and language forgotten, still signed in) and deletes all bookmarks or all history (signed in only; the row then says "Deleted") |
+| Bookmarks, History | The account's saved restaurants (name, the address under it when the server knows one, since the campus cafeterias have none, and a yellow star) or the dishes it was recommended (name, then restaurant and the local time, e.g. "26/11/07 오후 1:23" or "11/07/26 1:23 PM"), newest first | ‹ returns to Settings; a failed load offers "Try again"; the rows do nothing yet when tapped |
 | Account | Log in or Create an account: username, password (twice to create one), the rules, "Continue with Google" in a build with a Google client ID | the line under the button switches between the two; errors show under the fields; the token is kept in its own preferences file, which backup leaves out |
 | `question` | The current question under the past ones, one grey line each with the answer on the right; a five-step slider with "I'm not sure"; a progress bar | dragging along the slider or tapping a circle answers; a past question goes back to it; ‹ undoes (on the first question, leaves); home in the top-right corner; "Recommend now" floats bottom-right once there is an answer |
 | `guess`, `recommendation` | Result: the dish (or a kind of dish with an example) over a map of its cafeterias, and a sheet with one or two sentences on why it suits the user and the cafeterias, one row per cafeteria | "Find another" (bottom-right) turns down the dish the server proposes now and asks on, whichever dish is shown; ‹ undoes; home in the top-right corner, with a bookmark button beside it when signed in that saves or removes the cafeteria chosen (the button fills at once and empties again if the server refuses); chips above the sheet switch between the dishes shown so far; a cafeteria row glides the map to it; the directions icon at its end (when the cafeteria is on the map) opens a walking route to it in Naver Map, else Kakao Map's web link (which Kakao hands to its app when installed); only the destination is passed and the map picks the start, with no route API in the app; the menu icon beside it lists what that cafeteria serves at that meal in a sheet built like the result sheet (its handle closes it; long menus scroll with faded edges), the proposed dish in orange; there is no ban link: a dish "Find another" turned down does not come back in the session unless ‹ goes back past it; the sheet's handle, dish name and description drag or tap it between folded, half and full |
@@ -287,16 +287,18 @@ data/network/RoomApi.kt             Retrofit endpoints of the group rooms
 data/repository/RecommendRepository.kt   the session requests; with RoomRepository the only classes that call Retrofit
 data/repository/RoomRepository.kt   the room requests, with the member token
 data/repository/AllergyStore.kt     the user's allergies, on this device
-data/repository/SettingsStore.kt    the engine, area, price range and round time choices, on this device
+data/repository/SettingsStore.kt    the engine, area, price range and round time choices and the first launch's progress, on this device
 ui/main/MainActivity.kt             hosts the Compose app
 ui/main/MetchuApp.kt                picks the screen for the session's step; the error banner
 ui/main/RecommendViewModel.kt       session state, question history, loading and error LiveData
 ui/start/                           start screen and the meal choice
-ui/settings/                        allergies and engine
+ui/setup/                           the first launch's steps
+ui/settings/                        the settings and their pages: allergies, language, developer menu
+ui/account/                         log in, the account, bookmarks and history, AccountViewModel
 ui/question/                        question history, five-step scale, progress
 ui/result/                          result map and sheet, walking directions, nothing to recommend
 ui/group/                           group mode: join, lobby, shared question, restaurants; GroupViewModel polls the room
-ui/common/                          shared buttons, pills, bottom and picker sheets
+ui/common/                          shared buttons, pills, sheets; Kit.kt and ChuriScreen.kt hold the metchu-new kit
 ui/theme/Theme.kt                   colors, font and text sizes of the design foundation board
 ```
 
@@ -348,9 +350,9 @@ token hidden, so no password reaches the debug log:
 | `GET /api/auth/bookmarks/` | `Authorization: Token <token>` | `{"bookmarks"}`, each `{"id", "restaurant", "address", "created_at"}`; read when a result or the Bookmarks list opens. The result shows a restaurant as saved by its name |
 | `POST /api/auth/bookmarks/` | `{"restaurant"}`, with the token | `{"bookmark"}`, 201 or 200 if saved already |
 | `DELETE /api/auth/bookmarks/<id>/` | `Authorization: Token <token>` | 204 |
-| `DELETE /api/auth/bookmarks/` | `Authorization: Token <token>` | 204; `AuthRepository.clearBookmarks`, not yet on a screen |
+| `DELETE /api/auth/bookmarks/` | `Authorization: Token <token>` | 204; every bookmark of the account, from the Developer menu |
 | `GET /api/auth/history/` | `Authorization: Token <token>` | `{"history"}`; read when the History list opens |
-| `DELETE /api/auth/history/` | `Authorization: Token <token>` | 204; `AuthRepository.clearHistory`, not yet on a screen |
+| `DELETE /api/auth/history/` | `Authorization: Token <token>` | 204; the account's whole history, from the Developer menu |
 
 A 401 `not_authenticated`, at launch or on any account request, signs the app out. The launch
 check also takes the server's view of the account, such as a Google link made on another device.
