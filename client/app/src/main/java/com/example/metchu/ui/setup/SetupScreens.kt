@@ -61,7 +61,7 @@ fun AllergyPickScreen(allergies: List<Allergen>, onAllergies: (List<Allergen>) -
     ChuriScreen(
         stringResource(R.string.intro_allergies), ChuriLayout.PINNED, onBack = onBack,
         content = {
-            Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = 24.dp)) {
+            Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = 8.dp)) {
                 AllergenGrid(allergies, onAllergies, Modifier.verticalScroll(scroll).padding(horizontal = 20.dp))
                 if (scroll.value > 0) Divider(Modifier.align(Alignment.TopCenter), Palette.LineStrong)
                 if (scroll.canScrollForward) Divider(Modifier.align(Alignment.BottomCenter), Palette.LineStrong)

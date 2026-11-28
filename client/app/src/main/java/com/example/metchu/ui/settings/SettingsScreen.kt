@@ -82,8 +82,10 @@ fun SettingsScreen(account: Account?, allergies: List<Allergen>, onAccount: () -
 @Composable
 fun AllergySettingsScreen(allergies: List<Allergen>, onAllergies: (List<Allergen>) -> Unit, onBack: () -> Unit) {
     Page(stringResource(R.string.settings_allergies), onBack) {
-        AllergenGrid(allergies, onAllergies)
-        Text(stringResource(R.string.allergies_disclaimer), style = Type.Caption)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AllergenGrid(allergies, onAllergies)
+            Text(stringResource(R.string.allergies_disclaimer), style = Type.Caption)
+        }
     }
 }
 
