@@ -196,27 +196,24 @@ private fun Modifier.pickedLook(on: Boolean): Modifier = clip(CircleShape)
 @Composable
 private fun pickedInk(on: Boolean): Color = fadingColor(if (on) Palette.Text else Palette.TextSecondary, "ink")
 
-/** A white 30 dp outlined capsule with a 12 sp label, such as "All menus" on a place. [on] fills it yellow and marks it selected. */
+/**
+ * A 30 dp capsule button with a 12 sp label, such as "All menus" on a place: an unpicked
+ * [Capsule]'s look, or a picked one's while [on] (marked selected).
+ */
 @Composable
-fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false, icon: ImageVector? = null) {
+fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false) {
     val interaction = remember { MutableInteractionSource() }
-    val isPressed by interaction.collectIsPressedAsState()
-    Row(
+    Box(
         modifier
             .height(30.dp)
             .pressScale(interaction, 0.95f)
-            .clip(CircleShape)
-            .background(fadingColor(if (on) Palette.Accent else if (isPressed) Palette.SurfaceSoft else Palette.Surface))
-            .border(1.dp, fadingColor(if (on) Palette.Accent else Palette.Divider), CircleShape)
+            .pickedLook(on)
             .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
             .semantics { if (on) selected = true }
             .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        contentAlignment = Alignment.Center
     ) {
-        val ink = fadingColor(if (on) Palette.OnAccent else Palette.TextSecondary)
-        if (icon != null) Image(icon, null, Modifier.size(16.dp), colorFilter = ColorFilter.tint(ink))
-        Text(text, style = Type.Caption, color = ink, maxLines = 1)
+        Text(text, style = Type.Caption, color = pickedInk(on), maxLines = 1)
     }
 }
 
