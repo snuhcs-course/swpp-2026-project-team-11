@@ -631,10 +631,9 @@ object ThinIcons {
     val Plus = stroke("plus", 24f, 1.5f, "M12 5V19M5 12H19")
     val Star = stroke("star", 24f, 1.5f, "M12 3.5L14.6 8.8L20.5 9.7L16.25 13.8L17.25 19.65L12 16.9L6.75 19.65L7.75 13.8L3.5 9.7L9.4 8.8L12 3.5Z")
     val StarFilled = fill("starFilled", "M12 17.27L18.18 21L16.54 13.97L22 9.24L14.81 8.63L12 2L9.19 8.63L2 9.24L7.46 13.97L5.82 21L12 17.27Z")
-    val ThumbsUp = stroke(
-        "thumbsUp", 24f, 1.5f, "M7 10v12",
-        "M15 5.88L14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88z"
-    )
+    /** Lucide's heart, for agreeing on a group's restaurant; [HeartFilled] once agreed. */
+    val Heart = stroke("heart", 24f, 1.5f, "M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z")
+    val HeartFilled = fill("heartFilled", "M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z")
     /** Lucide's share: a box with an arrow up out of it. */
     val Share = stroke("share", 24f, 1.5f, "M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8", "M16 6l-4-4-4 4", "M12 2v13")
     val ChevronRight = fill("chevronRight", "M10 6L8.59 7.41L13.17 12L8.59 16.59L10 18L16 12L10 6Z")

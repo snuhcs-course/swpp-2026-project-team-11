@@ -168,7 +168,7 @@ private fun PickRow(
     Column(Modifier.fillMaxWidth().animateContentSize(tween(COLOR_FADE_MS * 2)).testTag("pick_$index")) {
         PlaceHeader(name, on, emptyList(), onToggle, Modifier.padding(top = 12.dp), expanded = open.takeUnless { decided }) {
             if (!decided) {
-                RowToggle(pick.voted, ThinIcons.ThumbsUp, stringResource(R.string.group_agree_action), onVote, Modifier.testTag("agree_$index")) {
+                RowToggle(pick.voted, if (pick.voted) ThinIcons.HeartFilled else ThinIcons.Heart, stringResource(R.string.group_agree_action), onVote, Modifier.testTag("agree_$index")) {
                     Text(
                         stringResource(R.string.group_agree, pick.votes),
                         Modifier.testTag("votes_$index"),
