@@ -31,6 +31,8 @@ import java.io.IOException
  * once and puts it back if the server refuses, ignoring taps on a restaurant whose change is on its
  * way. A list loaded while a change was on its way keeps that change, so a reload never undoes it.
  * A bookmark is one per restaurant, by the name a result shows.
+ * [clear] removes a whole list on the server; [cleared] says how each request went, and a list
+ * loaded while one ran is dropped, so it cannot bring the removed entries back.
  */
 class AccountViewModel(private val repository: AuthRepository) : ViewModel() {
 
@@ -51,6 +53,10 @@ class AccountViewModel(private val repository: AuthRepository) : ViewModel() {
 
     private val _savedFailed = MutableLiveData(false)
     val savedFailed: LiveData<Boolean> = _savedFailed
+
+    private val _cleared = MutableLiveData<Map<SavedList, Clearing>>(emptyMap())
+    val cleared: LiveData<Map<SavedList, Clearing>> = _cleared
+    private var clears = 0
 
     private val pending = mutableSetOf<String>()
 
@@ -162,13 +168,52 @@ class AccountViewModel(private val repository: AuthRepository) : ViewModel() {
         }
     }
 
+    /** Removes every entry of [list] from the account. */
+    fun clear(list: SavedList) {
+        val token = _account.value?.token ?: return
+        if (_cleared.value?.get(list) == Clearing.WORKING) return
+        setCleared(list, Clearing.WORKING)
+        clears++
+        viewModelScope.launch {
+            val result = try {
+                if (list == SavedList.BOOKMARKS) repository.clearBookmarks() else repository.clearHistory()
+                if (_account.value?.token == token) {
+                    if (list == SavedList.BOOKMARKS) {
+                        changed.clear()
+                        _bookmarks.value = emptyList()
+                    } else {
+                        _history.value = emptyList()
+                    }
+                }
+                Clearing.DONE
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "list not cleared", e)
+                signedOutBy(e)
+                Clearing.FAILED
+            }
+            if (_account.value?.token == token) setCleared(list, result)
+        }
+    }
+
+    /** Forgets how the last [clear]s went, so the next look at them starts afresh. */
+    fun forgetCleared() {
+        _cleared.value = emptyMap()
+    }
+
+    private fun setCleared(list: SavedList, state: Clearing) {
+        _cleared.value = _cleared.value.orEmpty() + (list to state)
+    }
+
     private fun <T> load(target: MutableLiveData<List<T>?>, adjust: (List<T>) -> List<T>, call: suspend () -> List<T>) {
         val token = _account.value?.token ?: return
+        val clearsBefore = clears
         _savedFailed.value = false
         viewModelScope.launch {
             try {
                 val list = call()
-                if (_account.value?.token == token) target.value = adjust(list)
+                if (_account.value?.token == token && clears == clearsBefore) target.value = adjust(list)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -197,6 +242,7 @@ class AccountViewModel(private val repository: AuthRepository) : ViewModel() {
         _bookmarks.value = null
         _history.value = null
         _savedFailed.value = false
+        _cleared.value = emptyMap()
     }
 
     fun clearError() {
@@ -255,6 +301,9 @@ class AccountViewModel(private val repository: AuthRepository) : ViewModel() {
         const val TAG = "AccountViewModel"
     }
 }
+
+/** How a request to [AccountViewModel.clear] a list is going. */
+enum class Clearing { WORKING, DONE, FAILED }
 
 /** Supplies the repository dependency when Android creates the ViewModel. */
 class AccountViewModelFactory(private val repository: AuthRepository) : ViewModelProvider.Factory {

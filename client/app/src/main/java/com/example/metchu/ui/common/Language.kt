@@ -9,3 +9,6 @@ val Languages = listOf("ko" to R.string.language_ko, "en" to R.string.language_e
 
 /** Switches the app to [tag]. The activity handles the change itself, so Compose redraws in place. */
 fun setLanguage(tag: String) = AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
+
+/** Goes back to the phone's language, as before any pick. */
+fun followSystemLanguage() = AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())

@@ -48,36 +48,32 @@
     <string name="price_guide_mid">₩8,000 to ₩15,000</string>
     <string name="price_guide_high">₩15,000 and up</string>
     <string name="price_guide_note">Dishes without a listed price are left out.</string>
-    <string name="setup_language_title" translatable="false">언어를 골라 주세요\nChoose your language</string>
-    <string name="setup_allergies_title">Any allergies?</string>
-    <string name="setup_next">Next</string>
+    <string name="intro_hello" translatable="false">안녕하세요, 추리예요!\nHi, I’m Churi!</string>
+    <string name="intro_language" translatable="false">어떤 언어로 이야기할까요?\nWhich language should I speak?</string>
+    <string name="intro_start">Start</string>
+    <string name="intro_continue">Continue</string>
+    <string name="intro_allergies">Any allergies, or anything you can’t eat?</string>
+    <string name="intro_allergies_note">You can change these later in Settings.\nPlease double-check ingredients with the restaurant.</string>
+    <string name="intro_ready">Shall we find something to eat today?</string>
     <string name="setup_tip_title">Change these anytime</string>
     <string name="setup_tip_body">The globe changes the language, and Settings your allergies.</string>
     <string name="setup_tip_done">Got it</string>
 
     <!-- account -->
-    <string name="account_log_in_title">Log in</string>
-    <string name="account_sign_up_title">Create an account</string>
-    <string name="account_lead">You can use Metchu without an account. You can also sign in later in Settings.</string>
     <string name="account_username">Username</string>
     <string name="account_password">Password</string>
     <string name="account_password_again">Password again</string>
     <string name="account_rules">Username: 3–30 letters, digits or . @ + - _. Password: at least 8 characters, not only digits or a common word.</string>
     <string name="account_log_in">Log in</string>
-    <string name="account_sign_up">Create account</string>
-    <string name="account_need_one">No account? Create one</string>
-    <string name="account_have_one">Have an account? Log in</string>
-    <string name="account_or">or</string>
+    <string name="account_sign_up">Sign up</string>
     <string name="account_google">Continue with Google</string>
-    <string name="account_skip">Not now</string>
     <string name="settings_account">Account</string>
     <string name="account_guest">Not signed in</string>
-    <string name="account_guest_hint">Recommendations work the same without an account.</string>
-    <string name="account_open">Log in or sign up</string>
-    <string name="account_google_none">No Google account linked</string>
-    <string name="account_google_linked">Google account linked</string>
-    <string name="account_google_linked_as">Google account linked · %1$s</string>
-    <string name="account_link_google">Link Google</string>
+    <string name="account_why">Sign in to keep your bookmarks and history</string>
+    <string name="account_saving">Your bookmarks and history are kept</string>
+    <string name="account_google_row">Google account</string>
+    <string name="account_google_none">Not linked</string>
+    <string name="account_google_linked">Linked</string>
     <string name="account_log_out">Log out</string>
     <string name="account_bookmarks">Bookmarks</string>
     <string name="account_history">History</string>
@@ -105,16 +101,20 @@
 
     <!-- settings -->
     <string name="settings_allergies">Allergies</string>
-    <string name="allergies_body">We only suggest dishes without what you pick.</string>
-    <string name="allergies_disclaimer">AI estimates allergens from dish names. If an allergy is severe, check with the cafeteria too.</string>
-    <string name="settings_engine">Question engine · For development</string>
-    <string name="engine_decision_tree">Decision tree</string>
-    <string name="engine_rl">Reinforcement learning (RL)</string>
-    <string name="engine_rl_hint">Uses dish features and your answers to decide when to suggest a meal.</string>
-    <string name="engine_llm">LLM</string>
-    <string name="engine_unavailable">Unavailable for now</string>
-    <string name="engine_decision_tree_hint">Picks questions from dish features. Answers instantly.</string>
-    <string name="engine_llm_hint">Gemini writes each question. A step can take a few seconds.</string>
+    <string name="allergies_disclaimer">AI guesses allergens from dish names.\nPlease double-check with the restaurant.</string>
+    <string name="engine_decision_tree">Decision tree engine</string>
+    <string name="engine_rl">RL (reinforcement learning) engine</string>
+    <string name="engine_llm">LLM engine</string>
+    <string name="engine_unavailable">Not available now</string>
+    <string name="allergies_none">None</string>
+    <string name="settings_developer">Developer menu</string>
+    <string name="settings_credits">Team 11 · 구본재, 김신서, 이민규, 이승호</string>
+    <string name="dev_reset">Reset the app</string>
+    <string name="dev_clear_bookmarks">Delete all bookmarks</string>
+    <string name="dev_clear_history">Delete all history</string>
+    <string name="dev_clearing">Deleting…</string>
+    <string name="dev_cleared">Deleted</string>
+    <string name="dev_clear_failed">Couldn’t delete</string>
     <string name="allergen_egg">Eggs</string>
     <string name="allergen_milk">Milk</string>
     <string name="allergen_buckwheat">Buckwheat</string>

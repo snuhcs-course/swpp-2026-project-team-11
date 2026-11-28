@@ -37,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -48,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.example.metchu.BuildConfig
 import com.example.metchu.R
 import com.example.metchu.data.auth.GoogleTokenSource
+import com.example.metchu.data.model.Allergen
 import com.example.metchu.data.model.RoomState
 import com.example.metchu.data.model.SessionState
 import com.example.metchu.data.model.Step
@@ -57,13 +57,16 @@ import com.example.metchu.data.repository.SettingsStore
 import com.example.metchu.data.repository.Setup
 import com.example.metchu.ui.account.AccountScreen
 import com.example.metchu.ui.account.AccountViewModel
+import com.example.metchu.ui.account.LoginScreen
 import com.example.metchu.ui.account.SavedList
 import com.example.metchu.ui.account.SavedScreen
+import com.example.metchu.ui.account.bookmarkRow
+import com.example.metchu.ui.account.historyRow
 import com.example.metchu.ui.common.PillSegment
 import com.example.metchu.ui.common.SheetEasing
 import com.example.metchu.ui.common.fade
 import com.example.metchu.ui.common.floating
-import com.example.metchu.ui.common.setLanguage
+import com.example.metchu.ui.common.followSystemLanguage
 import com.example.metchu.ui.group.GroupQuestionScreen
 import com.example.metchu.ui.group.GroupResultScreen
 import com.example.metchu.ui.group.GroupViewModel
@@ -74,9 +77,16 @@ import com.example.metchu.ui.group.NameDialog
 import com.example.metchu.ui.question.QuestionScreen
 import com.example.metchu.ui.result.ResultScreen
 import com.example.metchu.ui.result.UnavailableScreen
+import com.example.metchu.ui.settings.AllergySettingsScreen
+import com.example.metchu.ui.settings.DeveloperScreen
+import com.example.metchu.ui.settings.LanguageSettingsScreen
+import com.example.metchu.ui.settings.SettingsPage
 import com.example.metchu.ui.settings.SettingsScreen
-import com.example.metchu.ui.setup.AllergySetupScreen
-import com.example.metchu.ui.setup.LanguageSetupScreen
+import com.example.metchu.ui.settings.shownLanguage
+import com.example.metchu.ui.setup.AllergyPickScreen
+import com.example.metchu.ui.setup.GreetingScreen
+import com.example.metchu.ui.setup.LanguageScreen
+import com.example.metchu.ui.setup.ReadyScreen
 import com.example.metchu.ui.start.Meal
 import com.example.metchu.ui.start.StartScreen
 import com.example.metchu.ui.theme.MetchuColors
@@ -84,11 +94,16 @@ import com.example.metchu.ui.theme.MetchuType
 import kotlinx.coroutines.flow.first
 
 /**
- * Which screen is up. Before a session: the first launch's steps, then start, settings, or
- * the account screen or the account's bookmarks or history opened from the settings. During one: the step's screen. In a group
- * room: the room's stage, ahead of everything else.
+ * Which screen is up. Before a session: the first launch's steps, then start or the settings
+ * (whose pages change within). During one: the step's screen. In a group room: the room's
+ * stage, ahead of everything else.
  */
-private enum class Screen { LANGUAGE, ACCOUNT, ALLERGIES, START, SETTINGS, SAVED, QUESTION, RESULT, UNAVAILABLE, JOIN, LOBBY, GROUP_QUESTION, GROUP_RESULT }
+private enum class Screen { GREETING, LANGUAGE, ALLERGIES, READY, START, SETTINGS, QUESTION, RESULT, UNAVAILABLE, JOIN, LOBBY, GROUP_QUESTION, GROUP_RESULT }
+
+/** The first launch's steps and the settings: each fades quickly into the next. */
+private val QuickScreens = setOf(Screen.GREETING, Screen.LANGUAGE, Screen.ALLERGIES, Screen.READY, Screen.SETTINGS)
+
+private fun quickFade() = fadeIn(tween(180, delayMillis = 90)) togetherWith fadeOut(tween(90))
 
 /** The least time the start screen searches, so a quick first question does not cut it short. */
 private const val SEARCH_MIN_MILLIS = 700
@@ -99,23 +114,22 @@ private const val SEARCH_WHITEN_MILLIS = 220
 /** Where a session goes from the start screen. */
 private val SessionScreens = setOf(Screen.QUESTION, Screen.RESULT, Screen.UNAVAILABLE)
 
-private fun screenOf(session: SessionState?, room: RoomState?, setup: Setup, settingsOpen: Boolean, accountOpen: Boolean, savedOpen: Boolean, joinOpen: Boolean): Screen = when {
+private fun screenOf(session: SessionState?, room: RoomState?, setup: Setup, settingsOpen: Boolean, joinOpen: Boolean): Screen = when {
     room != null -> when (room.status) {
         RoomState.LOBBY -> Screen.LOBBY
         RoomState.ASKING -> Screen.GROUP_QUESTION
         else -> Screen.GROUP_RESULT
     }
     session == null && joinOpen -> Screen.JOIN
-    else -> soloScreenOf(session, setup, settingsOpen, accountOpen, savedOpen)
+    else -> soloScreenOf(session, setup, settingsOpen)
 }
 
-private fun soloScreenOf(session: SessionState?, setup: Setup, settingsOpen: Boolean, accountOpen: Boolean, savedOpen: Boolean): Screen = when (session?.step?.type) {
+private fun soloScreenOf(session: SessionState?, setup: Setup, settingsOpen: Boolean): Screen = when (session?.step?.type) {
     null -> when {
+        setup == Setup.GREETING -> Screen.GREETING
         setup == Setup.LANGUAGE -> Screen.LANGUAGE
-        setup == Setup.ACCOUNT -> Screen.ACCOUNT
         setup == Setup.ALLERGIES -> Screen.ALLERGIES
-        settingsOpen && accountOpen -> Screen.ACCOUNT
-        settingsOpen && savedOpen -> Screen.SAVED
+        setup == Setup.READY -> Screen.READY
         settingsOpen -> Screen.SETTINGS
         else -> Screen.START
     }
@@ -142,11 +156,7 @@ fun MetchuApp(
     val canResume by viewModel.canResume.observeAsState(false)
     val menus by viewModel.menus.observeAsState(emptyMap())
     val account by accounts.account.observeAsState()
-    val accountBusy by accounts.busy.observeAsState(false)
-    val accountError by accounts.error.observeAsState()
     val bookmarks by accounts.bookmarks.observeAsState()
-    val accountHistory by accounts.history.observeAsState()
-    val savedFailed by accounts.savedFailed.observeAsState(false)
     val room by group.room.observeAsState()
     val roomHistory by group.history.observeAsState(emptyList())
     val roomBusy by group.busy.observeAsState(false)
@@ -155,14 +165,8 @@ fun MetchuApp(
     // Stored at once, so a launch picks up where the last one stopped.
     var setup by remember { mutableStateOf(settings.setup) }
     val advance = { next: Setup -> setup = next; settings.setup = next }
-    var settingsOpen by rememberSaveable { mutableStateOf(false) }
-    var accountOpen by rememberSaveable { mutableStateOf(false) }
-    // The account's list opened from the settings; only while signed in.
-    var savedList by rememberSaveable { mutableStateOf<SavedList?>(null) }
-    LaunchedEffect(account == null) { if (account == null) savedList = null }
-    // Google's account picker opens over the activity.
-    val context = LocalContext.current
-    val googleToken: suspend () -> String? = { google.idToken(context) }
+    // The settings' page while they are open.
+    var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     var allergies by remember { mutableStateOf(allergyStore.allergies) }
     var engine by remember { mutableStateOf(settings.engine) }
     var area by remember { mutableStateOf(settings.area) }
@@ -171,7 +175,7 @@ fun MetchuApp(
     // Kept while the app runs, so coming back from a session keeps the meal the user picked.
     var meal by rememberSaveable { mutableStateOf(Meal.now()) }
     // The server writes its questions in the language the app is showing.
-    val language = if (LocalConfiguration.current.locales[0].language == "ko") "ko" else "en"
+    val language = shownLanguage()
     // "With friends" on the start screen, and the join screen opened from there.
     var together by rememberSaveable { mutableStateOf(false) }
     var joinOpen by rememberSaveable { mutableStateOf(false) }
@@ -210,19 +214,19 @@ fun MetchuApp(
     // Whitened only on the way out of a search; resuming a session leaves the usual way.
     val whitened = if (session != null) whiten.value else 0f
     LaunchedEffect(session == null) { if (session == null && !holding) whiten.snapTo(0f) }
-    val screen = if (held) Screen.START else screenOf(session, room, setup, settingsOpen, accountOpen, savedList != null, joinOpen)
-    val closeSettings = {
-        allergyStore.allergies = allergies
-        settingsOpen = false
-        accounts.clearError()
-    }
-    val openAccount = { accounts.clearError(); accountOpen = true }
-    val closeAccount = { accounts.clearError(); accountOpen = false }
-    // Signed in on the account screen: go on to where the user was headed.
-    LaunchedEffect(account != null) {
-        if (account == null) return@LaunchedEffect
-        if (setup == Setup.ACCOUNT) advance(Setup.ALLERGIES)
-        if (accountOpen) closeAccount()
+    val screen = if (held) Screen.START else screenOf(session, room, setup, settingsPage != null, joinOpen)
+    // Back to the first launch, signed in as before.
+    val resetApp = {
+        settings.clear()
+        allergyStore.allergies = emptyList()
+        followSystemLanguage()
+        allergies = emptyList()
+        engine = settings.engine
+        area = settings.area
+        price = settings.price
+        roundSeconds = settings.roundSeconds
+        setup = settings.setup
+        settingsPage = null
     }
 
     Box(Modifier.fillMaxSize().background(Color.White)) {
@@ -241,6 +245,7 @@ fun MetchuApp(
                     // The search has whitened the start screen: the question fades in over it.
                     initialState == Screen.START && targetState in SessionScreens && whitened == 1f ->
                         fadeIn(tween(320, easing = SheetEasing)) togetherWith ExitTransition.None
+                    initialState in QuickScreens && targetState in QuickScreens -> quickFade()
                     // Otherwise one screen fades out before the next fades in, so two never show through each other.
                     else -> fadeIn(tween(260, delayMillis = 160)) togetherWith fadeOut(tween(180))
                 }
@@ -249,35 +254,26 @@ fun MetchuApp(
         ) { target ->
             val current = session
             when (target) {
-                Screen.LANGUAGE -> LanguageSetupScreen(onPick = { tag ->
-                    advance(if (account == null) Setup.ACCOUNT else Setup.ALLERGIES)
-                    setLanguage(tag)
-                })
-                Screen.ACCOUNT -> {
-                    // On the first launch this is a setup step; otherwise it was opened from the settings.
-                    val back = if (setup == Setup.ACCOUNT) ({ accounts.clearError(); advance(Setup.LANGUAGE) }) else closeAccount
+                Screen.GREETING -> GreetingScreen(onNext = { advance(Setup.LANGUAGE) })
+                Screen.LANGUAGE -> {
+                    val back = { advance(Setup.GREETING) }
                     BackHandler(onBack = back)
-                    AccountScreen(
-                        busy = accountBusy,
-                        error = accountError,
-                        onLogIn = accounts::logIn,
-                        onSignUp = accounts::signUp,
-                        onGoogle = { accounts.google(googleToken) }.takeIf { BuildConfig.HAS_GOOGLE_SIGN_IN },
-                        onModeChange = accounts::clearError,
-                        onBack = back,
-                        onSkip = { accounts.clearError(); advance(Setup.ALLERGIES) }.takeIf { setup == Setup.ACCOUNT }
-                    )
+                    LanguageScreen(onBack = back, onNext = { advance(Setup.ALLERGIES) })
                 }
                 Screen.ALLERGIES -> {
-                    // Signed in, there is no account step to go back to.
-                    val back = { advance(if (account == null) Setup.ACCOUNT else Setup.LANGUAGE) }
+                    val back = { advance(Setup.LANGUAGE) }
                     BackHandler(onBack = back)
-                    AllergySetupScreen(
+                    AllergyPickScreen(
                         allergies = allergies,
                         onAllergies = { allergies = it; allergyStore.allergies = it },
                         onBack = back,
-                        onNext = { advance(Setup.TIP) }
+                        onNext = { advance(Setup.READY) }
                     )
+                }
+                Screen.READY -> {
+                    val back = { advance(Setup.ALLERGIES) }
+                    BackHandler(onBack = back)
+                    ReadyScreen(onBack = back, onNext = { advance(Setup.TIP) })
                 }
                 Screen.START -> {
                     LaunchedEffect(meal, allergies, together, area) { if (!together) viewModel.prewarm(meal.code, allergies, area.id) }
@@ -292,7 +288,7 @@ fun MetchuApp(
                         onArea = { area = it; settings.area = it },
                         price = price,
                         onPrice = { price = it; settings.price = it },
-                        onSettings = { settingsOpen = true },
+                        onSettings = { settingsPage = SettingsPage.MAIN },
                         group = together,
                         onGroup = { together = it },
                         roundSeconds = roundSeconds,
@@ -313,35 +309,19 @@ fun MetchuApp(
                     )
                 }
                 Screen.SETTINGS -> {
-                    BackHandler(onBack = closeSettings)
-                    SettingsScreen(
-                        account = account,
-                        accountBusy = accountBusy,
-                        accountError = accountError,
+                    // Kept while the settings fade out, so they neither blank nor jump to their first page.
+                    var shownPage by remember { mutableStateOf(SettingsPage.MAIN) }
+                    settingsPage?.let { shownPage = it }
+                    Settings(
+                        page = shownPage,
+                        onPage = { settingsPage = it },
+                        accounts = accounts,
+                        google = google,
                         allergies = allergies,
-                        engine = engine,
-                        onAccount = openAccount,
-                        onLinkGoogle = { accounts.linkGoogle(googleToken) }.takeIf { BuildConfig.HAS_GOOGLE_SIGN_IN },
-                        onLogOut = accounts::logOut,
-                        onSaved = { list ->
-                            savedList = list
-                            if (list == SavedList.BOOKMARKS) accounts.loadBookmarks() else accounts.loadHistory()
-                        },
                         onAllergies = { allergies = it; allergyStore.allergies = it },
+                        engine = engine,
                         onEngine = { engine = it; settings.engine = it },
-                        onBack = closeSettings
-                    )
-                }
-                Screen.SAVED -> savedList?.let { list ->
-                    val back = { savedList = null }
-                    BackHandler(onBack = back)
-                    SavedScreen(
-                        list = list,
-                        bookmarks = bookmarks,
-                        history = accountHistory,
-                        failed = savedFailed,
-                        onRetry = { if (list == SavedList.BOOKMARKS) accounts.loadBookmarks() else accounts.loadHistory() },
-                        onBack = back
+                        onReset = resetApp
                     )
                 }
                 Screen.QUESTION -> if (current != null) {
@@ -430,6 +410,111 @@ fun MetchuApp(
         }
     }
 }
+
+/**
+ * The settings' [page] and the pages it opens with [onPage], each fading into the next. A guest
+ * who opens a saved list logs in first and then sees it; signing out leaves the account's pages.
+ */
+@Composable
+private fun Settings(
+    page: SettingsPage,
+    onPage: (SettingsPage?) -> Unit,
+    accounts: AccountViewModel,
+    google: GoogleTokenSource,
+    allergies: List<Allergen>,
+    onAllergies: (List<Allergen>) -> Unit,
+    engine: String,
+    onEngine: (String) -> Unit,
+    onReset: () -> Unit
+) {
+    val account by accounts.account.observeAsState()
+    val busy by accounts.busy.observeAsState(false)
+    val error by accounts.error.observeAsState()
+    val bookmarks by accounts.bookmarks.observeAsState()
+    val history by accounts.history.observeAsState()
+    val failed by accounts.savedFailed.observeAsState(false)
+    val cleared by accounts.cleared.observeAsState(emptyMap())
+    // Google's account picker opens over the activity.
+    val context = LocalContext.current
+    val googleToken: suspend () -> String? = { google.idToken(context) }
+    // Where a guest was headed when the login page opened.
+    var afterLogIn by rememberSaveable { mutableStateOf(SettingsPage.MAIN) }
+    val korean = shownLanguage() == "ko"
+
+    val open = { next: SettingsPage ->
+        accounts.clearError()
+        if (account == null && next in AccountPages) {
+            afterLogIn = next
+            onPage(SettingsPage.LOGIN)
+        } else {
+            when (next) {
+                SettingsPage.LOGIN -> afterLogIn = SettingsPage.MAIN
+                SettingsPage.BOOKMARKS -> accounts.loadBookmarks()
+                SettingsPage.HISTORY -> accounts.loadHistory()
+                SettingsPage.DEVELOPER -> accounts.forgetCleared()
+                else -> Unit
+            }
+            onPage(next)
+        }
+    }
+    val back = { accounts.clearError(); onPage(if (page == SettingsPage.MAIN) null else SettingsPage.MAIN) }
+    LaunchedEffect(account != null) {
+        if (account != null && page == SettingsPage.LOGIN) open(afterLogIn)
+        if (account == null && page in AccountPages) onPage(SettingsPage.MAIN)
+    }
+    BackHandler(onBack = back)
+
+    AnimatedContent(page, transitionSpec = { quickFade() }, label = "settings") { shown ->
+        when (shown) {
+            SettingsPage.MAIN -> SettingsScreen(
+                account = account,
+                allergies = allergies,
+                onAccount = { open(if (account == null) SettingsPage.LOGIN else SettingsPage.ACCOUNT) },
+                onPage = open,
+                onBack = back
+            )
+            SettingsPage.LOGIN -> LoginScreen(
+                busy = busy,
+                error = error,
+                onLogIn = accounts::logIn,
+                onSignUp = accounts::signUp,
+                onGoogle = { accounts.google(googleToken) }.takeIf { BuildConfig.HAS_GOOGLE_SIGN_IN },
+                onModeChange = accounts::clearError,
+                onBack = back
+            )
+            SettingsPage.ACCOUNT -> account?.let {
+                AccountScreen(
+                    account = it,
+                    error = error,
+                    onLinkGoogle = { accounts.linkGoogle(googleToken) }.takeIf { BuildConfig.HAS_GOOGLE_SIGN_IN },
+                    onLogOut = accounts::logOut,
+                    onBack = back
+                )
+            }
+            // A tap on a saved row will open its restaurant; there is no such page yet.
+            SettingsPage.BOOKMARKS -> SavedScreen(
+                SavedList.BOOKMARKS, bookmarks, ::bookmarkRow, failed, accounts::loadBookmarks, onOpen = null, onBack = back
+            )
+            SettingsPage.HISTORY -> SavedScreen(
+                SavedList.HISTORY, history, { historyRow(it, korean) }, failed, accounts::loadHistory, onOpen = null, onBack = back
+            )
+            SettingsPage.ALLERGIES -> AllergySettingsScreen(allergies, onAllergies, back)
+            SettingsPage.LANGUAGE -> LanguageSettingsScreen(back)
+            SettingsPage.DEVELOPER -> DeveloperScreen(
+                engine = engine,
+                onEngine = onEngine,
+                signedIn = account != null,
+                cleared = cleared,
+                onClear = accounts::clear,
+                onReset = onReset,
+                onBack = back
+            )
+        }
+    }
+}
+
+/** The settings' pages that need an account. */
+private val AccountPages = setOf(SettingsPage.ACCOUNT, SettingsPage.BOOKMARKS, SettingsPage.HISTORY)
 
 /** Stays until the next request: a toast would vanish before anyone read why. */
 @Composable
