@@ -9,7 +9,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -22,6 +21,7 @@ import com.example.metchu.ui.common.Divider
 import com.example.metchu.ui.common.Languages
 import com.example.metchu.ui.common.MetchuButton
 import com.example.metchu.ui.common.setLanguage
+import com.example.metchu.ui.common.shownLanguage
 import com.example.metchu.ui.settings.AllergenGrid
 import com.example.metchu.ui.theme.Palette
 import com.example.metchu.ui.theme.Type
@@ -42,7 +42,7 @@ fun GreetingScreen(onNext: () -> Unit) {
 /** intro2: a tap switches the app to that language at once; Continue goes on with what is shown. */
 @Composable
 fun LanguageScreen(onBack: () -> Unit, onNext: () -> Unit) {
-    val current = if (LocalConfiguration.current.locales[0].language == "ko") "ko" else "en"
+    val current = shownLanguage()
     ChuriScreen(stringResource(R.string.intro_language), ChuriLayout.CENTRED, onBack = onBack) { typed ->
         Languages.forEach { (tag, name) ->
             MetchuButton(

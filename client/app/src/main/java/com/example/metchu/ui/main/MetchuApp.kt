@@ -66,6 +66,7 @@ import com.example.metchu.ui.common.ChuriStage
 import com.example.metchu.ui.common.ChuriStaged
 import com.example.metchu.ui.common.Motion
 import com.example.metchu.ui.common.followSystemLanguage
+import com.example.metchu.ui.common.shownLanguage
 import com.example.metchu.ui.group.CreateRoomScreen
 import com.example.metchu.ui.group.DecideScreen
 import com.example.metchu.ui.group.DecidedScreen
@@ -85,7 +86,6 @@ import com.example.metchu.ui.settings.DeveloperScreen
 import com.example.metchu.ui.settings.LanguageSettingsScreen
 import com.example.metchu.ui.settings.SettingsPage
 import com.example.metchu.ui.settings.SettingsScreen
-import com.example.metchu.ui.settings.shownLanguage
 import com.example.metchu.ui.setup.AllergyPickScreen
 import com.example.metchu.ui.setup.GreetingScreen
 import com.example.metchu.ui.setup.LanguageScreen

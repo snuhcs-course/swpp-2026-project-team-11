@@ -183,7 +183,7 @@ fun Capsule(text: String, on: Boolean, onClick: () -> Unit, modifier: Modifier =
             .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, style = Type.Body, color = pickedInk(on), maxLines = 1)
+        Text(text, style = pickStyle(), color = pickedInk(on), maxLines = 1)
     }
 }
 
@@ -195,6 +195,10 @@ private fun Modifier.pickedLook(on: Boolean): Modifier = clip(CircleShape)
 
 @Composable
 private fun pickedInk(on: Boolean): Color = fadingColor(if (on) Palette.Text else Palette.TextSecondary, "ink")
+
+/** The text of a pick (a capsule or a round toggle): 14 sp, but 12 in English, whose words run longer. */
+@Composable
+private fun pickStyle(): TextStyle = if (shownLanguage() == "ko") Type.Body else Type.Caption
 
 /**
  * A 30 dp capsule button with a 12 sp label, such as "All menus" on a place: an unpicked
@@ -420,7 +424,7 @@ fun CircleToggle(text: String, on: Boolean, onToggle: (Boolean) -> Unit, modifie
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text, Modifier.padding(horizontal = 6.dp), style = Type.Body, color = fadingColor(if (on) Palette.OnAccent else Palette.TextSecondary),
+            text, Modifier.padding(horizontal = 6.dp), style = pickStyle(), color = fadingColor(if (on) Palette.OnAccent else Palette.TextSecondary),
             textAlign = TextAlign.Center, maxLines = 2
         )
     }

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -27,14 +26,11 @@ import com.example.metchu.ui.common.ListBox
 import com.example.metchu.ui.common.ListRow
 import com.example.metchu.ui.common.Page
 import com.example.metchu.ui.common.setLanguage
+import com.example.metchu.ui.common.shownLanguage
 import com.example.metchu.ui.theme.Type
 
 /** The settings' pages (Figma 02-settings); every one but [MAIN] goes back to it, but a saved [PLACE] to its list. */
 enum class SettingsPage { MAIN, LOGIN, ACCOUNT, BOOKMARKS, HISTORY, PLACE, ALLERGIES, LANGUAGE, DEVELOPER }
-
-/** The language the app is showing: Korean, or English for every other locale. */
-@Composable
-fun shownLanguage(): String = if (LocalConfiguration.current.locales[0].language == "ko") "ko" else "en"
 
 /**
  * The settings: the account (the login page for a guest, [onAccount]), one box of the saved

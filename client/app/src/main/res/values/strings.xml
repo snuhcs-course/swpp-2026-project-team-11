@@ -22,7 +22,7 @@
     <!-- The bands of backend/recommend/prices.py PRICE_BANDS. -->
     <string name="filter_note">Pick every place and price range that works for you.\n₩ under 8,000 · ₩₩ 8,000–15,000 · ₩₩₩ 15,000+ won</string>
     <string name="area_campus_option">Campus</string>
-    <string name="area_snu_station_option">SNU Stn.</string>
+    <string name="area_snu_station_option">SNU Stn</string>
     <string name="area_nakseongdae_option">Nakseongdae</string>
     <string name="start_button">Start</string>
     <!-- The start button while no place or no price range is picked. -->
