@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Churi Result Reveal</title>
+<!-- Rough simulation of the reveal after the last answer; motion values come from churi-tuner.html. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root { --text: #1A1F26; --sub: #767676; --line: #E6E6E6; --soft: #F7F7F7; --accent: #FFC242; --nav: #999; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; gap: 24px; align-items: center; justify-content: center; font: 14px/1.45 Pretendard, -apple-system, sans-serif; color: var(--text); background: #F2F2F2; }
+  .controls { display: flex; flex-direction: column; gap: 10px; width: 200px; font-size: 13px; }
+  .controls button, .controls select { font: inherit; height: 34px; border-radius: 17px; border: 1px solid var(--line); background: #fff; cursor: pointer; padding: 0 14px; }
+  .controls .hint { color: var(--sub); font-size: 12px; }
+  .controls a { color: inherit; }
+  .phone { position: relative; width: 360px; height: 780px; background: #fff; border-radius: 28px; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,.12); transform-origin: center; flex: none; }
+  .abs { position: absolute; }
+  .fade { transition: opacity var(--d, 200ms) ease; }
+  .hidden { opacity: 0; pointer-events: none; }
+  .status { left: 20px; right: 20px; top: 6px; height: 21px; font-size: 12px; display: flex; justify-content: space-between; }
+  .navbar { left: 0; right: 0; bottom: 0; height: 48px; display: flex; justify-content: space-around; align-items: center; color: #555; font-size: 16px; }
+  .icon { width: 28px; height: 28px; color: var(--nav); }
+  .progress { left: 60px; width: 240px; top: 52px; height: 4px; border-radius: 2px; background: var(--line); }
+  .progress i { display: block; height: 100%; width: 72%; border-radius: 2px; background: var(--accent); }
+  .bubble { left: 50%; bottom: 487px; transform: translateX(-50%); max-width: 300px; width: max-content; padding: 12px 16px; background: #fff; border: 1px solid var(--line); border-radius: 16px; transform-origin: 50% 100%; }
+  .bubble::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 11px; height: 11px; background: #fff; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); transform: translateX(-50%) rotate(45deg); }
+  .bubble .ch { visibility: hidden; }
+  .bubble .ch.on { visibility: visible; }
+  .bubble.pop { animation: pop var(--d, 200ms) cubic-bezier(.34,1.56,.64,1); }
+  @keyframes pop { from { transform: translateX(-50%) scale(.85); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+  .churi { left: 100px; top: 309px; width: 161px; height: 161px; }
+  .level { left: 0; right: 0; top: 486px; text-align: center; color: #E0A21F; font-weight: 700; }
+  .scale-labels { left: 20px; right: 20px; top: 566px; display: flex; justify-content: space-between; color: var(--sub); font-size: 12px; }
+  .scale { left: 20px; right: 20px; top: 601px; height: 48px; display: flex; justify-content: space-between; }
+  .scale::before { content: ""; position: absolute; left: 24px; right: 24px; top: 24px; border-top: 1px solid var(--line); }
+  .scale button { position: relative; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: #fff; cursor: pointer; color: #bbb; font-size: 18px; padding: 0; }
+  .scale button.on { background: var(--accent); border-color: var(--accent); color: var(--text); }
+  .primary.fade, .scale button { transition: opacity var(--d, 200ms) ease, background-color var(--btn) ease, border-color var(--btn) ease, color var(--btn) ease; }
+  .fab { right: 20px; top: 676px; width: 40px; height: 40px; border-radius: 20px; border: 0; background: var(--accent); font: inherit; color: var(--text); cursor: pointer; overflow: hidden; white-space: nowrap; transition: opacity var(--d, 200ms) ease, width var(--btn) ease; }
+  .fab .plus { position: absolute; right: 9px; top: 9px; width: 22px; height: 22px; }
+  .fab .label { position: absolute; left: 16px; top: 10px; opacity: 0; transition: opacity var(--btn) ease; }
+  .fab.open { width: 124px; }
+  .fab.open .plus { opacity: 0; }
+  .fab.open .label { opacity: 1; }
+  .mapback { cursor: pointer; }
+  .primary:disabled { background: var(--line); color: var(--sub); cursor: default; }
+  .primary { left: 20px; right: 20px; top: 676px; height: 40px; border-radius: 20px; border: 0; background: var(--accent); font: inherit; color: var(--text); cursor: pointer; }
+  .map { inset: 0; background: #fff; }
+  .map .topbar { left: 0; right: 0; top: 0; height: 84px; border-bottom: 1px solid var(--line); background: #fff; z-index: 2; }
+  .map .title { left: 0; right: 0; top: 44px; text-align: center; font-size: 16px; }
+  .map .ground { left: 0; right: 0; top: 84px; height: 360px; background: repeating-linear-gradient(35deg, #EFEFEF 0 22px, #F6F6F6 22px 40px); }
+  .pin { padding: 5px 10px; border-radius: 15px; font-size: 12px; background: var(--accent); }
+  .pin.other { background: #fff; border: 1px solid var(--line); }
+  .me { width: 12px; height: 12px; border-radius: 50%; background: #4597F8; border: 2px solid #fff; }
+  .sheet { left: 0; right: 0; top: 390px; bottom: 0; background: #fff; border-radius: 20px 20px 0 0; box-shadow: 0 -2px 12px rgba(0,0,0,.06); padding: 22px 20px; }
+  .sheet::before { content: ""; position: absolute; left: 156px; top: 7px; width: 48px; height: 2px; border-radius: 1px; background: var(--line); }
+  .sheet b { color: #E0A21F; font-weight: 600; }
+  .sheet .meta { font-size: 12px; color: var(--sub); }
+  .photos { display: flex; gap: 8px; margin: 10px 0; }
+  .photos i { flex: none; width: 80px; height: 80px; border-radius: 20px; background: var(--soft); }
+  .chips { display: flex; gap: 6px; }
+  .chips span { height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 15px; font-size: 12px; display: flex; align-items: center; }
+</style>
+</head>
+<body>
+<div class="controls">
+  <button id="replay">처음부터 (R)</button>
+  <label>속도 <select id="speed"><option value="1">1×</option><option value="0.5">0.5×</option><option value="0.25">0.25×</option><option value="0.1">0.1×</option></select></label>
+  <p class="hint">답을 고르고 계속하기를 누르면 연출이 시작돼요. 타이밍은 <a href="churi-tuner.html" target="_blank">튜너</a>에서 바꾸면 바로 반영돼요 (깜짝, 결과 연출 순서 섹션).</p>
+</div>
+<div class="phone" id="phone">
+  <div class="abs status"><span>12:45</span><span>82%</span></div>
+
+  <svg class="abs icon q fade" style="left:20px;top:40px" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M22 14H6M12 8l-6 6 6 6"/></svg>
+  <svg class="abs icon q fade" style="right:20px;top:40px" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M5 13l9-7 9 7v9H5z"/></svg>
+  <div class="abs progress q fade"><i></i></div>
+
+  <div class="abs bubble fade" id="bubble"></div>
+  <svg class="abs churi fade" id="churi"></svg>
+
+  <div class="abs level q fade" id="level"></div>
+  <div class="abs scale-labels q fade"><span>아니에요</span><span>상관없어요</span><span>그래요</span></div>
+  <div class="abs scale q fade" id="scale"></div>
+  <button class="abs primary fade" id="next">계속하기</button>
+
+  <div class="abs map fade hidden" id="map">
+    <div class="abs ground"></div>
+    <div class="abs pin" style="left:40px;top:220px">학생회관 식당 · 210m</div>
+    <div class="abs pin other" style="left:190px;top:150px">두레미담 · 640m</div>
+    <div class="abs me" style="left:172px;top:300px"></div>
+    <div class="abs topbar">
+      <svg class="abs icon mapback" id="mapBack" style="left:20px;top:40px" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M22 14H6M12 8l-6 6 6 6"/></svg>
+      <div class="abs title">제육볶음 <span style="color:var(--nav);font-size:12px">⌄</span></div>
+      <svg class="abs icon" style="right:20px;top:40px" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M5 13l9-7 9 7v9H5z"/></svg>
+    </div>
+  </div>
+  <div class="abs sheet" id="sheet">
+    <b>학생회관 식당</b>
+    <div style="font-size:12px">제육볶음 · 3,000원</div>
+    <div class="meta">210m · 서울 관악구 관악로 1 학생회관</div>
+    <div class="photos"><i></i><i></i><i></i><i></i></div>
+    <div class="chips"><span>모든 메뉴</span><span>길찾기</span><span>지도 앱에서 열기</span></div>
+  </div>
+
+  <button class="abs fab fade hidden" id="fab"><svg class="plus" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M11 4v14M4 11h14"/></svg><span class="label">메뉴 더 찾기</span></button>
+  <div class="abs navbar"><span>|||</span><span>○</span><span>‹</span></div>
+</div>
+<script src="churi.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const P = Churi.P;
+Churi.mount($('churi'));
+const LEVELS = ['아니에요', '별로예요', '상관없어요', '약간 그래요', '그래요'];
+const LINES = [
+  '오늘 점심은...<br><b>제육볶음</b> 어때요?',
+  '고기가 당기고 매콤한 게 좋다고 하셨죠.<br>학생회관 식당에서 3,000원에 먹을 수 있어요.',
+];
+const real = ms => ms / Churi.state.speed;
+const curve = name => Churi.EASINGS[name] ? `cubic-bezier(${Churi.EASINGS[name]})` : 'linear';
+function sheet(up, ms = 0, easing = P.SHEET_EASING) {
+  const el = $('sheet');
+  el.style.transition = ms ? `transform ${real(ms)}ms ${curve(easing)}` : 'none';
+  el.style.transform = up ? 'translateY(0)' : 'translateY(100%)';
+}
+const show = (el, on, ms = 200) => { el.style.setProperty('--d', real(ms) + 'ms'); el.classList.toggle('hidden', !on); };
+// The bubble pops at its final size; the text then types in letter by letter.
+let typeRun = 0;
+async function say(html) {
+  const b = $('bubble'); b.innerHTML = html; b.style.setProperty('--d', real(220) + 'ms');
+  const walk = n => [...n.childNodes].forEach(c => {
+    if (c.nodeType === Node.TEXT_NODE) c.replaceWith(...[...c.textContent].map(t => Object.assign(document.createElement('span'), { className: 'ch', textContent: t })));
+    else walk(c);
+  });
+  walk(b);
+  b.classList.remove('pop', 'hidden'); void b.offsetWidth; b.classList.add('pop');
+  const me = ++typeRun; $('next').disabled = true;
+  for (const c of b.querySelectorAll('.ch')) {
+    if (me !== typeRun) return;
+    c.classList.add('on');
+    if (c.textContent.trim()) await Churi.sleep(P.TYPE_CHAR_MS);
+  }
+  if (me === typeRun) $('next').disabled = false;
+}
+
+let step, level;
+function pick(i) {
+  level = i;
+  [...$('scale').children].forEach((c, j) => c.classList.toggle('on', j === i));
+  $('level').textContent = LEVELS[i];
+}
+function start() {
+  Churi.reset(); typeRun++; step = 'question';
+  $('scale').innerHTML = LEVELS.map((_, i) => `<button>${i === 0 ? '✕' : i === 4 ? '✓' : ''}</button>`).join('');
+  [...$('scale').children].forEach((c, i) => c.onclick = () => step === 'question' && pick(i));
+  pick(3);
+  document.querySelectorAll('.q').forEach(e => show(e, true, 0));
+  show($('churi'), true, 0); show($('map'), false, 0); show($('next'), true, 0); sheet(false);
+  show($('fab'), false, 0); $('fab').classList.remove('open');
+  say('돼지고기가 당기나요?');
+}
+async function reveal() {
+  step = 'busy';
+  await Churi.nod();
+  document.querySelectorAll('.q').forEach(e => show(e, false));
+  show($('bubble'), false); show($('next'), false);
+  await Churi.sleep(200 + P.REVEAL_BANG_DELAY_MS);
+  Churi.surprise();
+  await Churi.sleep(P.REVEAL_TALK_DELAY_MS);
+  say(LINES[0]); show($('next'), true);
+  step = 'intro1';
+}
+$('next').onclick = () => {
+  if (step === 'question') reveal();
+  else if (step === 'intro1') { say(LINES[1]); step = 'intro2'; }
+  else if (step === 'intro2') showResult();
+};
+// The map fades in over Churi, then the sheet slides up from the bottom.
+async function showResult() {
+  step = 'busy';
+  show($('bubble'), false); show($('churi'), false); show($('next'), false);
+  $('map').style.transition = ''; $('map').style.filter = 'none';
+  show($('map'), true, P.MAP_FADE_MS);
+  await Churi.sleep(P.SHEET_DELAY_MS);
+  sheet(true, P.SHEET_UP_MS);
+  show($('fab'), true, P.SHEET_UP_MS);
+  step = 'map';
+}
+// The reverse: the sheet drops, then the map fades out with a blur onto the next question.
+async function leaveResult(question) {
+  if (step !== 'map') return;
+  step = 'busy';
+  sheet(false, P.SHEET_DOWN_MS, P.SHEET_DOWN_EASING);
+  show($('fab'), false, P.SHEET_DOWN_MS);
+  await Churi.sleep(P.SHEET_DOWN_MS);
+  Churi.reset(); pick(3);
+  document.querySelectorAll('.q').forEach(e => show(e, true, 0));
+  show($('churi'), true, 0); show($('next'), true, 0);
+  const map = $('map'), d = real(P.MAP_OUT_MS);
+  map.style.transition = `opacity ${d}ms ease, filter ${d}ms ease`;
+  map.style.filter = `blur(${P.MAP_OUT_BLUR}px)`;
+  map.classList.add('hidden');
+  await Churi.sleep(P.MAP_OUT_MS);
+  $('fab').classList.remove('open');
+  step = 'question';
+  say(question);
+}
+$('mapBack').onclick = () => leaveResult('돼지고기가 당기나요?');
+$('fab').onclick = e => {
+  e.stopPropagation();
+  if ($('fab').classList.contains('open')) leaveResult('국물 있는 게 좋아요?');
+  else $('fab').classList.add('open');
+};
+$('phone').addEventListener('click', () => $('fab').classList.remove('open'));
+Churi.onFrame(() => document.documentElement.style.setProperty('--btn', real(P.BUTTON_FADE_MS) + 'ms'));
+$('replay').onclick = start;
+$('speed').onchange = e => Churi.state.speed = +e.target.value;
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'r') start(); });
+const fit = () => { $('phone').style.transform = `scale(${Math.min(1, (innerHeight - 32) / 780)})`; };
+addEventListener('resize', fit); fit();
+start();
+</script>
+</body>
+</html>
