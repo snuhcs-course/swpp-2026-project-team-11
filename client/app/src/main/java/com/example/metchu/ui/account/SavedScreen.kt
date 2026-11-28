@@ -1,13 +1,10 @@
 package com.example.metchu.ui.account
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.testTag
@@ -21,7 +18,8 @@ import com.example.metchu.ui.common.ListBox
 import com.example.metchu.ui.common.ListRow
 import com.example.metchu.ui.common.MetchuButton
 import com.example.metchu.ui.common.Page
-import com.example.metchu.ui.common.Spinner
+import com.example.metchu.ui.common.LoadingRows
+import com.example.metchu.ui.common.rememberSlow
 import com.example.metchu.ui.common.ThinIcons
 import com.example.metchu.ui.result.placeName
 import com.example.metchu.ui.theme.Palette
@@ -65,8 +63,8 @@ private val EnglishTime = DateTimeFormatter.ofPattern("MM/dd/yy h:mm a", Locale.
 
 /**
  * The signed-in account's bookmarks or history, newest first, each item shown by [row]
- * (bookmarks with a yellow star). [items] is null while the list loads; [failed] offers
- * [onRetry] instead. [onOpen] makes the rows open an item; null leaves them still.
+ * (bookmarks with a yellow star), or a short line when there are none. [items] is null while
+ * the list loads; [failed] offers [onRetry] instead. [onOpen] makes the rows open an item; null leaves them still.
  */
 @Composable
 fun <T> SavedScreen(
@@ -79,6 +77,7 @@ fun <T> SavedScreen(
     onBack: () -> Unit
 ) {
     val bookmarks = list == SavedList.BOOKMARKS
+    val slow = rememberSlow(items == null && !failed)
     Page(stringResource(if (bookmarks) R.string.account_bookmarks else R.string.account_history), onBack) {
         when {
             items != null && items.isEmpty() -> Text(
@@ -99,9 +98,8 @@ fun <T> SavedScreen(
                 Text(stringResource(R.string.saved_failed), Modifier.padding(horizontal = 16.dp), style = Type.Caption, color = Palette.Text)
                 MetchuButton(stringResource(R.string.retry), onRetry, Modifier.testTag("savedRetry"), kind = ButtonKind.SECONDARY)
             }
-            else -> Box(Modifier.fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.Center) {
-                Spinner(Palette.Accent, 28.dp)
-            }
+            // On its way: nothing for a moment, then grey rows.
+            slow -> ListBox { LoadingRows(3) }
         }
     }
 }

@@ -32,8 +32,10 @@ import com.example.metchu.data.model.SessionState
 import com.example.metchu.data.model.Step
 import com.example.metchu.data.network.Bookmark
 import com.example.metchu.ui.common.COLOR_FADE_MS
+import com.example.metchu.ui.common.rememberSlow
 import com.example.metchu.ui.common.Divider
 import com.example.metchu.ui.common.ListBox
+import com.example.metchu.ui.common.LoadingRows
 import com.example.metchu.ui.common.ListRow
 import com.example.metchu.ui.common.Motion
 import com.example.metchu.ui.theme.Palette
@@ -171,9 +173,11 @@ private fun PlaceRow(
             if (bookmarked != null) BookmarkStar(bookmarked, onBookmark)
         }
         PlaceActions(name, cafeteria.point, menuOpen, onMenu, Modifier.padding(top = 12.dp))
-        if (menuOpen) {
+        val dishes = menu?.filter { it.meal == offer.meal }
+        // A menu on its way shows nothing for a moment, then grey rows.
+        val slow = rememberSlow(menuOpen && dishes == null && menuLoading)
+        if (menuOpen && (dishes != null || !menuLoading || slow)) {
             ListBox(Modifier.padding(top = 12.dp).testTag("menu")) {
-                val dishes = menu?.filter { it.meal == offer.meal }
                 when {
                     dishes != null -> dishes.forEachIndexed { index, item ->
                         ListRow(
@@ -183,7 +187,7 @@ private fun PlaceRow(
                             divider = index < dishes.lastIndex
                         )
                     }
-                    menuLoading -> ListRow(stringResource(R.string.loading), enabled = false, divider = false)
+                    menuLoading -> LoadingRows(3)
                     else -> ListRow(stringResource(R.string.result_menu_failed), divider = false, onClick = onMenu)
                 }
             }

@@ -58,8 +58,8 @@
     <string name="account_log_out">Log out</string>
     <string name="account_bookmarks">Bookmarks</string>
     <string name="account_history">History</string>
-    <string name="bookmarks_empty">No bookmarks yet. Save a restaurant from a result with the bookmark button.</string>
-    <string name="history_empty">Dishes recommended to you while signed in appear here.</string>
+    <string name="bookmarks_empty">No bookmarks yet.</string>
+    <string name="history_empty">No recommendations yet.</string>
     <string name="saved_failed">Couldn’t load the list.</string>
     <string name="result_bookmark">Bookmark this restaurant</string>
     <string name="result_unbookmark">Remove the bookmark</string>
