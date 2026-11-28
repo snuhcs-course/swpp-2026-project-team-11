@@ -135,7 +135,7 @@ secret like the API key: keep it in `.env` only.
 
 ### Maps (Google Maps key)
 
-The start screen shows a still map around the user under the start button, and
+Home shows a still map (lite mode) in a circle around the first picked area, and
 the result screen shows the cafeterias serving the dish on a Google map, in
 Google's own map style. Both need a Google Maps API key with **Maps SDK for
 Android** enabled (Google Cloud Console > APIs & Services). Put it in the
@@ -185,10 +185,10 @@ image works once you sign in to Google on it). Google shows its own account pick
 it changes nothing.
 
 The app has no location permission and never reads or sends the phone's position
-(i5-A1). The start sentence picks where to eat instead, one or more of: on campus (the
+(i5-A1). The filter picks where to eat instead, one or more of: on campus (the
 cafeterias), near 서울대입구역 and near 낙성대역 (i5-A7); the server keeps only the restaurants
 of those areas (backend/README.md, "Areas", which also gives the rollout order: the server
-before the APK). The start map centers on the first picked area: the campus or the
+before the APK). The home map centers on the first picked area: the campus or the
 station. The result and group maps show the restaurants only: no user dot, distances,
 walking times or locate button. Walking directions pass only the destination, and the
 map app picks the start itself.
@@ -197,18 +197,21 @@ map app picks the start itself.
 
 | When | Screen | Actions |
 | --- | --- | --- |
-| first launch | Churi says hello (in both languages), asks the language (Korean or English, asked in both), asks about allergies (a four-column grid of round toggles that scrolls, a note that they change in Settings), then "Shall we find something to eat today?"; then Start dimmed but for the globe and the gear (bottom-left), with a tip that both change there anytime | each step is a full screen; its continue button turns yellow once Churi has finished talking; a language switches the app at once; ‹ returns to the step before; an older install that stopped at the removed account or location step goes on at Allergies; on the tip a tap anywhere, Back or "Got it" closes it for good, and the gear also opens Settings |
-| no session | Start: "Today I'll have [lunch] [anywhere] [at any price] [for me]", a round start button, a faded map around the first picked area (the SNU administration building for campus, else the station) | the meal, the areas (장소 in Korean) and the price ranges open a small menu under them, without dimming the screen; the meal's menu closes on a pick, while areas (campus, 서울대입구역, 낙성대역) and price ranges (one to three ₩ signs) take one or more, each tap turning one on or off, and close on a tap elsewhere or Back; the sentence reads one area by name, two as "in two places" and all three as "anywhere", and one price range in words ("on a budget", "at a fair price", "for a treat"), two as their ₩ signs and all three as "at any price"; with no area or no price range the button turns grey, does not start and reads "Pick a place" or "Pick a price range" (장소를 선택해주세요, 가격을 선택해주세요); the small "?" beside the price shows the won each range covers; the globe (bottom-left) grows into the language menu; the gear beside it opens Settings; "Resume" (top-right) returns to a session left with home; "for me" / "with friends" switches to group mode, where the button creates a room (a guest names themselves first), chips under the sentence pick how long each question waits (10, 15, 30 or 60 s; 15 at first) and "Join with a code" (top-right) opens Join |
+| first launch | Churi says hello (in both languages), asks the language (Korean or English, asked in both), asks about allergies (a four-column grid of round toggles that scrolls, a note that they change in Settings), then "Shall we find something to eat today?" | each step is a full screen; its continue button turns yellow once Churi has finished talking; a language switches the app at once; ‹ returns to the step before; Start goes home; an older install that stopped at the removed account or location step goes on at Allergies, and one that stopped at the removed start-screen tip goes home |
+| no session | Home: the "metchu!" wordmark, "A few questions, and I'll pick your meal.", Churi on a round map of the first picked area (the SNU administration building for campus, else the station; a grey circle without a Maps key), "Find my meal", and "Create a room" and "Join by code" side by side | "Find my meal" opens the filter; the two room buttons open the room's screens (a guest names themselves first); the gear (top-right) opens Settings; "Resume" (top-left) returns to a session left with home |
+| Find my meal | Filter: Churi asks "What kind of meal are we after?" over a box with rows Meal (Breakfast / Lunch / Dinner), Place (Campus / SNU Stn. / Nakseongdae; 교내 / 서울대입구 / 낙성대) and Price (₩ / ₩₩ / ₩₩₩), a two-line note (pick every place and price range; what each ₩ covers) and Start | the meal is one pick and starts at the next one the cafeterias serve; places and price ranges take one or more, each tap turning one on or off, and are kept for the next launch; with no place or no price range Start turns grey, does not start and reads "Pick a place" or "Pick a price range" (장소를 선택해주세요, 가격을 선택해주세요); Start sends the session, Churi nods and says "Hang on, I'm looking for your meal!" while the button spins (at least 0.7 s), then the question fades in; ‹ or Back goes home |
+| Create a room, Join by code (guest) | Name: Churi asks "What should I call you?", a name field, a note that everyone in the room sees it and signing in uses the account name | "Next" needs a name and goes on to the room's screen; the name is offered again next time; ‹ goes home |
+| Create a room | The filter's rows plus Time limit (10, 15, 30 or 60 s; 15 at first), the note and "Create a room" | the choices work and are kept as on the filter; the button spins while the room is created; when that fails Churi says why instead of asking; ‹ returns to the name (a guest) or home |
+| Join by code | Four round code places filled from an in-app number pad with round keys (the next place ringed in yellow) | "Join" turns yellow once four digits are there and spins while joining; a wrong or full room, too many attempts or no server make Churi say so instead of asking, until the next key; ‹ returns to the name (a guest) or home |
 | gear | Settings: the account row (signed out: "Not signed in"; signed in: the username), a box with Bookmarks and History, a box with Allergies and Language (what is picked on the right), the Developer menu, and the team's names | every change is kept at once; the account row opens Log in (one box for the username and password, "Log in", and "Sign up" which adds the confirmation; "Continue with Google" when built with it) or, signed in, Account (username, Google link, "Log out"); a guest who opens Bookmarks or History logs in first and then sees the list; Allergies is the first launch's grid with the AI note; Language checks the one shown; the Developer menu picks the engine (an engine that is off is greyed out and says so), resets the app to its first launch (choices, allergies and language forgotten, still signed in) and deletes all bookmarks or all history (signed in only; the row then says "Deleted") |
 | Bookmarks, History | The account's saved restaurants (name, the address under it when the server knows one, since the campus cafeterias have none, and a yellow star) or the dishes it was recommended (name, then restaurant and the local time, e.g. "26/11/07 오후 1:23" or "11/07/26 1:23 PM"), newest first | ‹ returns to Settings; a failed load offers "Try again"; the rows do nothing yet when tapped |
 | Account | Log in or Create an account: username, password (twice to create one), the rules, "Continue with Google" in a build with a Google client ID | the line under the button switches between the two; errors show under the fields; the token is kept in its own preferences file, which backup leaves out |
 | `question` | The current question under the past ones, one grey line each with the answer on the right; a five-step slider with "I'm not sure"; a progress bar | dragging along the slider or tapping a circle answers; a past question goes back to it; ‹ undoes (on the first question, leaves); home in the top-right corner; "Recommend now" floats bottom-right once there is an answer |
 | `guess`, `recommendation` | Result: the dish (or a kind of dish with an example) over a map of its cafeterias, and a sheet with one or two sentences on why it suits the user and the cafeterias, one row per cafeteria | "Find another" (bottom-right) turns down the dish the server proposes now and asks on, whichever dish is shown; ‹ undoes; home in the top-right corner, with a bookmark button beside it when signed in that saves or removes the cafeteria chosen (the button fills at once and empties again if the server refuses); chips above the sheet switch between the dishes shown so far; a cafeteria row glides the map to it; the directions icon at its end (when the cafeteria is on the map) opens a walking route to it in Naver Map, else Kakao Map's web link (which Kakao hands to its app when installed); only the destination is passed and the map picks the start, with no route API in the app; the menu icon beside it lists what that cafeteria serves at that meal in a sheet built like the result sheet (its handle closes it; long menus scroll with faded edges), the proposed dish in orange; there is no ban link: a dish "Find another" turned down does not come back in the session unless ‹ goes back past it; the sheet's handle, dish name and description drag or tap it between folded, half and full |
-| Join | Four code boxes filled from an in-app number pad, and a name field for a guest | "Join" turns orange once the code (and a guest's name) is there; ‹ returns to the start screen |
-| room `lobby` | The code in large digits, "Send invite" (Android's share sheet), who is here with "Me" / "Host" and their allergies | the host's "Start · N" needs two people and spins, still orange, while the room starts (TalkBack reads it as loading); others see "The host will start"; ‹ or Back leaves the room |
+| room `lobby` | Churi asks the host to share the code (others: it waits for the host), the code in four round places, "Send invite" (Android's share sheet), "n here · up to 8" over a list of who is here (this phone's row in yellow with "(you)", "Host" and allergies on the right, then "Waiting for friends to join"), and a note on the time limit and private answers | the host's "Start · N" needs two people and spins while the room starts (TalkBack reads it as loading); others see "We'll begin as soon as the host starts"; a full list scrolls inside its box; ‹ or Back leaves the room and goes home |
 | room `asking` | Members' circles across the top (orange ring and check once answered, never what), a bar running down the round's time (`round_seconds`, the host's pick), "Question n · answer within N s" with the seconds left on the right, the past rounds with this phone's answer, the shared question, the five-step scale, the rounds | an answer is final; a press still held when the round moves on answers nothing; then the bar turns grey and "Waiting for … · 9 s"; in the last 5 s without an answer the bar and count turn orange, the count pulses each second, the phone ticks once and "I'm not sure" is marked; at 0 the server answers "not sure" for the silent; the host's "Recommend now" appears after the first round; home or Back asks before leaving, since nobody can come back |
 | room `done` | Map pins and chips for every restaurant the room has been shown (by name, at most 240 dp, longer names ending in "…"), the newest find first and each find in the server's order, in a row that scrolls sideways; a chip shows a thumb and the number who agree once anyone does (i5-P2); under "Today's lunch" (the meal picked at the start), each member's dish there with its price and "Great fit" / "Good fit", this phone's first, then the restaurant's other dishes; a round thumb (48 dp to tap) at the right of the restaurant's name, over "Agree n"; with two or more restaurants, an orange "Popular" tag on the chip of each one with the most votes (none before the first vote) | chips or pins switch restaurant; the directions icon under the name opens a walking route as on the result screen; the thumb agrees with the restaurant shown, turning orange, and a second tap takes it back, until the host decides; the host's "Find other places" (left of "Go here", while the server says `more`) adds restaurants the room has not been shown, with no votes yet, and every phone moves to the first new one and scrolls the chips back to the start; the earlier ones keep their votes, and members may still agree with them and the host may still choose one; the host's "Go here" decides, and every phone then opens "Meet here" once (i5-P17): a centered card with the restaurant and each member's dish and price, this phone's first, with "Start over" (leaves the room), "Directions" and "OK"; "Meet at …" stays at the bottom and opens the card again; home or Back asks before leaving until the host has decided |
-| `unavailable` | Why nothing can be recommended today; with allergies saved, that no dish is known to be free of them and that Settings can change them | ‹ returns to the start screen |
+| `unavailable` | Why nothing can be recommended today; with allergies saved, that no dish is known to be free of them and that Settings can change them | ‹ returns to the filter |
 
 The five circles send `no`, `probably_no`, `any`, `probably_yes` and `yes`, left
 to right; "I'm not sure" sends `unknown`. The scale is drawn by the app for the
@@ -238,32 +241,24 @@ dish; a network failure leaves the reason out.
 
 "Find another" is `feedback` with `accepted: false`: the result screen shows a
 `guess`, and the app never accepts one. Leaving with "Start over" simply drops
-the session; home keeps a session with an answer or a dish in it so the start
-screen can offer to resume it until a new one starts. The result's cafeteria list
+the session; home keeps a session with an answer or a dish in it so home can
+offer to resume it until a new one starts. Home on a question or result goes home; ‹ on the
+first question (and on `unavailable`) goes back to the filter. The result's cafeteria list
 is in the server's order; the session already holds only the picked areas. The
 selected cafeteria is kept by name.
 
 The meal starts at the next one the cafeterias serve (breakfast before 10,
 lunch before 15, dinner after); one the user picks is kept until the app closes. The areas and price ranges (every one until the user changes them; the single area or price an app from before i5-A7 kept becomes its set), round time, engine and allergies are kept on
 the phone (`SettingsStore`, `AllergyStore`, SharedPreferences). The language
-follows the phone until the globe picks one (`AppCompatDelegate` per-app
+follows the phone until Settings picks one (`AppCompatDelegate` per-app
 locales). A new session asks the server for the app's language (`en` or `ko`), so
 questions come in that language too. Food and cafeteria names are shown as the
 server sends them, in Korean.
 
-While nothing else is open (no sheet, tip or language menu), a
-soft circle spreads from the start button three times to invite a tap. While a
-session starts, the start screen searches: the sentence gives way to "Finding
-your menu", which TalkBack reads out, the start button shrinks into a dot over
-the first picked area with ripples spreading from it, and the map fills the screen, zoomed out to
-the campus; the faded settings and language buttons cannot be reached meanwhile.
-The search shows for at least 0.7 s, so a quick reply does not cut it short.
-The pins on the result map have a thinner white ring (1.5 dp), to match the
-dot on the start map.
+The pins on the result map have a thin white ring (1.5 dp).
 
 A tapped answer stays filled while its request runs; other taps are ignored. A
-request that takes more than 0.3 s shows a spinner, in the start button while a
-room is created and at the end of the phase line on the question screen. A failed request shows a banner at the top. Retry is offered for transient failures. An unsupported start configuration stays on the start screen so the user can change Settings.
+request that takes more than 0.3 s shows a spinner at the end of the phase line on the question screen. A failed request shows a banner at the top, except that creating or joining a room has Churi say what went wrong. Retry is offered for transient failures. An unsupported start configuration stays on the filter so the user can change it or Settings.
 Screens are white under a transparent navigation bar; scrolling ones fade into
 white above it. Screens change with 0.3 s fades. An answered question shrinks
 into the list and the next one fades in below it; going from a question to a result, the
@@ -291,13 +286,13 @@ data/repository/SettingsStore.kt    the engine, areas, price ranges and round ti
 ui/main/MainActivity.kt             hosts the Compose app
 ui/main/MetchuApp.kt                picks the screen for the session's step; the error banner
 ui/main/RecommendViewModel.kt       session state, question history, loading and error LiveData
-ui/start/                           start screen and the meal choice
+ui/start/                           home, the filter and the meal choice; Entry picks among the screens before a session
 ui/setup/                           the first launch's steps
 ui/settings/                        the settings and their pages: allergies, language, developer menu
 ui/account/                         log in, the account, bookmarks and history, AccountViewModel
 ui/question/                        question history, five-step scale, progress
 ui/result/                          result map and sheet, walking directions, nothing to recommend
-ui/group/                           group mode: join, lobby, shared question, restaurants; GroupViewModel polls the room
+ui/group/                           group mode: name, new room, join, lobby, shared question, restaurants; GroupViewModel polls the room
 ui/common/                          shared buttons, pills, sheets; Kit.kt and ChuriScreen.kt hold the metchu-new kit
 ui/theme/Theme.kt                   colors, font and text sizes of the design foundation board
 ```
@@ -312,7 +307,7 @@ is in `app/src/main/assets/licenses/pretendard-OFL.txt`.
 | Request | Body | Effect |
 | --- | --- | --- |
 | `POST /api/sessions/` | `{"date"?, "meal"?, "engine"?, "allergies"?, "language"?, "areas"?, "price_levels"?}` | Android sends the engine selected in Settings (`decision_tree`, `rl` or `llm`), the meal (`BR`, `LU`, `DN` or the whole day), the app language (`en` or `ko`) and the picked `areas`, always and at least one: `campus` (the cafeterias), `snu_station` and `nakseongdae` (the restaurants around that station). No location is sent. `price_levels` (one or more of 1 to 3, always sent) keeps only dishes in one of those bands; all three is any price (backend/README.md, "Price range"). Apps from before i5-A7 send one `area` and `price_level`, which the server still reads. Any area besides `campus` rejects the LLM engine (400 `area_llm_unsupported`). With `allergies`, dishes whose tags are missing or contain an excluded allergen are withheld. |
-| `POST /api/sessions/prewarm/` | `{"meal"?, "areas"?, "allergies"?}` | 204. The start screen sends it when it opens and when the meal, areas or allergies change, outside group mode and while an area is picked, so the server has built the restaurant catalogue before Start. It creates no session |
+| `POST /api/sessions/prewarm/` | `{"meal"?, "areas"?, "allergies"?}` | 204. The filter sends it when it opens and when the meal, areas or allergies change, while an area is picked, so the server has built the restaurant catalogue before Start. It creates no session |
 | `GET /api/sessions/<id>/` | | Current state |
 | `POST /api/sessions/<id>/answer/` | `{"question_id", "answer_id"}` | Answer the current question |
 | `POST /api/sessions/<id>/feedback/` | `{"guess_id", "accepted"}` | Accept or reject the current guess |
@@ -329,7 +324,7 @@ sends the host's `areas`, `price_levels` and `round_seconds` (`RoomApi.ROUND_SEC
 request sends the member token the reply returned. `GroupViewModel` polls `GET /api/rooms/<code>/`
 every second until the host has decided, and counts the seconds left down between replies. A
 409 `stale_step` (the round moved on) waits for the next poll; `room_not_found` or `not_member`
-on a poll takes the phone back to the start screen. No poll is sent while this phone's own
+on a poll takes the phone back home. No poll is sent while this phone's own
 request is out, and a poll reply is dropped once a newer request has gone out, since it may
 hold the room from before; of the requests, only the latest one's reply is shown (i4-A13).
 A vote does not block the other taps, so "Go here" right after one still goes out.
@@ -392,11 +387,11 @@ Errors are `{"error": {"code", "message"}}`:
 
 | Status | `code` | Meaning |
 | --- | --- | --- |
-| 400 | `invalid_request` | Invalid request fields. A rejected start request stays on the start screen so the user can change settings, including when an older server does not recognize RL. |
+| 400 | `invalid_request` | Invalid request fields. A rejected start request stays on the filter so the user can change settings, including when an older server does not recognize RL. |
 | 400 | `area_llm_unsupported` | The LLM engine with any area besides campus. The app says to change the engine in Settings and offers no retry |
-| 404 | `session_not_found` | Unknown session; the app returns to the start screen |
+| 404 | `session_not_found` | Unknown session; the app returns to the filter |
 | 409 | `stale_step` | The question or guess is no longer current. The body also carries `state`, and the app redraws from it |
-| 503 | `engine_unavailable` | The selected engine is unavailable (for example missing LLM configuration or invalid stored features for RL). The app stays on the start screen and offers no retry |
+| 503 | `engine_unavailable` | The selected engine is unavailable (for example missing LLM configuration or invalid stored features for RL). The app stays on the filter and offers no retry |
 
 Server behavior to know about:
 
