@@ -285,11 +285,11 @@ fun TopBar(
     }
 }
 
-/** A white box with a divider outline and 20 dp corners, holding [ListRow]s. */
+/** A white box with a divider outline and 20 dp corners, holding [ListRow]s inside the outline. */
 @Composable
 fun ListBox(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.fillMaxWidth().clip(BoxShape).background(Palette.Surface).border(1.dp, Palette.Divider, BoxShape),
+        modifier.fillMaxWidth().clip(BoxShape).background(Palette.Surface).border(1.dp, Palette.Divider, BoxShape).padding(1.dp),
         content = content
     )
 }
@@ -482,6 +482,9 @@ fun ChoiceRow(label: String, modifier: Modifier = Modifier, divider: Boolean = t
 
 enum class Tail { BOTTOM, RIGHT }
 
+/** How far a bubble's tail sticks out of its box. */
+internal val BubbleTail = 9.dp
+
 /**
  * Churi's speech bubble: white, a divider outline, 12 dp corners and an 18 × 9 tail, below
  * the middle ([Tail.BOTTOM]) or on the right toward a small Churi ([Tail.RIGHT], 27 dp down).
@@ -490,7 +493,7 @@ class BubbleShape(private val tail: Tail) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = with(density) {
         val radius = 12.dp.toPx()
         val long = 18.dp.toPx()
-        val short = 9.dp.toPx()
+        val short = BubbleTail.toPx()
         val body = Path().apply {
             addRoundRect(
                 RoundRect(
@@ -547,7 +550,7 @@ fun rememberMotion(): Boolean {
     }
 }
 
-/** What Churi says, typed in letter by letter at [Motion.TYPE_CHAR_MS]; [onTyped] once it is all out. */
+/** What Churi says in a box at least 72 dp tall, typed in letter by letter at [Motion.TYPE_CHAR_MS]; [onTyped] once it is all out. */
 @Composable
 fun SpeechBubble(
     text: AnnotatedString,
@@ -564,10 +567,10 @@ fun SpeechBubble(
             .border(1.dp, Palette.Divider, shape)
             .padding(
                 start = 16.dp, top = 16.dp,
-                end = if (tail == Tail.RIGHT) 25.dp else 16.dp,
-                bottom = if (tail == Tail.BOTTOM) 25.dp else 16.dp
+                end = if (tail == Tail.RIGHT) 16.dp + BubbleTail else 16.dp,
+                bottom = if (tail == Tail.BOTTOM) 16.dp + BubbleTail else 16.dp
             )
-            .heightIn(min = if (tail == Tail.RIGHT) 40.dp else 0.dp)
+            .heightIn(min = 40.dp)
             .testTag("bubble"),
         contentAlignment = Alignment.CenterStart
     ) {

@@ -31,7 +31,7 @@ import com.example.metchu.ui.theme.Palette
 
 /** Where Churi stands on a [ChuriScreen]. */
 enum class ChuriLayout {
-    /** 161 dp in the middle of the screen, its bubble (tail down) centred 16 dp above it. Nothing else but the bottom stack. */
+    /** 161 dp in the middle of the screen, its bubble (tail down) centred 16 dp above it, the tail in the gap. Nothing else but the bottom stack. */
     CENTRED,
 
     /** 88 dp at the top right, its bubble (tail right) beside it from 20 dp in; the screen's content fills the space below. */
@@ -116,7 +116,7 @@ internal fun BottomStack(modifier: Modifier, content: @Composable ColumnScope.()
     )
 }
 
-/** Churi in the middle of the whole screen, whatever the bars, and its bubble centred 16 dp above it. */
+/** Churi in the middle of the whole screen, whatever the bars, and its bubble centred 16 dp above it with the tail reaching into the gap. */
 @Composable
 internal fun CentredChuri(bubble: @Composable () -> Unit, churi: @Composable () -> Unit) {
     Layout(content = { bubble(); churi() }, modifier = Modifier.fillMaxSize()) { (bubbleMeasurable, churiMeasurable), constraints ->
@@ -126,7 +126,7 @@ internal fun CentredChuri(bubble: @Composable () -> Unit, churi: @Composable () 
         layout(constraints.maxWidth, constraints.maxHeight) {
             val churiTop = (constraints.maxHeight - churiPlaced.height) / 2
             churiPlaced.place((constraints.maxWidth - churiPlaced.width) / 2, churiTop)
-            bubblePlaced.place((constraints.maxWidth - bubblePlaced.width) / 2, churiTop - 16.dp.roundToPx() - bubblePlaced.height)
+            bubblePlaced.place((constraints.maxWidth - bubblePlaced.width) / 2, churiTop - (16.dp - BubbleTail).roundToPx() - bubblePlaced.height)
         }
     }
 }

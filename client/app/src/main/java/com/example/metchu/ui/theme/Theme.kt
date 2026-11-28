@@ -12,6 +12,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
 import com.example.metchu.R
@@ -51,8 +52,8 @@ object Type {
         platformStyle = PlatformTextStyle(includeFontPadding = false),
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
     )
-    /** What Churi says. */
-    val Bubble = base.copy(fontSize = 16.sp, lineHeight = 24.sp)
+    /** What Churi says, at Pretendard's own line height as in Figma; Korean breaks between words, not inside them. */
+    val Bubble = base.copy(fontSize = 16.sp, lineHeight = 19.sp, lineBreak = LineBreak.Paragraph.copy(wordBreak = LineBreak.WordBreak.Phrase))
     /** A screen's title in the top bar. */
     val Title = base.copy(fontSize = 16.sp, lineHeight = 24.sp)
     val Button = base.copy(fontSize = 14.sp, lineHeight = 24.sp)
