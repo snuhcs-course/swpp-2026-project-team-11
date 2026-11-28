@@ -144,15 +144,14 @@ fun ChuriStage(modifier: Modifier = Modifier, content: @Composable BoxScope.() -
     var origin by remember { mutableStateOf(Offset.Zero) }
     Box(modifier.onPlaced { origin = it.positionInRoot() }) {
         CompositionLocalProvider(LocalStage provides stage, LocalChuri provides churi) { content() }
-        if (stage.flying) {
-            Box(
-                Modifier.layout { measurable, _ ->
-                    val at = stage.position.value
-                    val placeable = measurable.measure(Constraints.fixed(at.width.roundToInt(), at.height.roundToInt()))
-                    layout(0, 0) { placeable.place((at.left - origin.x).roundToInt(), (at.top - origin.y).roundToInt()) }
-                }
-            ) { churi(Modifier.fillMaxSize()) }
-        }
+        // Always there, so Churi moves in and out of it and not out of a node that is going away.
+        Box(
+            Modifier.layout { measurable, _ ->
+                val at = stage.position.value
+                val placeable = measurable.measure(Constraints.fixed(at.width.roundToInt(), at.height.roundToInt()))
+                layout(0, 0) { placeable.place((at.left - origin.x).roundToInt(), (at.top - origin.y).roundToInt()) }
+            }
+        ) { if (stage.flying) churi(Modifier.fillMaxSize()) }
     }
 }
 
