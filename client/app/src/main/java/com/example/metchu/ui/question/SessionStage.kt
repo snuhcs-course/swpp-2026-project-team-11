@@ -28,6 +28,7 @@ import com.example.metchu.ui.common.ChuriSpot
 import com.example.metchu.ui.common.Motion
 import com.example.metchu.ui.common.SpeechBubble
 import com.example.metchu.ui.common.Tail
+import com.example.metchu.ui.common.keptWhileLeaving
 import com.example.metchu.ui.common.rememberMotion
 import com.example.metchu.ui.theme.Palette
 import kotlinx.coroutines.delay
@@ -92,6 +93,7 @@ internal fun SessionStage(
     under: @Composable () -> Unit = {},
     controls: @Composable () -> Unit = {}
 ) {
+    val say = keptWhileLeaving(say)
     val askAlpha by animateFloatAsState(if (phase == Phase.ASK) 1f else 0f, tween(Motion.QUESTION_FADE_MS), label = "ask")
     val talkAlpha by animateFloatAsState(if (phase == Phase.HUSH) 0f else 1f, tween(Motion.QUESTION_FADE_MS), label = "talk")
     Box(Modifier.fillMaxSize().background(Palette.Surface)) {

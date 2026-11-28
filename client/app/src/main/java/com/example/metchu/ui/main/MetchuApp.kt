@@ -327,7 +327,8 @@ fun MetchuApp(
                         onAreas = { areas = it; settings.areas = it },
                         prices = prices,
                         onPrices = { prices = it; settings.prices = it },
-                        searching = loading || held,
+                        // Still searching while the filter gives way to the first question.
+                        searching = loading || session != null,
                         nods = searches,
                         onBack = backFromEntry,
                         onStart = {

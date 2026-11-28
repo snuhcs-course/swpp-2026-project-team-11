@@ -202,6 +202,17 @@ fun ChuriSpot(modifier: Modifier = Modifier, nods: Int = 0, glaring: Boolean = f
     }
 }
 
+/**
+ * [value] as it was when the screen began to leave ([ChuriStaged]), so what Churi says does
+ * not change under the screen's fade, such as a problem's message once its cause is gone.
+ */
+@Composable
+fun <T> keptWhileLeaving(value: T): T {
+    var kept by remember { mutableStateOf(value) }
+    if (!LocalSpotScreen.current.leaving) kept = value
+    return kept
+}
+
 /** How many times [surprised] has turned true. */
 @Composable
 private fun rememberHops(surprised: Boolean): Int {

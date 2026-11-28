@@ -64,6 +64,7 @@ fun ChuriScreen(
     content: @Composable ColumnScope.() -> Unit = {},
     bottom: @Composable ColumnScope.(typed: Boolean) -> Unit
 ) {
+    val say = keptWhileLeaving(say)
     var typed by remember(say) { mutableStateOf(false) }
     val typedOut = { typed = true; onTyped() }
     Box(modifier.fillMaxSize().background(Palette.Surface)) {
