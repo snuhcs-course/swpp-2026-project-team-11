@@ -5,6 +5,7 @@ import com.example.metchu.R
 import com.example.metchu.data.model.RoomPick
 import com.example.metchu.ui.common.boldened
 import com.example.metchu.ui.common.endsInConsonant
+import com.example.metchu.ui.common.takesEuro
 import com.example.metchu.ui.group.chipRows
 import com.example.metchu.ui.group.newestPicks
 import com.example.metchu.ui.group.orIntro
@@ -38,6 +39,20 @@ class ParticleTest {
         assertTrue(endsInConsonant("BHC GRILL"))
         assertFalse(endsInConsonant("CU"))
         assertFalse(endsInConsonant(""))
+    }
+
+    @Test
+    fun euroFollowsAConsonantButNotRieul() {
+        assertTrue(takesEuro("학생회관 식당"))
+        assertTrue(takesEuro("301동"))
+        assertFalse(takesEuro("버거"))
+        assertFalse(takesEuro("서울대입구역 1번 출구"))
+        assertFalse(takesEuro("포트폴"))
+        assertTrue(takesEuro("Building 3"))
+        assertFalse(takesEuro("Gate 1"))
+        assertTrue(takesEuro("Room M"))
+        assertFalse(takesEuro("BHC GRILL"))
+        assertFalse(takesEuro(""))
     }
 
     @Test

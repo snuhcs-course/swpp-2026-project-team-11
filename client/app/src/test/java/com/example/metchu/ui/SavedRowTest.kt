@@ -2,8 +2,12 @@ package com.example.metchu.ui
 
 import com.example.metchu.data.network.Bookmark
 import com.example.metchu.data.network.HistoryEntry
+import com.example.metchu.ui.account.SavedList
+import com.example.metchu.ui.account.SavedPlace
 import com.example.metchu.ui.account.SavedRow
+import com.example.metchu.ui.account.bookmarkPlace
 import com.example.metchu.ui.account.bookmarkRow
+import com.example.metchu.ui.account.historyPlace
 import com.example.metchu.ui.account.historyRow
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -36,5 +40,21 @@ class SavedRowTest {
     @Test
     fun aBookmarkWithoutAnAddressHasNoDetailLine() {
         assertEquals(SavedRow("학생회관 식당", null), bookmarkRow(Bookmark("학생회관 식당")))
+    }
+
+    @Test
+    fun aBookmarkOpensUnderItsNameWithItsAddress() {
+        assertEquals(
+            SavedPlace(SavedList.BOOKMARKS, "자하연식당>2층", "자하연식당 2층", listOf("서울 관악구 관악로 1")),
+            bookmarkPlace(Bookmark("자하연식당>2층", "서울 관악구 관악로 1"))
+        )
+        assertEquals(emptyList<String>(), bookmarkPlace(Bookmark("학생회관 식당")).lines)
+    }
+
+    @Test
+    fun aHistoryEntryOpensUnderItsDish() {
+        val entry = entry("2026-11-07T04:23:10.391Z")
+        assertEquals(SavedPlace(SavedList.HISTORY, "학생회관 식당", "제육볶음", listOf("제육볶음")), historyPlace(entry, null))
+        assertEquals(listOf("제육볶음", "서울 관악구 관악로 1"), historyPlace(entry, "서울 관악구 관악로 1").lines)
     }
 }

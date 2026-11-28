@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
@@ -37,14 +38,20 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.metchu.data.model.Allergen
 import com.example.metchu.data.model.Engine
 import com.example.metchu.data.model.Reason
+import com.example.metchu.data.model.RoomReply
+import com.example.metchu.data.model.RoomState
 import com.example.metchu.data.model.SessionState
 import com.example.metchu.data.network.Bookmark
 import com.example.metchu.data.network.BookmarksReply
+import com.example.metchu.data.network.HistoryReply
+import com.example.metchu.data.network.RetrofitInstance
 import com.example.metchu.data.repository.AllergyStore
 import com.example.metchu.data.repository.AppContainer
 import com.example.metchu.data.repository.Area
 import com.example.metchu.data.repository.AuthRepository
+import com.example.metchu.data.repository.PlaceStore
 import com.example.metchu.data.repository.RecommendRepository
+import com.example.metchu.data.repository.RoomRepository
 import com.example.metchu.data.repository.SettingsStore
 import com.example.metchu.data.repository.Setup
 import com.example.metchu.ui.common.Motion
@@ -74,6 +81,7 @@ class MainActivityTest {
 
     private val api = FakeApi()
     private val authApi = FakeAuthApi()
+    private val roomApi = FakeRoomApi()
     private lateinit var scenario: ActivityScenario<MainActivity>
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
@@ -86,6 +94,7 @@ class MainActivityTest {
     @Before
     fun setUp() {
         AppContainer.repository = RecommendRepository(api)
+        AppContainer.rooms = RoomRepository(roomApi)
         AppContainer.authRepository = AuthRepository(MemoryAccountStore(), authApi)
         clearPrefs()
         SettingsStore(context).setup = Setup.DONE
@@ -96,7 +105,7 @@ class MainActivityTest {
     fun tearDown() = scenario.close()
 
     private fun clearPrefs() {
-        for (file in listOf("profile", "settings", "account")) {
+        for (file in listOf("profile", "settings", "account", "places")) {
             context.getSharedPreferences(file, Context.MODE_PRIVATE).edit().clear().commit()
         }
     }
@@ -545,7 +554,7 @@ class MainActivityTest {
         compose.onNode(hasTestTag("loading") and hasAnyAncestor(hasTestTag("continue")), useUnmergedTree = true).assertExists()
         gate.complete(guess)
         toMap()
-        compose.onNodeWithTag("dish").assertIsDisplayed()
+        compose.onNodeWithTag("title").assertIsDisplayed()
     }
 
     @Test
@@ -591,7 +600,7 @@ class MainActivityTest {
         compose.waitUntil(5_000) { compose.onAllNodes(hasText(dish, substring = true) and hasAnyAncestor(hasTestTag("bubble")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("sheet").assertDoesNotExist()
         proceed()
-        compose.onNodeWithText(text(R.string.result_intro_reason)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.result_intro_reason), substring = true).assertIsDisplayed()
         // Back goes from why to the dish, and from the dish to the last question.
         Espresso.pressBack()
         compose.onNode(hasText(dish, substring = true) and hasAnyAncestor(hasTestTag("bubble")), useUnmergedTree = true).assertExists()
@@ -614,7 +623,7 @@ class MainActivityTest {
         tap("recommendNow")
         assertEquals("recommend-now ${question.sessionId}", api.calls.last())
         toMap()
-        compose.onNodeWithTag("dish").assertIsDisplayed()
+        compose.onNodeWithTag("title").assertIsDisplayed()
     }
 
     // --- result ---
@@ -624,7 +633,7 @@ class MainActivityTest {
         startWith(guess)
         toMap()
         val food = guess.step.food!!
-        compose.onNodeWithTag("dish", useUnmergedTree = true).assertTextEquals(food.displayName)
+        compose.onNodeWithTag("title", useUnmergedTree = true).assertTextEquals(food.displayName)
         compose.onNodeWithTag("placeName", useUnmergedTree = true).assertTextEquals(food.offers.single().restaurant.replace('>', ' '))
     }
 
@@ -633,7 +642,7 @@ class MainActivityTest {
         api.reason = Reason(guess.step.food!!.foodId, "Spicy, as you wanted.")
         startWith(guess)
         proceed()
-        compose.onNodeWithText("Spicy, as you wanted.").assertIsDisplayed()
+        compose.onNodeWithText("Spicy, as you wanted.", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -644,14 +653,14 @@ class MainActivityTest {
         proceed()
         compose.onNodeWithText(text(R.string.reason_writing)).assertIsDisplayed()
         held.complete(Reason(guess.step.food!!.foodId, "Spicy, as you wanted."))
-        compose.onNodeWithText("Spicy, as you wanted.").assertIsDisplayed()
+        compose.onNodeWithText("Spicy, as you wanted.", substring = true).assertIsDisplayed()
     }
 
     @Test
     fun aFailedReasonFallsBackToAShortLine() {
         startWith(guess)
         proceed()
-        compose.onNodeWithText(text(R.string.result_intro_reason)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.result_intro_reason), substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -677,7 +686,7 @@ class MainActivityTest {
         // A second tap folds it away and stays on the dish.
         tap("menuButton")
         compose.onNodeWithTag("menu").assertDoesNotExist()
-        compose.onNodeWithTag("dish").assertIsDisplayed()
+        compose.onNodeWithTag("title").assertIsDisplayed()
         assertEquals(emptyList<String>(), api.calls.toList())
     }
 
@@ -694,7 +703,7 @@ class MainActivityTest {
         toMap()
         tap("more")
         compose.onNodeWithText(text(R.string.result_more)).assertIsDisplayed()
-        compose.onNodeWithTag("dish").performClick()
+        compose.onNodeWithTag("title").performClick()
         compose.onNodeWithText(text(R.string.result_more)).assertDoesNotExist()
         assertEquals(emptyList<String>(), api.calls.toList())
     }
@@ -709,7 +718,7 @@ class MainActivityTest {
         findAnother()
         assertEquals("feedback ${guess.sessionId} ${guess.step.guessId} false", api.calls.last())
         toMap()
-        compose.onNodeWithTag("dish", useUnmergedTree = true).assertTextEquals(groupGuess.step.group!!.displayName)
+        compose.onNodeWithTag("title", useUnmergedTree = true).assertTextEquals(groupGuess.step.group!!.displayName)
         compose.onNodeWithTag("more").assertIsDisplayed()
     }
 
@@ -768,9 +777,9 @@ class MainActivityTest {
         toMap()
 
         // The dishes found so far, oldest first: back to the one turned down.
-        tap("historyToggle")
-        compose.onAllNodesWithTag("historyRow")[0].performClick()
-        compose.onNodeWithTag("dish", useUnmergedTree = true).assertTextEquals(guess.step.food!!.displayName)
+        tap("pickToggle")
+        compose.onAllNodesWithTag("pickRow")[0].performClick()
+        compose.onNodeWithTag("title", useUnmergedTree = true).assertTextEquals(guess.step.food!!.displayName)
         api.reply(question)
         findAnother()
         assertEquals("feedback ${groupGuess.sessionId} ${groupGuess.step.guessId} false", api.calls.last())
@@ -783,7 +792,7 @@ class MainActivityTest {
         tap("home")
         compose.onNodeWithTag("findMenu").assertIsDisplayed()
         tap("resume")
-        compose.onNodeWithTag("dish").assertIsDisplayed()
+        compose.onNodeWithTag("title").assertIsDisplayed()
         assertEquals(emptyList<String>(), api.calls.toList())
     }
 
@@ -798,6 +807,115 @@ class MainActivityTest {
         compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("problemButton") and isEnabled()).fetchSemanticsNodes().size == 1 }
         tap("problemButton")
         compose.onNodeWithTag("findMenu").assertIsDisplayed()
+    }
+
+    @Test
+    fun theFirstDishTellsWhereToFindAnother() {
+        startWith(guess)
+        proceed()
+        compose.onNodeWithText(text(R.string.result_more_hint), substring = true).assertIsDisplayed()
+    }
+
+    // --- saved restaurants ---
+
+    @Test
+    fun aBookmarkOpensOnItsOwnMapAndBackReturnsToTheList() {
+        PlaceStore(context).remember("홍콩반점 낙성대점", 37.4769, 126.9637)
+        tap("settings")
+        logIn()
+        authApi.reply(BookmarksReply(listOf(Bookmark("홍콩반점 낙성대점", "서울 관악구 낙성대역길 8", id = 1))))
+        tap("settingsBookmarks")
+        tap("savedRow")
+        compose.onNodeWithTag("title", useUnmergedTree = true).assertTextEquals("홍콩반점 낙성대점")
+        compose.onNodeWithText("서울 관악구 낙성대역길 8").assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.result_unbookmark)).assertExists()
+        compose.onNodeWithTag("directionsButton").assertIsDisplayed()
+        compose.onNodeWithTag("home").assertDoesNotExist()
+        compose.onNodeWithTag("more").assertDoesNotExist()
+        compose.onNodeWithTag("pickToggle").assert(!hasClickAction())
+        tap("back")
+        compose.onNodeWithTag("savedRow").assertIsDisplayed()
+    }
+
+    @Test
+    fun aHistoryEntryOpensUnderItsDishWithNoWayToAPlaceNeverShown() {
+        tap("settings")
+        logIn()
+        val history = RetrofitInstance.gson.fromJson(Fixtures.json("history"), HistoryReply::class.java).history
+        authApi.reply(HistoryReply(history))
+        tap("settingsHistory")
+        authApi.reply(BookmarksReply(emptyList()))
+        compose.onAllNodesWithTag("savedRow")[0].performClick()
+        compose.onNodeWithTag("title", useUnmergedTree = true).assertTextEquals(history[0].displayName)
+        compose.onNodeWithContentDescription(text(R.string.result_bookmark)).assertExists()
+        compose.onNodeWithTag("directionsButton").assertDoesNotExist()
+        Espresso.pressBack()
+        compose.onAllNodesWithTag("savedRow").assertCountEquals(history.size)
+    }
+
+    // --- group rooms ---
+
+    /** Creates a room as a guest; the server replies with [state] and then answers nothing more. */
+    private fun enterRoom(state: RoomState) {
+        roomApi.reply(RoomReply("member-token", state))
+        tap("createRoom")
+        type("name", "지민")
+        tap("nameNext")
+        tap("create")
+        compose.waitForIdle()
+    }
+
+    private val found = Fixtures.room("room_done").copy(decided = null)
+
+    @Test
+    fun theHostAsksBeforeDecidingAndThenHearsWhereToMeet() {
+        enterRoom(found)
+        toMap()
+        tap("more")
+        tap("decide")
+        compose.onNodeWithTag("decideAsk").assertIsDisplayed()
+        tapOnceTyped("decideBack")
+        compose.onNodeWithTag("sheet").assertExists()
+
+        tap("more")
+        tap("decide")
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("decideConfirm") and isEnabled()).fetchSemanticsNodes().size == 1 }
+        roomApi.reply(found.copy(decided = 0))
+        tap("decideConfirm")
+        val name = found.picks!![0].restaurant
+        compose.onNodeWithTag("decidedNews").assertIsDisplayed()
+        compose.onNode(hasAnyAncestor(hasTestTag("bubble")) and hasText(context.getString(R.string.group_decided_ro, name)), useUnmergedTree = true).assertExists()
+        proceed()
+        compose.onNodeWithTag("title", useUnmergedTree = true).assertTextEquals(name)
+        compose.onNodeWithTag("more").assertDoesNotExist()
+        compose.onNodeWithTag("pick_1").assertDoesNotExist()
+        assertTrue(roomApi.calls.toList().toString(), "decide ${found.code} member-token 0" in roomApi.calls)
+    }
+
+    @Test
+    fun leavingARoomAfterItsQuestionsAsksOnAFullScreen() {
+        enterRoom(found)
+        toMap()
+        val second = found.picks!![1].restaurant.replace('>', ' ')
+        compose.onNode(hasTestTag("placeName") and hasAnyAncestor(hasTestTag("pick_1")), useUnmergedTree = true).performClick()
+        tap("home")
+        compose.onNodeWithTag("leaveAsk").assertIsDisplayed()
+        tapOnceTyped("leaveStay")
+        // Staying finds the room as it was left.
+        compose.onNodeWithTag("title", useUnmergedTree = true).assertTextEquals(second)
+        tap("home")
+        tap("leaveConfirm")
+        compose.onNodeWithTag("findMenu").assertIsDisplayed()
+        assertTrue("leave ${found.code} member-token" in roomApi.calls)
+    }
+
+    @Test
+    fun aRoomThatFoundNothingSaysSoAndGoesHome() {
+        enterRoom(found.copy(picks = emptyList()))
+        compose.onNodeWithTag("problem").assertIsDisplayed()
+        tapOnceTyped("problemButton")
+        compose.onNodeWithTag("findMenu").assertIsDisplayed()
+        assertTrue("leave ${found.code} member-token" in roomApi.calls)
     }
 
     // --- errors ---
@@ -835,6 +953,13 @@ class MainActivityTest {
     /** The sheet moves on a coroutine the test's idling does not wait for. */
     private fun settle() {
         SystemClock.sleep(Motion.SHEET_UP_MS + 200L)
+        compose.waitForIdle()
+    }
+
+    /** Waits for Churi to finish speaking, until [tag] can be tapped, and taps it. */
+    private fun tapOnceTyped(tag: String) {
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag(tag) and isEnabled()).fetchSemanticsNodes().size == 1 }
+        tap(tag)
         compose.waitForIdle()
     }
 
