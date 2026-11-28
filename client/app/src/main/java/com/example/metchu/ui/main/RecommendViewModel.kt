@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
 
-/** What the error banner shows. [canRetry] offers to repeat the failed request. */
+/** What went wrong, as a message for the screen that shows it. [canRetry] offers to repeat the failed request. */
 data class UiError(@StringRes val message: Int, val canRetry: Boolean)
 
 /** A question the user has answered in this session, newest last. */
@@ -213,6 +213,11 @@ class RecommendViewModel(private val repository: RecommendRepository) : ViewMode
 
     fun retry() {
         lastRequest?.let { request(answered = lastAnswered, call = it) }
+    }
+
+    /** Puts an error away without retrying, back to the screen it covered. */
+    fun clearError() {
+        _error.value = null
     }
 
     /**

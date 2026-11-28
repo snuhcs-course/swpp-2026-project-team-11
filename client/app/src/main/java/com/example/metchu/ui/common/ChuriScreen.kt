@@ -42,6 +42,7 @@ enum class ChuriLayout {
  * A full screen where Churi says [say], in one of the two [ChuriLayout]s of metchu-new.
  *
  * - [onBack]: shows the back button at the top left (null: none). System Back is the caller's.
+ * - [onHome]: shows the home button at the top right (null: none).
  * - [nods], [glaring]: passed on to [Churi].
  * - [bottom]: the buttons, stacked 8 dp apart from 20 dp in, the last 16 dp above the navigation
  *   bar. It gets whether the bubble has finished typing: keep the screen's continue button
@@ -56,6 +57,7 @@ fun ChuriScreen(
     layout: ChuriLayout,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    onHome: (() -> Unit)? = null,
     nods: Int = 0,
     glaring: Boolean = false,
     onTyped: () -> Unit = {},
@@ -82,8 +84,11 @@ fun ChuriScreen(
                 BottomStack(Modifier) { bottom(typed) }
             }
         }
-        if (onBack != null) {
-            TopBar(start = { NavButton(ThinIcons.Back, stringResource(R.string.back), onBack, Modifier.testTag("back")) })
+        if (onBack != null || onHome != null) {
+            TopBar(
+                start = onBack?.let { { NavButton(ThinIcons.Back, stringResource(R.string.back), it, Modifier.testTag("back")) } },
+                end = onHome?.let { { NavButton(ThinIcons.Home, stringResource(R.string.result_home), it, Modifier.testTag("home")) } }
+            )
         }
     }
 }
@@ -94,15 +99,16 @@ fun ChuriScreen(
     layout: ChuriLayout,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    onHome: (() -> Unit)? = null,
     nods: Int = 0,
     glaring: Boolean = false,
     onTyped: () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit = {},
     bottom: @Composable ColumnScope.(typed: Boolean) -> Unit
-) = ChuriScreen(AnnotatedString(say), layout, modifier, onBack, nods, glaring, onTyped, content, bottom)
+) = ChuriScreen(AnnotatedString(say), layout, modifier, onBack, onHome, nods, glaring, onTyped, content, bottom)
 
 @Composable
-private fun BottomStack(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun BottomStack(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -112,7 +118,7 @@ private fun BottomStack(modifier: Modifier, content: @Composable ColumnScope.() 
 
 /** Churi in the middle of the whole screen, whatever the bars, and its bubble centred 16 dp above it. */
 @Composable
-private fun CentredChuri(bubble: @Composable () -> Unit, churi: @Composable () -> Unit) {
+internal fun CentredChuri(bubble: @Composable () -> Unit, churi: @Composable () -> Unit) {
     Layout(content = { bubble(); churi() }, modifier = Modifier.fillMaxSize()) { (bubbleMeasurable, churiMeasurable), constraints ->
         val loose = Constraints(maxWidth = constraints.maxWidth - 40.dp.roundToPx(), maxHeight = constraints.maxHeight)
         val churiPlaced = churiMeasurable.measure(loose)

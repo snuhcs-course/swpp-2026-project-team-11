@@ -4,23 +4,19 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,7 +31,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -44,7 +39,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.metchu.BuildConfig
-import com.example.metchu.R
 import com.example.metchu.data.auth.GoogleTokenSource
 import com.example.metchu.data.model.Allergen
 import com.example.metchu.data.model.RoomState
@@ -63,10 +57,8 @@ import com.example.metchu.ui.account.SavedList
 import com.example.metchu.ui.account.SavedScreen
 import com.example.metchu.ui.account.bookmarkRow
 import com.example.metchu.ui.account.historyRow
-import com.example.metchu.ui.common.PillSegment
-import com.example.metchu.ui.common.SheetEasing
-import com.example.metchu.ui.common.fade
-import com.example.metchu.ui.common.floating
+import com.example.metchu.ui.common.BoxShape
+import com.example.metchu.ui.common.Motion
 import com.example.metchu.ui.common.followSystemLanguage
 import com.example.metchu.ui.group.CreateRoomScreen
 import com.example.metchu.ui.group.GroupQuestionScreen
@@ -78,7 +70,6 @@ import com.example.metchu.ui.group.LobbyScreen
 import com.example.metchu.ui.group.NameScreen
 import com.example.metchu.ui.question.QuestionScreen
 import com.example.metchu.ui.result.ResultScreen
-import com.example.metchu.ui.result.UnavailableScreen
 import com.example.metchu.ui.settings.AllergySettingsScreen
 import com.example.metchu.ui.settings.DeveloperScreen
 import com.example.metchu.ui.settings.LanguageSettingsScreen
@@ -95,8 +86,8 @@ import com.example.metchu.ui.start.HomeScreen
 import com.example.metchu.ui.start.Meal
 import com.example.metchu.ui.start.back
 import com.example.metchu.ui.start.roomEntry
-import com.example.metchu.ui.theme.MetchuColors
-import com.example.metchu.ui.theme.MetchuType
+import com.example.metchu.ui.theme.Palette
+import com.example.metchu.ui.theme.Type
 import kotlinx.coroutines.flow.first
 
 /**
@@ -115,24 +106,27 @@ private val QuickScreens = setOf(
     Screen.JOIN, Screen.SETTINGS
 )
 
-/** Where a room's errors show in Churi's bubble rather than the banner. */
-private val RoomEntryScreens = setOf(Screen.CREATE, Screen.JOIN)
-
 private fun quickFade() = fadeIn(tween(180, delayMillis = 90)) togetherWith fadeOut(tween(90))
 
 /** The least time the filter searches, so a quick first question does not cut Churi short. */
 private const val SEARCH_MIN_MILLIS = 700
 
-private fun screenOf(session: SessionState?, room: RoomState?, setup: Setup, settingsOpen: Boolean, entry: Entry): Screen = when {
+/**
+ * A result stays on its question screen until Churi has named it: [revealed] holds the solo
+ * proposals named so far, [roomRevealed] the room whose restaurants were named.
+ */
+private fun screenOf(
+    session: SessionState?, room: RoomState?, setup: Setup, settingsOpen: Boolean, entry: Entry, revealed: Set<String>, roomRevealed: String?
+): Screen = when {
     room != null -> when (room.status) {
         RoomState.LOBBY -> Screen.LOBBY
         RoomState.ASKING -> Screen.GROUP_QUESTION
-        else -> Screen.GROUP_RESULT
+        else -> if (room.code == roomRevealed || room.picks.isNullOrEmpty()) Screen.GROUP_RESULT else Screen.GROUP_QUESTION
     }
-    else -> soloScreenOf(session, setup, settingsOpen, entry)
+    else -> soloScreenOf(session, setup, settingsOpen, entry, revealed)
 }
 
-private fun soloScreenOf(session: SessionState?, setup: Setup, settingsOpen: Boolean, entry: Entry): Screen = when (session?.step?.type) {
+private fun soloScreenOf(session: SessionState?, setup: Setup, settingsOpen: Boolean, entry: Entry, revealed: Set<String>): Screen = when (session?.step?.type) {
     null -> when {
         setup == Setup.GREETING -> Screen.GREETING
         setup == Setup.LANGUAGE -> Screen.LANGUAGE
@@ -148,7 +142,7 @@ private fun soloScreenOf(session: SessionState?, setup: Setup, settingsOpen: Boo
         }
     }
     Step.QUESTION -> Screen.QUESTION
-    Step.GUESS, Step.RECOMMENDATION -> Screen.RESULT
+    Step.GUESS, Step.RECOMMENDATION -> if (session.step.proposalId in revealed) Screen.RESULT else Screen.QUESTION
     else -> Screen.UNAVAILABLE
 }
 
@@ -164,7 +158,6 @@ fun MetchuApp(
     val session by viewModel.session.observeAsState()
     val loading by viewModel.loading.observeAsState(false)
     val error by viewModel.error.observeAsState()
-    val history by viewModel.history.observeAsState(emptyList())
     val shown by viewModel.shown.observeAsState(emptyList())
     val reasons by viewModel.reasons.observeAsState(emptyMap())
     val canResume by viewModel.canResume.observeAsState(false)
@@ -172,7 +165,6 @@ fun MetchuApp(
     val account by accounts.account.observeAsState()
     val bookmarks by accounts.bookmarks.observeAsState()
     val room by group.room.observeAsState()
-    val roomHistory by group.history.observeAsState(emptyList())
     val roomBusy by group.busy.observeAsState(false)
     val roomError by group.error.observeAsState()
 
@@ -199,6 +191,9 @@ fun MetchuApp(
     val guest = account == null
     val enterRoom = { way: Entry -> group.clearError(); roomWay = way; entry = roomEntry(way, guest) }
     val backFromEntry = { group.clearError(); entry = entry.back(guest) }
+    // The results Churi has named: a solo session's proposals, and the room whose restaurants it named.
+    var revealed by remember { mutableStateOf(emptySet<String>()) }
+    var roomRevealed by remember { mutableStateOf<String?>(null) }
     // Nobody can come back into a room once its questions have started, so leaving one is confirmed.
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     val askToLeave = { if (room?.decided != null) group.leave() else confirmLeave = true }
@@ -222,7 +217,7 @@ fun MetchuApp(
         }
     }
     val held = holding && session != null
-    val screen = if (held) Screen.FILTER else screenOf(session, room, setup, settingsPage != null, entry)
+    val screen = if (held) Screen.FILTER else screenOf(session, room, setup, settingsPage != null, entry, revealed, roomRevealed)
     // Home from a session's screen; Back from its first step goes to the filter it started from.
     val goHome = { entry = Entry.HOME; viewModel.startOver() }
     // Back to the first launch, signed in as before.
@@ -240,19 +235,19 @@ fun MetchuApp(
         entry = Entry.HOME
     }
 
-    Box(Modifier.fillMaxSize().background(Color.White)) {
+    Box(Modifier.fillMaxSize().background(Palette.Surface)) {
         AnimatedContent(
             targetState = screen,
             transitionSpec = {
                 when {
-                    // Question to result: the question leaves upward, then the result reveals itself.
-                    initialState == Screen.QUESTION && targetState == Screen.RESULT ->
-                        fadeIn(tween(160, delayMillis = 200)) togetherWith
-                            (fadeOut(tween(200)) + slideOutVertically(tween(200)) { -it / 50 })
-                    // Leaving a result: the map and sheet sink away first, then the next screen fades in.
+                    // Churi has named the result: its map fades in over Churi.
+                    initialState == Screen.QUESTION && targetState == Screen.RESULT ||
+                        initialState == Screen.GROUP_QUESTION && targetState == Screen.GROUP_RESULT ->
+                        fadeIn(tween(Motion.MAP_FADE_MS)) togetherWith ExitTransition.KeepUntilTransitionsFinished
+                    // Leaving a result: its sheet drops, then the map fades out, blurring, over the next screen.
                     initialState == Screen.RESULT ->
-                        (fadeIn(tween(240, delayMillis = 180)) + slideInVertically(tween(300, delayMillis = 180, easing = SheetEasing)) { -it / 60 }) togetherWith
-                            (fadeOut(tween(220)) + slideOutVertically(tween(260, easing = SheetEasing)) { it / 12 })
+                        (EnterTransition.None togetherWith fadeOut(tween(Motion.MAP_OUT_MS, delayMillis = Motion.SHEET_DOWN_MS)))
+                            .apply { targetContentZIndex = -1f }
                     initialState in QuickScreens && targetState in QuickScreens -> quickFade()
                     // Otherwise one screen fades out before the next fades in, so two never show through each other.
                     else -> fadeIn(tween(260, delayMillis = 160)) togetherWith fadeOut(tween(180))
@@ -308,6 +303,7 @@ fun MetchuApp(
                         onBack = backFromEntry,
                         onStart = {
                             searches++
+                            revealed = emptySet()
                             viewModel.start(meal.code, engine, allergies, language, areas.ids(), prices.levels(), account?.token)
                         }
                     )
@@ -328,7 +324,6 @@ fun MetchuApp(
                         roundSeconds = roundSeconds,
                         onRoundSeconds = { roundSeconds = it; settings.roundSeconds = it },
                         busy = roomBusy,
-                        error = roomError,
                         onBack = backFromEntry,
                         onCreate = {
                             group.create(
@@ -341,8 +336,6 @@ fun MetchuApp(
                     BackHandler(onBack = backFromEntry)
                     JoinScreen(
                         busy = roomBusy,
-                        error = roomError,
-                        onEdit = group::clearError,
                         onJoin = { code -> group.join(account?.token, code, guestName.takeIf { guest }, allergies, language) },
                         onBack = backFromEntry
                     )
@@ -364,36 +357,28 @@ fun MetchuApp(
                     )
                 }
                 Screen.QUESTION -> if (current != null) {
-                    BackHandler { if (current.canUndo) viewModel.undo() else viewModel.startOver() }
-                    // Leaving for a result, this screen keeps the question just answered and the
-                    // list as it was, so the dish's step never shows as a question while it fades.
-                    val asked = current.takeIf { it.step.type == Step.QUESTION }
-                    val kept = remember { Kept(current, history) }
-                    if (asked != null) {
-                        kept.session = asked
-                        kept.history = history
-                    }
                     QuestionScreen(
-                        session = kept.session,
-                        history = kept.history,
-                        loading = loading || asked == null,
+                        session = current,
+                        loading = loading,
+                        reason = reasons[current.step.proposalId],
+                        reasonWriting = current.step.proposalId in reasons && reasons[current.step.proposalId] == null,
                         onAnswer = viewModel::answer,
                         onBack = { if (current.canUndo) viewModel.undo() else viewModel.startOver() },
                         onRecommendNow = viewModel::recommendNow,
                         onHome = goHome,
-                        onRevisit = viewModel::revisit
+                        onRevealed = { current.step.proposalId?.let { revealed = revealed + it } }
                     )
                 }
                 Screen.RESULT -> if (current != null) {
                     BackHandler { viewModel.undo() }
-                    // The bookmark button shows once the account's bookmarks are known; a failed load is tried again at the next result.
+                    // The stars show once the account's bookmarks are known; a failed load is tried again at the next result.
                     LaunchedEffect(account?.token, current) { if (account != null && bookmarks == null) accounts.loadBookmarks() }
                     ResultScreen(
                         session = current,
                         shown = shown,
-                        reasons = reasons,
                         menus = menus,
                         loading = loading,
+                        leaving = transition.targetState == EnterExitState.PostExit,
                         onBack = viewModel::undo,
                         onHome = goHome,
                         onMore = { viewModel.feedback(accepted = false) },
@@ -406,22 +391,57 @@ fun MetchuApp(
                     BackHandler(onBack = group::leave)
                     LobbyScreen(it, roomBusy, onStart = group::start, onLeave = group::leave)
                 }
-                Screen.GROUP_QUESTION -> room?.takeIf { it.question != null }?.let {
+                Screen.GROUP_QUESTION -> room?.let {
                     BackHandler(onBack = askToLeave)
-                    GroupQuestionScreen(it, roomHistory, roomBusy, group::answer, group::recommendNow, askToLeave)
+                    GroupQuestionScreen(it, roomBusy, group::answer, askToLeave, onRevealed = { roomRevealed = it.code })
                 }
                 Screen.GROUP_RESULT -> room?.let {
                     BackHandler(onBack = askToLeave)
                     GroupResultScreen(it, roomBusy, onVote = group::vote, onDecide = group::decide, onAnother = group::another, onHome = askToLeave)
                 }
                 Screen.UNAVAILABLE -> if (current != null) {
-                    BackHandler { viewModel.startOver() }
-                    UnavailableScreen(current, hasAllergies = allergies.isNotEmpty(), priced = prices.size < Price.entries.size, onBack = viewModel::startOver)
+                    val back = { if (current.canUndo) viewModel.undo() else viewModel.startOver() }
+                    BackHandler(onBack = back)
+                    UnavailableScreen(
+                        current, hasAllergies = allergies.isNotEmpty(), priced = prices.size < Price.entries.size, onBack = back, onHome = goHome
+                    )
                 }
             }
         }
 
-        ErrorBanner(if (screen in RoomEntryScreens) error else roomError ?: error, onRetry = viewModel::retry, Modifier.align(Alignment.TopCenter))
+        // A failed request covers the screen until it is retried or put away; the room's first.
+        val roomProblem = roomError?.takeIf { problemButton(it.message) != null }
+        val problem = roomProblem ?: error?.takeIf { problemButton(it.message) != null }
+        var lastProblem by remember { mutableStateOf(problem) }
+        if (problem != null) lastProblem = problem
+        AnimatedVisibility(problem != null, enter = fadeIn(tween(180)), exit = fadeOut(tween(180))) {
+            val shownProblem = lastProblem ?: return@AnimatedVisibility
+            val fromRoom = shownProblem == roomProblem
+            val dismiss = { if (fromRoom) group.clearError() else viewModel.clearError() }
+            val home = {
+                if (fromRoom) {
+                    group.clearError()
+                    if (room != null) group.leave() else entry = Entry.HOME
+                } else goHome()
+            }
+            BackHandler(onBack = dismiss)
+            val button = problemButton(shownProblem.message) ?: ProblemButton.BACK
+            ProblemScreen(
+                stringResource(shownProblem.message),
+                button,
+                onButton = {
+                    when (button) {
+                        ProblemButton.RETRY -> if (fromRoom) group.retry() else viewModel.retry()
+                        ProblemButton.BACK -> dismiss()
+                        ProblemButton.HOME -> home()
+                    }
+                },
+                onBack = dismiss,
+                onHome = home
+            )
+        }
+        // Becoming the host is news, not a problem: it shows for a moment over the screen.
+        Notice(roomError?.takeIf { problemButton(it.message) == null }, Modifier.align(Alignment.TopCenter))
 
         if (confirmLeave && room != null) {
             LeaveRoomDialog(
@@ -537,42 +557,22 @@ private fun Settings(
 /** The settings' pages that need an account. */
 private val AccountPages = setOf(SettingsPage.ACCOUNT, SettingsPage.BOOKMARKS, SettingsPage.HISTORY)
 
-/** Stays until the next request: a toast would vanish before anyone read why. */
+/** A passing note under the top bar, such as becoming the room's host. It stays until the next request. */
 @Composable
-private fun ErrorBanner(error: UiError?, onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    var last by remember { mutableStateOf(error) }
-    if (error != null) last = error
-    AnimatedVisibility(
-        visible = error != null,
-        modifier = modifier.statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 60.dp),
-        enter = slideInVertically(tween(200)) { -it / 4 },
-        exit = slideOutVertically(tween(200)) { -it / 4 }
-    ) {
-        // Faded here rather than with fadeIn, whose layer would clip the banner's shadow.
-        val alpha by transition.animateFloat({ tween(200) }, label = "banner") { if (it == EnterExitState.Visible) 1f else 0f }
+private fun Notice(note: UiError?, modifier: Modifier = Modifier) {
+    var last by remember { mutableStateOf(note) }
+    if (note != null) last = note
+    AnimatedVisibility(note != null, modifier.statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 72.dp), enter = fadeIn(), exit = fadeOut()) {
         val shown = last ?: return@AnimatedVisibility
-        val shape = RoundedCornerShape(16.dp)
-        Row(
+        Text(
+            stringResource(shown.message),
             Modifier
-                .fillMaxWidth()
-                .fade { alpha }
-                .floating(shape)
-                .clip(shape)
-                .background(Color.White)
-                .padding(start = 18.dp, top = 6.dp, bottom = 6.dp)
-                .testTag("errorBanner")
-                .semantics { liveRegion = LiveRegionMode.Polite },
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(stringResource(shown.message), Modifier.weight(1f).padding(vertical = 8.dp), style = MetchuType.Label, color = MetchuColors.Grey900)
-            if (shown.canRetry) {
-                PillSegment(stringResource(R.string.retry), onRetry, color = MetchuColors.Primary, start = 14.dp)
-            } else {
-                Box(Modifier.padding(end = 18.dp))
-            }
-        }
+                .clip(BoxShape)
+                .background(Palette.SurfaceSoft)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite }
+                .testTag("notice"),
+            style = Type.Body
+        )
     }
 }
-
-/** What the question screen last showed, held while it fades out. */
-private class Kept(var session: SessionState, var history: List<AnsweredQuestion>)

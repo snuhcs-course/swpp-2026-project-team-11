@@ -2,6 +2,9 @@ package com.example.metchu.ui.common
 
 import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -10,11 +13,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -188,7 +191,7 @@ fun Capsule(text: String, on: Boolean, onClick: () -> Unit, modifier: Modifier =
     }
 }
 
-/** A white 30 dp outlined capsule with a 12 sp label, such as "All menus" on a place. [on] fills it yellow. */
+/** A white 30 dp outlined capsule with a 12 sp label, such as "All menus" on a place. [on] fills it yellow and marks it selected. */
 @Composable
 fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false, icon: ImageVector? = null) {
     val interaction = remember { MutableInteractionSource() }
@@ -201,6 +204,7 @@ fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
             .background(fadingColor(if (on) Palette.Accent else if (isPressed) Palette.SurfaceSoft else Palette.Surface))
             .border(1.dp, fadingColor(if (on) Palette.Accent else Palette.Divider), CircleShape)
             .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
+            .semantics { if (on) selected = true }
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -233,17 +237,29 @@ fun NavButton(icon: ImageVector, description: String, onClick: () -> Unit, modif
 /** The bar under the status bar: 28 dp icons 20 dp from the edges, a centered title, content from 65 dp. */
 val TopBarHeight = 65.dp
 
+/**
+ * The top bar. [center] takes the [title]'s place when the bar holds more than a word, such as a
+ * progress bar: it spans from 20 dp past the icons (or the screen's 20 dp margin where there is
+ * none) and from the bar's top.
+ */
 @Composable
 fun TopBar(
     modifier: Modifier = Modifier,
     title: String? = null,
     start: (@Composable () -> Unit)? = null,
-    end: (@Composable () -> Unit)? = null
+    end: (@Composable () -> Unit)? = null,
+    center: (@Composable () -> Unit)? = null
 ) {
     Box(modifier.fillMaxWidth().statusBarsPadding().height(TopBarHeight)) {
         Box(Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 5.dp)) { start?.invoke() }
         if (title != null) {
             Text(title, Modifier.align(Alignment.TopCenter).padding(top = 15.dp, start = 64.dp, end = 64.dp), style = Type.Title, maxLines = 1)
+        }
+        if (center != null) {
+            Box(
+                Modifier.fillMaxWidth().padding(start = if (start != null) 60.dp else 20.dp, end = if (end != null) 60.dp else 20.dp),
+                contentAlignment = Alignment.TopCenter
+            ) { center() }
         }
         Box(Modifier.align(Alignment.TopEnd).padding(end = 12.dp, top = 5.dp)) { end?.invoke() }
     }
@@ -480,9 +496,26 @@ class BubbleShape(private val tail: Tail) : Shape {
     }
 }
 
-/** Timings shared by the screens, tuned with client/tools/churi-tuner.html. */
+/** Timings shared by the screens, tuned with client/tools/churi-tuner.html and churi-result-sim.html. */
 object Motion {
     const val TYPE_CHAR_MS = 20L
+
+    /** After the last answer the question fades, Churi hops with a "!", and then it speaks. */
+    const val QUESTION_FADE_MS = 200
+    const val REVEAL_BANG_DELAY_MS = 250L
+    const val REVEAL_TALK_DELAY_MS = 1_400L
+
+    /** The result map fades in over Churi, and its sheet slides up a moment later. */
+    const val MAP_FADE_MS = 350
+    const val SHEET_DELAY_MS = 150
+    const val SHEET_UP_MS = 450
+    val SHEET_UP_EASING: Easing = EaseOutCubic
+
+    /** Leaving a result, the sheet drops first and then the map fades out, blurring. */
+    const val SHEET_DOWN_MS = 280
+    val SHEET_DOWN_EASING: Easing = FastOutLinearInEasing
+    const val MAP_OUT_MS = 300
+    val MAP_OUT_BLUR = 8.dp
 }
 
 /** False when the system turns animations off: then everything shows at once. */

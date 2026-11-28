@@ -43,7 +43,6 @@ import com.example.metchu.ui.common.MetchuButton
 import com.example.metchu.ui.common.ThinIcons
 import com.example.metchu.ui.common.fadingColor
 import com.example.metchu.ui.common.pressScale
-import com.example.metchu.ui.main.UiError
 import com.example.metchu.ui.theme.Palette
 import com.example.metchu.ui.theme.Type
 
@@ -60,21 +59,17 @@ fun typedCode(code: String, key: Char): String = when {
     else -> code
 }
 
-/**
- * Four circles filled from the app's own number pad; Join goes once all four are there. When
- * joining fails Churi says why ([error]) instead of asking for the code, and [onEdit] clears
- * that at the next key.
- */
+/** Four circles filled from the app's own number pad; Join goes once all four are there. */
 @Composable
-fun JoinScreen(busy: Boolean, error: UiError?, onEdit: () -> Unit, onJoin: (code: String) -> Unit, onBack: () -> Unit) {
+fun JoinScreen(busy: Boolean, onJoin: (code: String) -> Unit, onBack: () -> Unit) {
     var code by rememberSaveable { mutableStateOf("") }
     ChuriScreen(
-        stringResource(error?.message ?: R.string.group_join_ask), ChuriLayout.PINNED, onBack = onBack,
+        stringResource(R.string.group_join_ask), ChuriLayout.PINNED, onBack = onBack,
         content = {
             CodeCircles(code, Modifier.padding(horizontal = 20.dp).testTag("code"), entering = true)
             Spacer(Modifier.weight(1f))
             Keypad(
-                { key -> code = typedCode(code, key); onEdit() },
+                { key -> code = typedCode(code, key) },
                 Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)
             )
         }

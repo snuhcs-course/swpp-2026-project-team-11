@@ -4,6 +4,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
@@ -43,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -69,11 +73,10 @@ import com.example.metchu.ui.common.Spinner
 import com.example.metchu.ui.common.TopRow
 import com.example.metchu.ui.common.chipShadow
 import com.example.metchu.ui.common.cssShadow
-import com.example.metchu.ui.result.MapPin
+import com.example.metchu.ui.question.captionFor
 import com.example.metchu.ui.result.Point
-import com.example.metchu.ui.result.RowIconButton
-import com.example.metchu.ui.result.captionFor
 import com.example.metchu.ui.result.openDirections
+import com.example.metchu.ui.result.placeName
 import com.example.metchu.ui.result.priceText
 import com.example.metchu.ui.theme.MetchuColors
 import com.example.metchu.ui.theme.MetchuType
@@ -433,5 +436,54 @@ internal fun popularPicks(room: RoomState): Set<Int> {
     return picks.indices.filter { picks[it].votes == top }.toSet()
 }
 
-/** "자하연식당>2층" reads "자하연식당 2층"; two floors of one building stay apart. */
-internal fun placeName(restaurant: String): String = restaurant.replace('>', ' ')
+
+/** A 24 dp icon at a row's end, its 40 dp touch circle reaching into the margin. */
+@Composable
+private fun RowIconButton(icon: ImageVector, label: String, tag: String, onClick: () -> Unit) {
+    Box(Modifier.padding(start = 4.dp).size(24.dp), contentAlignment = Alignment.Center) {
+        val interaction = remember { MutableInteractionSource() }
+        val pressed by interaction.collectIsPressedAsState()
+        Box(
+            Modifier
+                .requiredSize(40.dp)
+                .clip(CircleShape)
+                .background(if (pressed) MetchuColors.Grey100 else Color.Transparent)
+                .clickable(interaction, indication = null, role = Role.Button, onClickLabel = label, onClick = onClick)
+                .semantics { contentDescription = label }
+                .testTag(tag),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(icon, null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(MetchuColors.Grey600))
+        }
+    }
+}
+
+@Composable
+private fun MapPin(label: String, on: Boolean) {
+    // Padding leaves room for the shadows inside the marker's bitmap.
+    Column(
+        Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box(
+            Modifier
+                .chipShadow()
+                .clip(CircleShape)
+                .background(if (on) MetchuColors.Primary else Color.White)
+                .padding(horizontal = 10.dp, vertical = 6.dp)
+        ) {
+            Text(label, style = MetchuType.Caption.copy(fontWeight = MetchuType.Item.fontWeight), color = if (on) Color.White else MetchuColors.Grey900)
+        }
+        Box(
+            Modifier
+                .size(18.dp)
+                .cssShadow(CircleShape, 2.dp, 6.dp, 0.24f)
+                .clip(CircleShape)
+                .background(Color.White)
+                .padding(1.5.dp)
+                .clip(CircleShape)
+                .background(if (on) MetchuColors.Primary else MetchuColors.Grey600)
+        )
+    }
+}

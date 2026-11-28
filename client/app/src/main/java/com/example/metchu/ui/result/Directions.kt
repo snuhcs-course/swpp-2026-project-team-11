@@ -20,11 +20,29 @@ fun directionsLinks(name: String, to: Point, appName: String): List<String> {
     )
 }
 
+/**
+ * [name] at [at] in a map app, in the order tried: Naver Map, then any app that shows a place
+ * (the geo: link), then Kakao Map's web link.
+ */
+fun mapLinks(name: String, at: Point, appName: String): List<String> {
+    val label = encode(name)
+    return listOf(
+        "nmap://place?lat=${at.lat}&lng=${at.lng}&name=$label&appname=$appName",
+        "geo:${at.lat},${at.lng}?q=${at.lat},${at.lng}($label)",
+        "https://map.kakao.com/link/map/$label,${at.lat},${at.lng}"
+    )
+}
+
 private fun encode(text: String) = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
 
 /** Opens the first of [directionsLinks] that an installed app handles. */
-fun Context.openDirections(name: String, to: Point) {
-    for (link in directionsLinks(name, to, packageName)) {
+fun Context.openDirections(name: String, to: Point) = openFirst(directionsLinks(name, to, packageName))
+
+/** Opens the first of [mapLinks] that an installed app handles. */
+fun Context.openInMaps(name: String, at: Point) = openFirst(mapLinks(name, at, packageName))
+
+private fun Context.openFirst(links: List<String>) {
+    for (link in links) {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return

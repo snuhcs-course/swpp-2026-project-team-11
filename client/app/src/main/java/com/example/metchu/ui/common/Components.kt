@@ -1,6 +1,7 @@
 package com.example.metchu.ui.common
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -19,10 +20,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,21 +29,14 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.Shape
@@ -54,7 +45,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
@@ -67,7 +57,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.metchu.ui.theme.MetchuColors
 import com.example.metchu.ui.theme.MetchuType
-import kotlinx.coroutines.delay
 
 /**
  * A CSS box-shadow (`0 [offsetY] [blur] rgba(26, 31, 38, [alpha])`) behind [shape].
@@ -83,15 +72,6 @@ fun Modifier.cssShadow(shape: Shape, offsetY: Dp, blur: Dp, alpha: Float): Modif
         setShadowLayer(blur.toPx() * 0.87f, 0f, offsetY.toPx(), MetchuColors.Shadow.copy(alpha = alpha).toArgb())
     }
     drawIntoCanvas { it.drawOutline(outline, paint) }
-}
-
-/**
- * Fades by [alpha] without an offscreen layer, which would clip the drop shadows of what it
- * holds to its bounds while the fade runs.
- */
-fun Modifier.fade(alpha: () -> Float): Modifier = graphicsLayer {
-    this.alpha = alpha()
-    compositingStrategy = CompositingStrategy.ModulateAlpha
 }
 
 /** The shadow of buttons that float over the screen: 0 2 10, 16 %. */
@@ -115,25 +95,14 @@ fun Modifier.pressScale(interaction: MutableInteractionSource, pressed: Float = 
     return scale(scale)
 }
 
-/** True once [loading] has lasted a moment, so a quick reply does not flash a spinner. */
-@Composable
-fun rememberSlow(loading: Boolean): Boolean {
-    var slow by remember { mutableStateOf(false) }
-    LaunchedEffect(loading) {
-        slow = false
-        if (loading) {
-            delay(300)
-            slow = true
-        }
-    }
-    return slow
-}
-
 /** The spinner shown while a request runs. */
 @Composable
 fun Spinner(color: Color, size: Dp, modifier: Modifier = Modifier) {
     CircularProgressIndicator(modifier.size(size).testTag("loading"), color = color, strokeWidth = size / 9)
 }
+
+/** The curve of the old sheets and capsules. */
+val SheetEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 
 /** A white 44 dp circle with a shadow, holding a 20 dp icon. */
 @Composable
@@ -208,54 +177,7 @@ fun ActionCapsule(
     }
 }
 
-/** A disabled segment stays in place, greyed, so the pill never changes shape under a finger. */
-@Composable
-fun PillSegment(
-    text: String,
-    onClick: () -> Unit,
-    color: Color = MetchuColors.Grey900,
-    start: Dp = 18.dp,
-    end: Dp = 18.dp,
-    enabled: Boolean = true,
-    modifier: Modifier = Modifier
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    Box(
-        modifier
-            .height(44.dp)
-            .background(if (pressed) MetchuColors.Grey100 else Color.Transparent)
-            .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(start = start, end = end),
-        contentAlignment = Alignment.Center
-    ) { Text(text, style = MetchuType.Label, color = if (enabled) color else MetchuColors.Grey400, maxLines = 1) }
-}
-
-/**
- * Keeps the transparent navigation bar's buttons readable where content scrolls under it:
- * white through the bar, fading out 32 dp above it.
- */
-@Composable
-fun NavigationBarFade(modifier: Modifier = Modifier) {
-    val bar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val height = bar + 32.dp
-    val white = Color.White.copy(alpha = 0.94f)
-    Box(modifier.fillMaxWidth().height(height).background(Brush.verticalGradient(0f to Color.Transparent, 32.dp / height to white, 1f to white)))
-}
-
-/** Fades the top and/or bottom [edge] of a scrolling area into the background. */
-fun Modifier.fadeEdges(top: Boolean, bottom: Boolean, edge: Dp = 56.dp): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-        .drawWithContent {
-            drawContent()
-            val px = edge.toPx() / size.height
-            if (top) drawRect(Brush.verticalGradient(0f to Color.Transparent, px to Color.Black), blendMode = BlendMode.DstIn)
-            if (bottom) drawRect(Brush.verticalGradient(1f - px to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
-        }
-
-/** The canvas's line icons, from their SVG paths on a 24-unit grid. */
-private const val BOOKMARK = "M7 3.5h10a1.5 1.5 0 0 1 1.5 1.5v15.5L12 16l-6.5 4.5V5A1.5 1.5 0 0 1 7 3.5z"
-
+/** The canvas's line icons, from their SVG paths on a 24-unit grid; the group result still uses them. */
 object Icons {
     private fun line(name: String, pathData: String, width: Float) =
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).addPath(
@@ -264,13 +186,8 @@ object Icons {
             strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round
         ).build()
 
-    val Back = line("back", "M15 5l-7 7 7 7", 2.2f)
-    val Forward = line("forward", "M9 5l7 7-7 7", 2.2f)
     val Home = line("home", "M3.5 11L12 3.8 20.5 11M6 9.2V20h12V9.2M10 20v-5.5h4V20", 2.1f)
-    val FastForward = line("fastForward", "M6 6l6 6-6 6M13 6l6 6-6 6", 2.2f)
     val Plus = line("plus", "M12 5v14M5 12h14", 2.2f)
-    /** A menu card: a rounded sheet with three lines, the last one short. */
-    val Menu = line("menu", "M7.5 3h9A2.5 2.5 0 0 1 19 5.5v13a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18.5v-13A2.5 2.5 0 0 1 7.5 3zM8.5 8h7M8.5 12h7M8.5 16h4", 2f)
     /** Directions: a road sign with a right-turn arrow. */
     val Directions = line(
         "directions",
@@ -284,19 +201,7 @@ object Icons {
         fill = SolidColor(Color.Black),
         pathFillType = PathFillType.EvenOdd
     ).build()
-    /** Bookmark: a ribbon, outlined; [BookmarkFilled] once the restaurant is saved. */
-    val Bookmark = line("bookmark", BOOKMARK, 2f)
-    val BookmarkFilled = ImageVector.Builder("bookmarkFilled", 24.dp, 24.dp, 24f, 24f).addPath(
-        pathData = addPathNodes(BOOKMARK),
-        fill = SolidColor(Color.Black),
-        stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineJoin = StrokeJoin.Round
-    ).build()
     /** Agree: a thumb up. */
     val ThumbUp = line("thumbUp", "M7 10v11M14.5 5.5 13.6 10h5.6a2 2 0 0 1 1.9 2.6l-2.2 7A2 2 0 0 1 17 21H4.5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 4.5 10h2.7a2 2 0 0 0 1.8-1.1L11.8 3a2.6 2.6 0 0 1 2.7 2.5z", 2f)
-    val Check = check(2.4f)
-    val Cross = cross(2.4f)
-
-    /** The check and cross with a stroke [width] in the 24-unit grid, for icons drawn at other sizes. */
-    fun check(width: Float) = line("check", "M5 12.5l4.5 4.5L19 7.5", width)
-    fun cross(width: Float) = line("cross", "M6.5 6.5l11 11M17.5 6.5l-11 11", width)
+    val Check = line("check", "M5 12.5l4.5 4.5L19 7.5", 2.4f)
 }

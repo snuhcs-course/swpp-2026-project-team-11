@@ -27,6 +27,7 @@ import com.example.metchu.data.model.RoomPick
 import com.example.metchu.data.model.RoomState
 import com.example.metchu.ui.result.Point
 import com.example.metchu.ui.result.openDirections
+import com.example.metchu.ui.result.placeName
 import com.example.metchu.ui.theme.MetchuColors
 import com.example.metchu.ui.theme.MetchuType
 

@@ -1,7 +1,10 @@
 package com.example.metchu.ui.common
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseOutBack
+import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -30,17 +33,21 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 import kotlin.random.Random
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Churi, the mascot. It breathes, blinks and now and then tilts its head, and nods
  * once each time [nods] grows (pass the number of submitted answers). While [glaring]
- * (a result was found) it narrows its eye and keeps its head straight. It stands
- * still when the system turns animations off.
+ * (a result was found) it narrows its eye and keeps its head straight. When [surprised]
+ * turns true it hops with a "!" above its head and glares from the top of the hop on;
+ * it keeps glaring while [surprised] stays true. It stands still when the system turns
+ * animations off.
  */
 @Composable
-fun Churi(modifier: Modifier = Modifier, nods: Int = 0, glaring: Boolean = false) {
+fun Churi(modifier: Modifier = Modifier, nods: Int = 0, glaring: Boolean = false, surprised: Boolean = false) {
     val animate = rememberMotion()
     val breath = if (animate) {
         rememberInfiniteTransition(label = "breath").animateFloat(
@@ -51,8 +58,14 @@ fun Churi(modifier: Modifier = Modifier, nods: Int = 0, glaring: Boolean = false
     val lid = remember { Animatable(1f) }
     val tilt = remember { Animatable(0f) }
     val nod = remember { Animatable(0f) }
-    val cover = remember { Animatable(if (glaring) 1f else 0f) }
+    val cover = remember { Animatable(if (glaring || surprised) 1f else 0f) }
+    val hop = remember { Animatable(0f) }
+    val squash = remember { Animatable(0f) }
+    val bang = remember { Animatable(0f) }
+    val bangAlpha = remember { Animatable(0f) }
     val firstNods = remember { nods }
+    val firstSurprised = remember { surprised }
+    val glare = glaring || surprised
 
     LaunchedEffect(animate) {
         if (!animate) return@LaunchedEffect
@@ -64,8 +77,8 @@ fun Churi(modifier: Modifier = Modifier, nods: Int = 0, glaring: Boolean = false
             }
         }
     }
-    LaunchedEffect(animate, glaring) {
-        if (!animate || glaring) {
+    LaunchedEffect(animate, glare) {
+        if (!animate || glare) {
             tilt.animateTo(0f, tween(ChuriTiming.TILT_MOVE_MS, easing = ChuriTiming.TILT_EASING))
             return@LaunchedEffect
         }
@@ -76,10 +89,35 @@ fun Churi(modifier: Modifier = Modifier, nods: Int = 0, glaring: Boolean = false
             tilt.animateTo(0f, tween(ChuriTiming.TILT_MOVE_MS, easing = ChuriTiming.TILT_EASING))
         }
     }
-    LaunchedEffect(glaring) {
-        val ms = if (glaring) ChuriTiming.GLARE_IN_MS else ChuriTiming.GLARE_OUT_MS
-        if (animate) cover.animateTo(if (glaring) 1f else 0f, tween(ms, easing = ChuriTiming.GLARE_EASING))
-        else cover.snapTo(if (glaring) 1f else 0f)
+    LaunchedEffect(glare) {
+        // A surprise narrows the eye on the way down from its hop.
+        if (surprised && animate && !firstSurprised) return@LaunchedEffect
+        val ms = if (glare) ChuriTiming.GLARE_IN_MS else ChuriTiming.GLARE_OUT_MS
+        if (animate) cover.animateTo(if (glare) 1f else 0f, tween(ms, easing = ChuriTiming.GLARE_EASING))
+        else cover.snapTo(if (glare) 1f else 0f)
+    }
+    LaunchedEffect(surprised) {
+        if (!surprised || !animate || surprised == firstSurprised) return@LaunchedEffect
+        coroutineScope {
+            launch {
+                bangAlpha.snapTo(1f)
+                bang.snapTo(0f)
+                bang.animateTo(1f, tween(ChuriTiming.BANG_IN_MS, easing = ChuriTiming.BANG_EASING))
+                delay(ChuriTiming.BANG_HOLD_MS)
+                bangAlpha.animateTo(0f, tween(ChuriTiming.BANG_OUT_MS))
+            }
+            squash.animateTo(-1f, tween(ChuriTiming.HOP_CROUCH_MS))
+            coroutineScope {
+                launch { hop.animateTo(1f, tween(ChuriTiming.HOP_UP_MS, easing = ChuriTiming.HOP_UP_EASING)) }
+                squash.animateTo(1f, tween(ChuriTiming.HOP_UP_MS))
+            }
+            launch { cover.animateTo(1f, tween(ChuriTiming.HOP_DOWN_MS, easing = ChuriTiming.GLARE_EASING)) }
+            coroutineScope {
+                launch { hop.animateTo(0f, tween(ChuriTiming.HOP_DOWN_MS, easing = ChuriTiming.HOP_DOWN_EASING)) }
+                squash.animateTo(-0.6f, tween(ChuriTiming.HOP_DOWN_MS, easing = ChuriTiming.HOP_DOWN_EASING))
+            }
+            squash.animateTo(0f, tween(ChuriTiming.HOP_SETTLE_MS))
+        }
     }
     LaunchedEffect(nods) {
         if (!animate || nods == firstNods) return@LaunchedEffect
@@ -91,28 +129,46 @@ fun Churi(modifier: Modifier = Modifier, nods: Int = 0, glaring: Boolean = false
 
     Canvas(modifier) {
         val b = breath.value
+        val up = hop.value
+        val sq = ChuriTiming.HOP_SQUASH * squash.value
         scale(minOf(size.width, size.height) / VIEWBOX, Offset.Zero) {
-            scale(1f - ChuriTiming.SHADOW_SHRINK * b, 1f, Shape.shadowCenter) {
+            // The shadow shrinks as Churi leaves the ground.
+            scale((1f - ChuriTiming.SHADOW_SHRINK * b) * (1f - 0.3f * up), 1f - 0.3f * up, Shape.shadowCenter) {
                 drawOval(Shadow, Shape.shadowTopLeft, Shape.shadowSize)
             }
-            drawPath(Shape.feet, Feet)
             withTransform({
-                rotate(tilt.value + nod.value, ChuriTiming.pivot)
-                translate(top = -ChuriTiming.BREATH_RISE * b)
-                scale(1f - ChuriTiming.BREATH_SQUEEZE * b, 1f + ChuriTiming.BREATH_STRETCH * b, ChuriTiming.pivot)
+                translate(top = -ChuriTiming.HOP_HEIGHT * up)
+                scale(1f - 0.6f * sq, 1f + sq, Shape.ground)
             }) {
-                drawPath(Shape.body, Body)
-                drawPath(Shape.beak, Body)
+                drawPath(Shape.feet, Feet)
                 withTransform({
-                    rotate(Shape.EYE_DEGREES, Shape.eyeCenter)
-                    scale(1f, lid.value, Shape.eyeCenter)
+                    rotate(tilt.value + nod.value, ChuriTiming.pivot)
+                    translate(top = -ChuriTiming.BREATH_RISE * b)
+                    scale(1f - ChuriTiming.BREATH_SQUEEZE * b, 1f + ChuriTiming.BREATH_STRETCH * b, ChuriTiming.pivot)
                 }) {
-                    drawOval(Eye, Shape.eyeTopLeft, Shape.eyeSize)
-                }
-                if (cover.value > 0f) {
-                    translate(top = -ChuriTiming.GLARE_DROP * (1f - cover.value)) {
-                        drawPath(Shape.eyeCover, Body)
+                    drawPath(Shape.body, Body)
+                    drawPath(Shape.beak, Body)
+                    withTransform({
+                        rotate(Shape.EYE_DEGREES, Shape.eyeCenter)
+                        scale(1f, lid.value, Shape.eyeCenter)
+                    }) {
+                        drawOval(Eye, Shape.eyeTopLeft, Shape.eyeSize)
                     }
+                    if (cover.value > 0f) {
+                        translate(top = -ChuriTiming.GLARE_DROP * (1f - cover.value)) {
+                            drawPath(Shape.eyeCover, Body)
+                        }
+                    }
+                }
+            }
+            // The "!" grows from its foot above Churi's head, outside the canvas.
+            if (bang.value > 0f && bangAlpha.value > 0f) {
+                withTransform({
+                    scale(bang.value, bang.value, Shape.bangFoot)
+                    translate(Shape.BANG_LEFT, Shape.BANG_TOP)
+                    scale(Shape.BANG_SCALE, Shape.BANG_SCALE, Offset.Zero)
+                }) {
+                    drawPath(Shape.bang, Feet, alpha = bangAlpha.value)
                 }
             }
         }
@@ -153,6 +209,20 @@ internal object ChuriTiming {
     const val GLARE_IN_MS = 180
     const val GLARE_OUT_MS = 250
     val GLARE_EASING: Easing = FastOutSlowInEasing
+
+    const val HOP_HEIGHT = 22f
+    const val HOP_SQUASH = 0.1f
+    const val HOP_CROUCH_MS = 70
+    const val HOP_UP_MS = 150
+    val HOP_UP_EASING: Easing = EaseOutCubic
+    /** The glare closes over the way down, so it ends as Churi lands. */
+    const val HOP_DOWN_MS = 180
+    val HOP_DOWN_EASING: Easing = FastOutLinearInEasing
+    const val HOP_SETTLE_MS = 160
+    const val BANG_IN_MS = 180
+    const val BANG_HOLD_MS = 800L
+    const val BANG_OUT_MS = 100
+    val BANG_EASING: Easing = EaseOutBack
 
     /** The body sways and breathes around where it sits on its feet. */
     val pivot = Offset(560f, 740f)
@@ -200,6 +270,19 @@ private object Shape {
     val eyeCenter = Offset(346.02f, 500.64f)
     val eyeSize = Size(2 * 48.31f, 2 * 32.63f)
     val eyeTopLeft = eyeCenter - Offset(48.31f, 32.63f)
+
+    /** Where Churi stands: it squashes and stretches around here when it hops. */
+    val ground = Offset(540f, 900f)
+
+    /** The "!" of the Figma frame "result · 째릿": 13 × 43 dp beside a 161 dp Churi, in its own units. */
+    val bang = path(
+        "M1.984 27.52L0.704 0H11.584L10.304 27.52H1.984Z" +
+            "M6.144 42.688C2.624 42.688 0 40.064 0 36.544C0 33.024 2.624 30.4 6.144 30.4C9.664 30.4 12.288 33.024 12.288 36.544C12.288 40.064 9.664 42.688 6.144 42.688Z",
+    )
+    const val BANG_SCALE = VIEWBOX / 161f
+    const val BANG_LEFT = 470.7f
+    const val BANG_TOP = -381.7f
+    val bangFoot = Offset(BANG_LEFT + 6.144f * BANG_SCALE, BANG_TOP + 42.688f * BANG_SCALE)
 }
 
 @Preview(showBackground = true)
@@ -207,9 +290,11 @@ private object Shape {
 private fun ChuriPreview() {
     var nods by remember { mutableIntStateOf(0) }
     var glaring by remember { mutableStateOf(false) }
+    var surprised by remember { mutableStateOf(false) }
     Column {
-        Churi(Modifier.size(161.dp), nods, glaring)
+        Churi(Modifier.size(161.dp), nods, glaring, surprised)
         Button(onClick = { nods++ }) { Text("Nod") }
         Button(onClick = { glaring = !glaring }) { Text("Glare") }
+        Button(onClick = { surprised = !surprised }) { Text("Surprise") }
     }
 }

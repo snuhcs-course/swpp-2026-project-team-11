@@ -25,7 +25,6 @@ import com.example.metchu.ui.common.ChuriScreen
 import com.example.metchu.ui.common.ListBox
 import com.example.metchu.ui.common.MetchuButton
 import com.example.metchu.ui.common.TextFieldRow
-import com.example.metchu.ui.main.UiError
 import com.example.metchu.ui.start.FilterList
 import com.example.metchu.ui.start.FilterNote
 import com.example.metchu.ui.start.Meal
@@ -55,10 +54,7 @@ fun NameScreen(initial: String, onBack: () -> Unit, onName: (String) -> Unit) {
     }
 }
 
-/**
- * A new room: the filter's choices and how long each question waits ([roundSeconds]). When
- * creating fails Churi says why ([error]) instead of asking.
- */
+/** A new room: the filter's choices and how long each question waits ([roundSeconds]). */
 @Composable
 fun CreateRoomScreen(
     meal: Meal,
@@ -70,11 +66,10 @@ fun CreateRoomScreen(
     roundSeconds: Int,
     onRoundSeconds: (Int) -> Unit,
     busy: Boolean,
-    error: UiError?,
     onBack: () -> Unit,
     onCreate: () -> Unit
 ) {
-    ChuriScreen(stringResource(error?.message ?: R.string.group_create_ask), ChuriLayout.PINNED, onBack = onBack) {
+    ChuriScreen(stringResource(R.string.group_create_ask), ChuriLayout.PINNED, onBack = onBack) {
         FilterList(meal, onMeal, areas, onAreas, prices, onPrices) {
             ChoiceRow(stringResource(R.string.filter_round), divider = false) {
                 RoomApi.ROUND_SECONDS.forEach {

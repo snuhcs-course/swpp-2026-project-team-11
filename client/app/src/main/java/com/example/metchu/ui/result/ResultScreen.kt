@@ -1,83 +1,62 @@
 package com.example.metchu.ui.result
 
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.requiredSize
-import com.example.metchu.ui.common.fade
 import androidx.activity.compose.BackHandler
-import androidx.annotation.StringRes
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.animation.core.Animatable
-import kotlinx.coroutines.launch
-import com.example.metchu.ui.start.CampusCenter
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -85,61 +64,78 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.metchu.BuildConfig
 import com.example.metchu.R
 import com.example.metchu.data.model.MenuDish
-import com.example.metchu.data.model.Offer
 import com.example.metchu.data.model.SessionState
 import com.example.metchu.data.model.Step
 import com.example.metchu.data.network.Bookmark
-import com.example.metchu.ui.common.BottomSheet
-import com.example.metchu.ui.common.CircleIconButton
-import com.example.metchu.ui.common.Icons
-import com.example.metchu.ui.common.NavigationBarFade
-import com.example.metchu.ui.common.ActionCapsule
-import com.example.metchu.ui.common.TopRow
-import com.example.metchu.ui.common.SheetEasing
-import com.example.metchu.ui.common.Spinner
-import com.example.metchu.ui.common.chipShadow
+import com.example.metchu.ui.common.COLOR_FADE_MS
+import com.example.metchu.ui.common.Divider
+import com.example.metchu.ui.common.ListBox
+import com.example.metchu.ui.common.ListRow
+import com.example.metchu.ui.common.Motion
+import com.example.metchu.ui.common.NavButton
+import com.example.metchu.ui.common.SmallButton
+import com.example.metchu.ui.common.ThinIcons
+import com.example.metchu.ui.common.TopBar
 import com.example.metchu.ui.common.cssShadow
-import com.example.metchu.ui.common.fadeEdges
-import com.example.metchu.ui.theme.MetchuColors
-import com.example.metchu.ui.theme.MetchuType
+import com.example.metchu.ui.common.fadingColor
+import com.example.metchu.ui.common.pressScale
+import com.example.metchu.ui.common.rememberMotion
+import com.example.metchu.ui.start.CampusCenter
+import com.example.metchu.ui.theme.Palette
+import com.example.metchu.ui.theme.Type
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
+import com.google.maps.android.compose.CameraPositionState
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.MarkerComposable
-import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.MarkerState
+import com.google.maps.android.compose.rememberCameraPositionState
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
- * The proposed dish over a Google map of the cafeterias that serve it. "Find another"
- * turns the dish down and asks on; back returns to the last question. Chips switch
- * between the dishes proposed so far in this session; "Find another" stays on all of
- * them and always turns down the server's current guess. "Menu" on a cafeteria lists
- * what else it serves at that meal; [menus] holds those lists, null while one loads.
- * There is no ban: the engines never propose a turned-down dish again in the session, so
- * "Find another" already leaves it behind. [bookmarked] holds the restaurants the signed-in
- * account saved, null for a guest, who has no bookmark button; [onBookmark] saves or removes
- * the cafeteria chosen, which is what the button shows.
+ * The dish found, over a map of the restaurants serving it (Figma 04-result). The bar names the
+ * dish; with more than one dish found so far its chevron opens the list of them to look back at.
+ * The sheet lists the restaurants, the chosen one in yellow and on the map: what it sells the dish
+ * as and for how much, its star (signed in: [bookmarked], toggled with [onBookmark]), all its
+ * dishes ([menus], loaded with [onMenu]; null while loading), directions and the place in a map
+ * app. The sheet rests at half the screen, up under the bar, or down to the chosen restaurant's
+ * name; its list scrolls at every stop but the lowest. The yellow + opens "Find another", which
+ * turns the dish down and asks on ([onMore]); back returns to the last question ([onBack]).
+ *
+ * It enters with the sheet sliding up a moment after the map; [leaving] (the screen is on its way
+ * out) drops the sheet and then blurs the map while the caller fades it.
  */
 @Composable
 fun ResultScreen(
     session: SessionState,
     shown: List<Step>,
-    reasons: Map<String, String?>,
     menus: Map<String, List<MenuDish>?>,
     loading: Boolean,
+    leaving: Boolean,
     onBack: () -> Unit,
     onHome: () -> Unit,
     onMore: () -> Unit,
@@ -151,581 +147,523 @@ fun ResultScreen(
     var viewing by remember(shown.size, current.guessId) { mutableIntStateOf(shown.indexOfFirst { it.guessId == current.guessId }) }
     val step = shown.getOrNull(viewing) ?: current
     val food = step.food ?: return
-
+    val dish = step.group?.displayName ?: food.displayName
     val cafeterias = remember(food) { cafeteriaList(food) }
-    // By restaurant: one restaurant can have several lines.
     var selected by remember(food) { mutableStateOf(cafeterias.firstOrNull()?.offer?.restaurant) }
-    // Counts taps on a cafeteria, so tapping the one already chosen brings the map back to it.
+    // Counts taps on a restaurant, so tapping the one already chosen brings the map back to it.
     var focus by remember { mutableIntStateOf(0) }
+    val select = { restaurant: String -> selected = restaurant; focus += 1 }
+    var menuOpen by remember(food) { mutableStateOf<String?>(null) }
+    var historyOpen by remember { mutableStateOf(false) }
+    var moreOpen by remember { mutableStateOf(false) }
+    BackHandler(historyOpen || moreOpen) { historyOpen = false; moreOpen = false }
 
-    var menuOf by remember(food) { mutableStateOf<Offer?>(null) }
-    BackHandler(menuOf != null) { menuOf = null }
+    val animate = rememberMotion()
+    val blur by animateDpAsState(
+        if (leaving) Motion.MAP_OUT_BLUR else 0.dp, tween(Motion.MAP_OUT_MS, delayMillis = Motion.SHEET_DOWN_MS), label = "blur"
+    )
 
-    // Everything enters in a short sequence each time a dish is shown.
-    val key = step.guessId ?: food.foodId.toString()
-    var revealed by remember(key) { mutableStateOf(false) }
-    LaunchedEffect(key) { revealed = true }
-
-    BoxWithConstraints(Modifier.fillMaxSize().background(MetchuColors.MapBlank)) {
-        val height = maxHeight
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .background(Palette.SurfaceSoft)
+            .then(if (blur > 0.dp) Modifier.blur(blur) else Modifier)
+    ) {
         val density = LocalDensity.current
-        val heightPx = constraints.maxHeight.toFloat()
+        val height = constraints.maxHeight.toFloat()
         val statusPx = WindowInsets.statusBars.getTop(density).toFloat()
         val navPx = WindowInsets.navigationBars.getBottom(density).toFloat()
-        // Full stops under the top row; peek leaves two lines above the navigation bar.
-        val topOf = { stop: SheetStop ->
-            with(density) {
-                when (stop) {
-                    SheetStop.FULL -> statusPx + 73.dp.toPx()
-                    SheetStop.HALF -> heightPx * 0.474f
-                    SheetStop.PEEK -> heightPx - navPx - 80.dp.toPx()
-                }
-            }
-        }
+        val barPx = statusPx + with(density) { BarHeight.toPx() }
+        val stops = SheetStops(full = barPx, half = height * 0.5f, peek = height - navPx - with(density) { PeekHeight.toPx() })
         val scope = rememberCoroutineScope()
-        var stop by remember(key) { mutableStateOf(SheetStop.HALF) }
-        val top = remember(key) { Animatable(topOf(SheetStop.HALF)) }
-        val sheetTop = with(density) { top.value.toDp() }
+        var stop by remember { mutableStateOf(SheetStop.HALF) }
+        val top = remember { Animatable(height) }
+        LaunchedEffect(Unit) {
+            if (animate) {
+                delay(Motion.SHEET_DELAY_MS.toLong())
+                top.animateTo(stops.top(SheetStop.HALF), tween(Motion.SHEET_UP_MS, easing = Motion.SHEET_UP_EASING))
+            } else top.snapTo(stops.top(SheetStop.HALF))
+        }
+        LaunchedEffect(leaving) {
+            if (leaving) top.animateTo(height, tween(Motion.SHEET_DOWN_MS, easing = Motion.SHEET_DOWN_EASING))
+        }
         val settle: (SheetStop) -> Unit = { next ->
             stop = next
-            scope.launch { top.animateTo(topOf(next), tween(380, easing = SheetEasing)) }
+            if (!leaving) scope.launch { top.animateTo(stops.top(next), tween(Motion.SHEET_UP_MS, easing = Motion.SHEET_UP_EASING)) }
         }
-        val drag: (Float) -> Unit = { dy ->
-            scope.launch { top.snapTo((top.value + dy).coerceIn(topOf(SheetStop.FULL), topOf(SheetStop.PEEK))) }
-        }
-        val chips = shown.size > 1 && stop != SheetStop.FULL
-
-        val mapIn by animateFloatAsState(if (revealed) 1f else 0f, tween(380, easing = SheetEasing), label = "map")
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = mapIn; scaleX = 1.06f - 0.06f * mapIn; scaleY = scaleX }) {
-            if (BuildConfig.HAS_MAPS_KEY) {
-                // The padding follows the resting sheet, not the finger, so the map does not slide while dragging.
-                CafeteriaMap(
-                    cafeterias.distinctBy { it.offer.restaurant }, selected, focus,
-                    start = cafeterias.firstNotNullOfOrNull { it.point } ?: CampusCenter,
-                    // Above the dish chips when they are shown, so they never cover the logo.
-                    bottomInset = with(density) { (heightPx - topOf(stop)).toDp() } + if (chips) ChipRowHeight else 0.dp
-                ) { selected = it; focus++ }
-            }
+        val drag: (Float) -> Unit = { dy -> scope.launch { top.snapTo((top.value + dy).coerceIn(stops.full, stops.peek)) } }
+        val release: (Float) -> Unit = { moved ->
+            settle(draggedStop(stop, stops.nearest(top.value), down = moved > 0, far = abs(moved) > with(density) { 40.dp.toPx() }))
         }
 
-        val topIn by animateFloatAsState(if (revealed) 1f else 0f, tween(220, delayMillis = 400), label = "top")
-        Column(Modifier.statusBarsPadding().fade { topIn }) {
-            TopRow {
-                CircleIconButton(Icons.Back, stringResource(R.string.back), { if (!loading) onBack() }, Modifier.testTag("back"))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val restaurant = cafeterias.firstOrNull { it.offer.restaurant == selected }?.offer?.restaurant
-                        ?: food.offers.firstOrNull()?.restaurant
-                    if (bookmarked != null && restaurant != null) {
-                        val on = bookmarked.any { it.restaurant == restaurant }
-                        CircleIconButton(
-                            if (on) Icons.BookmarkFilled else Icons.Bookmark,
-                            stringResource(if (on) R.string.result_unbookmark else R.string.result_bookmark),
-                            { onBookmark(restaurant) },
-                            Modifier.testTag("bookmark")
-                        )
-                    }
-                    CircleIconButton(Icons.Home, stringResource(R.string.result_home), onHome, Modifier.testTag("home"))
-                }
-            }
-        }
-
-        // What rides on the sheet fades out as it rises from half to full, following the finger.
-        val above = ((top.value - topOf(SheetStop.FULL)) / (topOf(SheetStop.HALF) - topOf(SheetStop.FULL))).coerceIn(0f, 1f)
-        // The dishes shown so far ride just above the sheet, centered 40 dp over it.
-        if (shown.size > 1 && above > 0f) {
-            ShownChips(shown, viewing, Modifier.offset(y = sheetTop - ChipRowHeight - 10.dp).fade { topIn * above }) { viewing = it }
-        }
-
-        val peek = stop == SheetStop.PEEK
-        val chosen = cafeterias.firstOrNull { it.offer.restaurant == selected } ?: cafeterias.firstOrNull()
-        ResultSheet(
-            step = step,
-            reason = reasons[step.proposalId],
-            writingReason = step.proposalId in reasons && reasons[step.proposalId] == null,
-            caption = captionFor(session.meal),
-            cafeterias = cafeterias,
-            chosen = chosen,
-            selected = selected,
-            onSelect = { selected = it; focus++ },
-            onMenu = { offer ->
-                onMenu(offer.restaurant)
-                menuOf = offer
-            },
-            revealed = revealed,
-            stop = stop,
-            onTap = { settle(tappedStop(stop)) },
-            onDrag = drag,
-            onRelease = { moved ->
-                val nearest = SheetStop.entries.minBy { abs(topOf(it) - top.value) }
-                settle(draggedStop(stop, nearest, down = moved > 0, far = abs(moved) > with(density) { 40.dp.toPx() }))
-            },
-            modifier = Modifier.offset(y = sheetTop).height(height - sheetTop)
-        )
-        val fade by animateFloatAsState(if (peek) 0f else 1f, tween(200), label = "fade")
-        NavigationBarFade(Modifier.align(Alignment.BottomCenter).alpha(fade))
-        // Folded, the sheet's right half tells where, next to the + button.
-        val factsIn by animateFloatAsState(if (peek && chosen != null) 1f else 0f, tween(200), label = "facts")
-        if (chosen != null && factsIn > 0f) {
-            PeekFacts(chosen, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 80.dp, bottom = 20.dp).alpha(factsIn))
-        }
-        // "Find another" comes in a little after the dish, so the dish is read first.
-        if (current.type == Step.GUESS) {
-            val moreIn by animateFloatAsState(if (revealed) 1f else 0f, tween(320, delayMillis = 600, easing = SheetEasing), label = "more")
-            ActionCapsule(
-                stringResource(R.string.result_more), Icons.Plus, { if (!loading) onMore() }, filled = true,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(end = 20.dp, bottom = 16.dp)
-                    .graphicsLayer { alpha = moreIn; translationY = 12.dp.toPx() * (1f - moreIn); compositingStrategy = CompositingStrategy.ModulateAlpha }
-                    .testTag("more"),
-                expanded = !peek
+        if (BuildConfig.HAS_MAPS_KEY) {
+            // The padding follows the resting sheet, not the finger, so the map does not slide while dragging.
+            PlacesMap(
+                cafeterias.distinctBy { it.offer.restaurant }, selected, focus,
+                top = with(density) { barPx.toDp() },
+                bottom = with(density) { (height - stops.top(stop)).toDp() },
+                onSelect = select
             )
         }
 
-        MenuSheet(menuOf, menus, food.foodId) { menuOf = null }
+        val chosen = cafeterias.firstOrNull { it.offer.restaurant == selected } ?: cafeterias.firstOrNull()
+        Sheet(
+            top = top.value,
+            height = height,
+            stops = stops,
+            stop = stop,
+            onTap = { settle(tappedStop(stop)) },
+            onDrag = drag,
+            onRelease = release,
+            peek = { chosen?.let { PeekRow(it, dish) } }
+        ) {
+            cafeterias.forEachIndexed { index, cafeteria ->
+                val restaurant = cafeteria.offer.restaurant
+                key(restaurant, cafeteria.offer.meal, cafeteria.offer.menuName) {
+                    PlaceRow(
+                        cafeteria = cafeteria,
+                        dish = dish,
+                        foodId = food.foodId,
+                        on = restaurant == chosen?.offer?.restaurant,
+                        bookmarked = bookmarked?.let { list -> list.any { it.restaurant == restaurant } },
+                        menuOpen = menuOpen == restaurant,
+                        menu = menus[restaurant],
+                        menuLoading = restaurant in menus,
+                        divider = index < cafeterias.lastIndex,
+                        onSelect = { select(restaurant) },
+                        onBookmark = { onBookmark(restaurant) },
+                        onMenu = {
+                            menuOpen = if (menuOpen == restaurant) null else restaurant
+                            if (menuOpen != null) onMenu(restaurant)
+                        }
+                    )
+                }
+            }
+            if (cafeterias.isEmpty()) Text(stringResource(R.string.offer_none), Modifier.padding(16.dp), style = Type.Body)
+        }
+
+        // White behind the + button, reaching into the navigation bar, over the list but not the folded sheet.
+        val fade by animateFloatAsState(if (stop == SheetStop.PEEK) 0f else 1f, tween(COLOR_FADE_MS), label = "fade")
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(with(density) { navPx.toDp() } + 40.dp)
+                .alpha(fade)
+                .background(Brush.verticalGradient(listOf(Palette.Surface.copy(alpha = 0f), Palette.Surface)))
+        )
+
+        ResultBar(
+            dish = dish,
+            divider = stop != SheetStop.FULL,
+            canPick = shown.size > 1,
+            onPick = { historyOpen = true },
+            onBack = { if (!loading) onBack() },
+            onHome = onHome
+        )
+
+        if (moreOpen) {
+            Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { moreOpen = false } })
+        }
+        if (current.type == Step.GUESS) {
+            val moreIn by animateFloatAsState(if (leaving) 0f else 1f, tween(if (leaving) Motion.SHEET_DOWN_MS else Motion.SHEET_UP_MS), label = "moreIn")
+            MoreButton(
+                open = moreOpen,
+                onClick = {
+                    if (!moreOpen) moreOpen = true
+                    else if (!loading) { moreOpen = false; onMore() }
+                },
+                modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = 16.dp).alpha(moreIn)
+            )
+        }
+
+        if (historyOpen) {
+            History(shown, viewing, onClose = { historyOpen = false }) { viewing = it; historyOpen = false }
+        }
     }
 }
 
-/** The chosen cafeteria, right-aligned beside the folded + button. */
-@Composable
-private fun PeekFacts(cafeteria: Cafeteria, modifier: Modifier = Modifier) {
-    Text(cafeteria.offer.restaurant, modifier, style = MetchuType.Label.copy(lineHeight = 22.sp), maxLines = 1)
+/** The bar's height under the status bar; a 1 dp line closes it. */
+private val BarHeight = 57.dp
+
+/** How much of the folded sheet shows above the navigation bar: the name and the dish's line. */
+private val PeekHeight = 80.dp
+
+/** The sheet's resting tops, in pixels from the top of the screen. */
+private class SheetStops(val full: Float, val half: Float, val peek: Float) {
+    fun top(stop: SheetStop): Float = when (stop) {
+        SheetStop.FULL -> full
+        SheetStop.HALF -> half
+        SheetStop.PEEK -> peek
+    }
+
+    fun nearest(top: Float): SheetStop = SheetStop.entries.minBy { abs(top(it) - top) }
 }
 
-@StringRes
-internal fun captionFor(meal: String?): Int = when (meal) {
-    "BR" -> R.string.result_caption_breakfast
-    "LU" -> R.string.result_caption_lunch
-    "DN" -> R.string.result_caption_dinner
-    else -> R.string.result_caption_any
+/** Back, the dish (with the chevron that lists the dishes found so far) and home, over a 1 dp line. */
+@Composable
+private fun ResultBar(dish: String, divider: Boolean, canPick: Boolean, onPick: () -> Unit, onBack: () -> Unit, onHome: () -> Unit) {
+    Column(Modifier.fillMaxWidth().background(Palette.Surface)) {
+        Box(Modifier.fillMaxWidth().statusBarsPadding().height(BarHeight)) {
+            TopBar(
+                start = { NavButton(ThinIcons.Back, stringResource(R.string.back), onBack, Modifier.testTag("back")) },
+                end = { NavButton(ThinIcons.Home, stringResource(R.string.result_home), onHome, Modifier.testTag("home")) },
+                center = {
+                    val pick = stringResource(R.string.result_history)
+                    Row(
+                        Modifier
+                            .padding(top = 15.dp)
+                            .then(if (canPick) Modifier.clickable(role = Role.Button, onClickLabel = pick, onClick = onPick) else Modifier)
+                            .testTag("historyToggle"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(dish, Modifier.weight(1f, fill = false).testTag("dish"), style = Type.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (canPick) Image(ThinIcons.ChevronDown, null, Modifier.size(14.dp), colorFilter = ColorFilter.tint(Palette.TextSecondary))
+                    }
+                }
+            )
+        }
+        val line by animateFloatAsState(if (divider) 1f else 0f, tween(COLOR_FADE_MS), label = "barLine")
+        Divider(Modifier.alpha(line))
+    }
 }
 
-/** 40 dp chips with room for their shadow above and below. */
-private val ChipRowHeight = 60.dp
-
-/** The dishes shown so far, newest first; [viewing] and [onView] use indices into [shown]. */
+/** The dishes found so far, as a list over the bar; the one on screen in yellow. A tap elsewhere closes it. */
 @Composable
-private fun ShownChips(shown: List<Step>, viewing: Int, modifier: Modifier = Modifier, onView: (Int) -> Unit) {
-    val row = rememberLazyListState()
-    LaunchedEffect(shown.size) { row.animateScrollToItem(0) }
-    LazyRow(
-        modifier
-            .height(ChipRowHeight)
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                val fade = 104.dp.toPx()
-                drawRect(
-                    Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - fade, endX = size.width - 68.dp.toPx()),
-                    blendMode = BlendMode.DstIn
-                )
-            },
-        state = row,
-        contentPadding = PaddingValues(start = 20.dp, end = 84.dp, top = 10.dp, bottom = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        items(shown.indices.reversed().toList(), key = { shown[it].guessId ?: it.toString() }) { index ->
-            val step = shown[index]
-            val on = index == viewing
-            val background by animateColorAsState(if (on) MetchuColors.Grey900 else Color.White, label = "chip")
-            Box(
-                Modifier
-                    .height(40.dp)
-                    .chipShadow()
-                    .clip(CircleShape)
-                    .background(background)
-                    .clickable(role = Role.Tab) { onView(index) }
-                    .padding(horizontal = 14.dp)
-                    .testTag("dishChip"),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
+private fun History(shown: List<Step>, viewing: Int, onClose: () -> Unit, onView: (Int) -> Unit) {
+    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onClose() } }) {
+        ListBox(Modifier.statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 9.dp).testTag("history")) {
+            shown.forEachIndexed { index, step ->
+                ListRow(
                     step.group?.displayName ?: step.food?.displayName.orEmpty(),
-                    style = MetchuType.Label,
-                    color = if (on) Color.White else MetchuColors.Grey900
+                    Modifier.testTag("historyRow"),
+                    labelColor = if (index == viewing) Palette.Accent else null,
+                    divider = index < shown.lastIndex,
+                    onClick = { onView(index) }
                 )
             }
         }
     }
 }
 
+/**
+ * The white sheet from [top] to the bottom of the screen, [height] tall. Its grabber (or, folded,
+ * the whole of it) drags it between [stops] and a tap moves it one stop on; pulled down from the
+ * top of its list it follows the finger too. Up under the bar it has no grabber and no corners.
+ */
 @Composable
-private fun ResultSheet(
-    step: Step,
-    reason: String?,
-    writingReason: Boolean,
-    @StringRes caption: Int,
-    cafeterias: List<Cafeteria>,
-    chosen: Cafeteria?,
-    selected: String?,
-    onSelect: (String) -> Unit,
-    onMenu: (Offer) -> Unit,
-    revealed: Boolean,
+private fun Sheet(
+    top: Float,
+    height: Float,
+    stops: SheetStops,
     stop: SheetStop,
     onTap: () -> Unit,
     onDrag: (Float) -> Unit,
     onRelease: (Float) -> Unit,
-    modifier: Modifier = Modifier
+    peek: @Composable () -> Unit,
+    list: @Composable () -> Unit
 ) {
-    val food = step.food ?: return
-    val group = step.group
     val density = LocalDensity.current
-    val slide by animateFloatAsState(if (revealed) 0f else 1f, tween(420, delayMillis = 60, easing = SheetEasing), label = "sheetIn")
-    val titleIn by animateFloatAsState(if (revealed) 1f else 0f, tween(300, delayMillis = 260), label = "title")
-    val listIn by animateFloatAsState(if (revealed) 1f else 0f, tween(300, delayMillis = 320), label = "list")
-    val toggle = stringResource(R.string.result_sheet_toggle)
-    val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-    val peek = stop == SheetStop.PEEK
-
-    Column(
-        modifier
-            .fillMaxWidth()
-            .graphicsLayer { translationY = size.height * slide }
-            .cssShadow(shape, (-2).dp, 12.dp, 0.10f)
-            .clip(shape)
-            .background(Color.White)
-    ) {
-        // The handle and everything above the cafeterias move the sheet: drag it, or tap for the next stop.
-        val tap by rememberUpdatedState(onTap)
-        val drag by rememberUpdatedState(onDrag)
-        val release by rememberUpdatedState(onRelease)
-        var moved by remember { mutableFloatStateOf(0f) }
-        val grip = Modifier
-            .pointerInput(Unit) { detectTapGestures { tap() } }
-            .pointerInput(Unit) {
-                detectVerticalDragGestures(
-                    onDragStart = { moved = 0f },
-                    onDragEnd = { release(moved) },
-                    onDragCancel = { release(moved) }
-                ) { change, dy ->
-                    change.consume()
-                    moved += dy
-                    drag(dy)
-                }
+    val toFull = ((top - stops.full) / (stops.half - stops.full)).coerceIn(0f, 1f)
+    val shape = RoundedCornerShape(topStart = 20.dp * toFull, topEnd = 20.dp * toFull)
+    val tap by rememberUpdatedState(onTap)
+    val drag by rememberUpdatedState(onDrag)
+    val release by rememberUpdatedState(onRelease)
+    var moved by remember { mutableFloatStateOf(0f) }
+    val grip = Modifier
+        .pointerInput(Unit) { detectTapGestures { tap() } }
+        .pointerInput(Unit) {
+            detectVerticalDragGestures(onDragStart = { moved = 0f }, onDragEnd = { release(moved) }, onDragCancel = { release(moved) }) { change, dy ->
+                change.consume()
+                moved += dy
+                drag(dy)
             }
+        }
+    // A list scrolled to its top hands a downward pull to the sheet.
+    val pull = remember {
+        object : NestedScrollConnection {
+            var pulled = 0f
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput || available.y <= 0f && pulled == 0f) return Offset.Zero
+                pulled += available.y
+                drag(available.y)
+                return Offset(0f, available.y)
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (pulled == 0f) return Velocity.Zero
+                release(pulled)
+                pulled = 0f
+                return available
+            }
+        }
+    }
+    val folded = stop == SheetStop.PEEK
+    val listIn by animateFloatAsState(if (folded) 0f else 1f, tween(COLOR_FADE_MS), label = "list")
+    val handle by animateFloatAsState(if (stop == SheetStop.FULL) 0f else 1f, tween(COLOR_FADE_MS), label = "grabber")
+    val toggle = stringResource(R.string.result_sheet_toggle)
+    Box(
+        Modifier
+            .offset { IntOffset(0, top.roundToInt()) }
+            .fillMaxWidth()
+            .height(with(density) { (height - top).coerceAtLeast(0f).toDp() })
+            .cssShadow(shape, (-2).dp, 12.dp, 0.08f * toFull)
+            .clip(shape)
+            .background(Palette.Surface)
+            .testTag("sheet")
+    ) {
+        if (listIn > 0f) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .alpha(listIn)
+                    .nestedScroll(pull)
+                    .verticalScroll(rememberScrollState(), enabled = !folded)
+                    .padding(start = 20.dp, end = 20.dp, top = 16.dp)
+                    .navigationBarsPadding()
+                    .padding(bottom = 72.dp)
+            ) { list() }
+        }
+        if (listIn < 1f) {
+            Box(grip.fillMaxSize().padding(start = 20.dp, end = 80.dp, top = 16.dp).alpha(1f - listIn)) { peek() }
+        }
         Box(
             grip
                 .fillMaxWidth()
-                .height(20.dp)
-                .semantics {
-                    contentDescription = toggle
-                    role = Role.Button
-                    onClick(toggle) { onTap(); true }
-                },
-            contentAlignment = Alignment.Center
+                .height(24.dp)
+                .alpha(handle)
+                .semantics { contentDescription = toggle; role = Role.Button; onClick(toggle) { tap(); true } }
+                .testTag("grabber"),
+            contentAlignment = Alignment.TopCenter
         ) {
-            Box(Modifier.width(38.dp).height(3.5.dp).clip(CircleShape).background(MetchuColors.Grey300))
+            Box(Modifier.padding(top = 7.dp).width(48.dp).height(2.dp).clip(CircleShape).background(Palette.Divider))
         }
-        val dish = group?.displayName ?: food.displayName
-        if (peek) {
-            // Folded: what and how much on the left, clear of the facts and the + button on the right.
-            Column(grip.fillMaxWidth().padding(start = 20.dp, end = 200.dp).testTag("dish")) {
-                Text(dish, style = MetchuType.Item.copy(fontSize = 18.sp, lineHeight = 22.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                chosen?.let { Text(priceText(it.offer.price), style = PeekSecondStyle, color = MetchuColors.Grey700) }
-            }
-            return@Column
-        }
-        Column(
+    }
+}
+
+/** The folded sheet: the chosen restaurant and what it sells the dish as, for how much. */
+@Composable
+private fun PeekRow(cafeteria: Cafeteria, dish: String) {
+    Column(Modifier.testTag("peek")) {
+        Text(placeName(cafeteria.offer.restaurant), style = NameStyle.copy(fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(dishLine(cafeteria, dish), style = Type.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun dishLine(cafeteria: Cafeteria, dish: String) =
+    stringResource(R.string.offer_line, cafeteria.offer.menuName ?: dish, priceText(cafeteria.offer.price))
+
+/**
+ * A restaurant in the sheet: its name (yellow and bold when chosen), the dish's line and, signed
+ * in, a star; then All menus, Directions and Open in maps. All menus turns yellow and opens the
+ * restaurant's dishes at this meal under it, the dish found in yellow. A tap on the row chooses
+ * the restaurant. Rows are parted by a line, but not after the last.
+ */
+@Composable
+private fun PlaceRow(
+    cafeteria: Cafeteria,
+    dish: String,
+    foodId: Int,
+    on: Boolean,
+    bookmarked: Boolean?,
+    menuOpen: Boolean,
+    menu: List<MenuDish>?,
+    menuLoading: Boolean,
+    divider: Boolean,
+    onSelect: () -> Unit,
+    onBookmark: () -> Unit,
+    onMenu: () -> Unit
+) {
+    val offer = cafeteria.offer
+    val name = placeName(offer.restaurant)
+    val context = LocalContext.current
+    Column(Modifier.fillMaxWidth().animateContentSize(tween(COLOR_FADE_MS * 2)).testTag("place")) {
+        Row(
             Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState(), enabled = stop == SheetStop.FULL)
-                .padding(bottom = 16.dp)
-                .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onSelect)
+                .padding(top = 16.dp),
+            verticalAlignment = Alignment.Top
         ) {
-            Column(grip.fillMaxWidth().padding(horizontal = 20.dp).rise(titleIn, density)) {
-                Text(stringResource(caption), Modifier.padding(bottom = 2.dp), style = MetchuType.Caption)
-                Text(dish, Modifier.testTag("dish"), style = MetchuType.Title)
-                if (group != null) {
-                    val description = listOfNotNull(
-                        stringResource(R.string.result_group_example, food.displayName),
-                        group.members.filter { it.foodId != food.foodId }.take(MEMBER_PREVIEW)
-                            .joinToString(", ") { it.displayName }.ifEmpty { null }
-                            ?.let { stringResource(R.string.result_group_members, it) }
-                    ).joinToString(". ")
-                    Text(description, Modifier.padding(top = 10.dp), style = ReasonStyle)
-                }
-                // The reason comes after the dish is drawn: a pulsing line holds its place, then it fades in.
-                val reasonIn by animateFloatAsState(if (reason != null) 1f else 0f, tween(300), label = "reason")
-                if (reason != null) {
-                    Text(reason, Modifier.padding(top = 10.dp).graphicsLayer { alpha = reasonIn }.testTag("reason"), style = ReasonStyle)
-                } else if (writingReason) {
-                    val pulse by rememberInfiniteTransition(label = "writing")
-                        .animateFloat(1f, 0.4f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "pulse")
-                    Text(
-                        stringResource(R.string.reason_writing),
-                        Modifier.padding(top = 10.dp).graphicsLayer { alpha = pulse }.testTag("reasonWriting"),
-                        style = ReasonStyle,
-                        color = MetchuColors.Grey600
-                    )
-                }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    name, Modifier.testTag("placeName"),
+                    style = NameStyle.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Normal),
+                    color = fadingColor(if (on) Palette.Accent else Palette.Text),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+                Text(dishLine(cafeteria, dish), style = Type.Caption)
             }
-
-            Column(Modifier.rise(listIn, density)) {
-                val count = cafeterias.distinctBy { it.offer.restaurant }.size
-                // One cafeteria needs no heading; several are counted.
-                if (count > 1) {
-                    Text(
-                        stringResource(R.string.result_places, count),
-                        Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp).testTag("cafeteriaHeading"),
-                        style = MetchuType.Caption
-                    )
-                }
-                if (cafeterias.isEmpty()) Text(stringResource(R.string.offer_none), Modifier.padding(horizontal = 20.dp), style = MetchuType.Body)
-                cafeterias.forEach { cafeteria ->
-                    CafeteriaRow(
-                        cafeteria, on = cafeteria.offer.restaurant == selected || count == 1,
-                        onClick = { onSelect(cafeteria.offer.restaurant) },
-                        onMenu = { onMenu(cafeteria.offer) }
-                    )
-                }
-                // One empty row at the end, for the logo, so "find another" never covers the last cafeteria.
-                Spacer(Modifier.height(CafeteriaRowHeight))
+            if (bookmarked != null) {
+                val description = stringResource(if (bookmarked) R.string.result_unbookmark else R.string.result_bookmark)
+                Image(
+                    if (bookmarked) ThinIcons.StarFilled else ThinIcons.Star, description,
+                    Modifier
+                        .padding(top = 1.dp)
+                        .size(20.dp)
+                        .clickable(role = Role.Button, onClick = onBookmark)
+                        .testTag("bookmark"),
+                    colorFilter = ColorFilter.tint(fadingColor(if (bookmarked) Palette.Accent else Palette.LineStrong))
+                )
             }
         }
-    }
-}
-
-private fun Modifier.rise(progress: Float, density: Density): Modifier =
-    graphicsLayer { alpha = progress; translationY = with(density) { 12.dp.toPx() } * (1f - progress) }
-
-private val CafeteriaRowHeight = 72.dp
-
-/** The reason and the group's description: 14/20. */
-/** Cafeteria names in the list and dish names in a cafeteria's menu: 17/24. */
-private val MenuNameStyle = MetchuType.Label.copy(fontSize = 17.sp, lineHeight = 24.sp)
-private val ReasonStyle = MetchuType.Body.copy(fontSize = 14.sp, lineHeight = 20.sp)
-
-/** The second line of the folded sheet, left and right: 13/18. */
-private val PeekSecondStyle = MetchuType.Body.copy(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
-
-/**
- * A Material two-line list item, edge to edge: a pin in a 40 dp circle (orange for the chosen
- * cafeteria), the name over the meal and price, and buttons for walking directions (when the
- * cafeteria is on the map) and the menu.
- */
-@Composable
-private fun CafeteriaRow(cafeteria: Cafeteria, on: Boolean, onClick: () -> Unit, onMenu: () -> Unit) {
-    val badge by animateColorAsState(if (on) MetchuColors.Primary else MetchuColors.Grey100, tween(200), label = "badge")
-    val pin by animateColorAsState(if (on) Color.White else MetchuColors.Grey600, tween(200), label = "pin")
-    val offer = cafeteria.offer
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = CafeteriaRowHeight)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 12.dp)
-            .testTag("cafeteria"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Box(Modifier.size(40.dp).clip(CircleShape).background(badge), contentAlignment = Alignment.Center) {
-            Image(Icons.Pin, null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(pin))
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(offer.restaurant, style = MenuNameStyle)
-            offer.menuName?.let { Text(it, style = MetchuType.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            Text(stringResource(R.string.offer_meta, mealName(offer.meal), priceText(offer.price)), style = MetchuType.Caption)
-        }
-        val point = cafeteria.point
-        if (point != null) {
-            val context = LocalContext.current
-            RowIconButton(Icons.Directions, stringResource(R.string.result_directions), "directionsButton") {
-                context.openDirections(offer.restaurant, point)
+        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            SmallButton(stringResource(R.string.result_menu), onMenu, Modifier.testTag("menuButton"), on = menuOpen)
+            val point = cafeteria.point
+            if (point != null) {
+                SmallButton(stringResource(R.string.result_directions), { context.openDirections(name, point) }, Modifier.testTag("directionsButton"))
+                SmallButton(stringResource(R.string.result_open_map), { context.openInMaps(name, point) }, Modifier.testTag("openMapButton"))
             }
         }
-        RowIconButton(Icons.Menu, stringResource(R.string.result_menu), "menuButton", onMenu)
-    }
-}
-
-/** A 24 dp icon at a row's end, its 40 dp touch circle reaching into the margin. */
-@Composable
-internal fun RowIconButton(icon: ImageVector, label: String, tag: String, onClick: () -> Unit) {
-    Box(Modifier.padding(start = 4.dp).size(24.dp), contentAlignment = Alignment.Center) {
-        val interaction = remember { MutableInteractionSource() }
-        val pressed by interaction.collectIsPressedAsState()
-        Box(
-            Modifier
-                .requiredSize(40.dp)
-                .clip(CircleShape)
-                .background(if (pressed) MetchuColors.Grey100 else Color.Transparent)
-                .clickable(interaction, indication = null, role = Role.Button, onClickLabel = label, onClick = onClick)
-                .semantics { contentDescription = label }
-                .testTag(tag),
-            contentAlignment = Alignment.Center
-        ) {
-            Image(icon, null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(MetchuColors.Grey600))
-        }
-    }
-}
-
-/**
- * What [offer]'s cafeteria serves at its meal, from [menus]: a spinner while the list
- * loads, a note if it could not. The list holds only the session's candidates, which
- * the note under the title says. The dish on screen, [foodId], is orange.
- */
-@Composable
-private fun MenuSheet(offer: Offer?, menus: Map<String, List<MenuDish>?>, foodId: Int, onDismiss: () -> Unit) {
-    // Kept while the sheet slides away.
-    var last by remember { mutableStateOf(offer) }
-    if (offer != null) last = offer
-    val shown = last
-    BottomSheet(
-        offer != null,
-        caption = shown?.let { stringResource(R.string.result_menu_caption, mealName(it.meal)) }.orEmpty(),
-        title = shown?.restaurant.orEmpty(),
-        description = stringResource(R.string.result_menu_note),
-        onDismiss = onDismiss
-    ) {
-        if (shown != null) {
-            val dishes = menus[shown.restaurant]
-            when {
-                shown.restaurant !in menus -> Text(stringResource(R.string.result_menu_failed), Modifier.padding(horizontal = 20.dp), style = MetchuType.Body)
-                dishes == null -> Spinner(MetchuColors.Primary, 28.dp, Modifier.align(Alignment.CenterHorizontally))
-                else -> {
-                    // Scrolls in place; the edges fade where more dishes are hidden.
-                    val scroll = rememberScrollState()
-                    Column(
-                        Modifier
-                            .heightIn(max = 280.dp)
-                            .fadeEdges(top = scroll.canScrollBackward, bottom = scroll.canScrollForward, edge = 28.dp)
-                            .verticalScroll(scroll)
-                            .testTag("menu")
-                    ) {
-                        dishes.filter { it.meal == shown.meal }.forEach { dish ->
-                            Row(
-                                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(16.dp)
-                            ) {
-                                Text(
-                                    dish.displayName, Modifier.weight(1f), style = MenuNameStyle,
-                                    color = if (dish.foodId == foodId) MetchuColors.Primary else MetchuColors.Grey900
-                                )
-                                Text(priceText(dish.price), style = MetchuType.Label)
-                            }
-                        }
+        if (menuOpen) {
+            ListBox(Modifier.padding(top = 12.dp).testTag("menu")) {
+                val dishes = menu?.filter { it.meal == offer.meal }
+                when {
+                    dishes != null -> dishes.forEachIndexed { index, item ->
+                        ListRow(
+                            item.displayName,
+                            value = priceText(item.price),
+                            labelColor = if (item.foodId == foodId) Palette.Accent else null,
+                            divider = index < dishes.lastIndex
+                        )
                     }
+                    menuLoading -> ListRow(stringResource(R.string.loading), enabled = false, divider = false)
+                    else -> ListRow(stringResource(R.string.result_menu_failed), divider = false, onClick = onMenu)
+                }
+            }
+        }
+        Box(Modifier.padding(top = 16.dp)) { if (divider) Divider() }
+    }
+}
+
+/** A restaurant's name in the sheet: 14 sp on 22. */
+private val NameStyle = Type.Body.copy(lineHeight = 22.sp)
+
+/**
+ * The yellow + at the bottom right. One tap opens it into "Find another"; a tap on that asks
+ * for another dish ([onClick] both times: the caller knows which). A tap anywhere else closes it.
+ */
+@Composable
+private fun MoreButton(open: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val interaction = remember { MutableInteractionSource() }
+    val label = stringResource(R.string.result_more)
+    val opened by animateFloatAsState(if (open) 1f else 0f, tween(COLOR_FADE_MS), label = "more")
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val wide = with(density) { measurer.measure(label, Type.Button).size.width.toDp() } + 32.dp
+    Box(
+        modifier
+            .width(40.dp + (wide - 40.dp).coerceAtLeast(0.dp) * opened)
+            .height(40.dp)
+            .pressScale(interaction, 0.95f)
+            .cssShadow(CircleShape, 4.dp, 16.dp, 0.12f)
+            .clip(CircleShape)
+            .background(Palette.Accent)
+            .clickable(interaction, indication = null, role = Role.Button, onClickLabel = label, onClick = onClick)
+            .semantics { contentDescription = label }
+            .testTag("more"),
+        contentAlignment = Alignment.Center
+    ) {
+        if (opened < 1f) Image(ThinIcons.Plus, null, Modifier.size(22.dp).alpha(1f - opened), colorFilter = ColorFilter.tint(Palette.OnAccent))
+        if (opened > 0f) Text(label, Modifier.alpha(opened), style = Type.Button, maxLines = 1, softWrap = false)
+    }
+}
+
+/**
+ * Google's map with each restaurant's name on a pill, the chosen one yellow. When the names
+ * would overlap, only the chosen one keeps its name and the others are yellow dots until the
+ * map is zoomed in far enough. The camera fits the restaurants clear of the bar ([top]) and
+ * the sheet ([bottom]); a chosen restaurant glides to the middle. Google's logo stays visible.
+ */
+@Composable
+private fun PlacesMap(cafeterias: List<Cafeteria>, selected: String?, focus: Int, top: Dp, bottom: Dp, onSelect: (String) -> Unit) {
+    val start = cafeterias.firstNotNullOfOrNull { it.point } ?: CampusCenter
+    val camera = rememberCameraPositionState { position = CameraPosition.fromLatLngZoom(LatLng(start.lat, start.lng), 16f) }
+    var loaded by remember { mutableStateOf(false) }
+    val places = cafeterias.mapNotNull { c -> c.point?.let { c.offer.restaurant to LatLng(it.lat, it.lng) } }
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+
+    LaunchedEffect(loaded, places.map { it.second }.toSet()) {
+        if (!loaded || places.isEmpty()) return@LaunchedEffect
+        val update = if (places.size == 1) CameraUpdateFactory.newLatLngZoom(places.single().second, 16f)
+        else {
+            val bounds = LatLngBounds.builder().apply { places.forEach { include(it.second) } }.build()
+            CameraUpdateFactory.newLatLngBounds(bounds, with(density) { 48.dp.roundToPx() })
+        }
+        camera.animate(update, 600)
+    }
+    LaunchedEffect(focus) {
+        val point = places.firstOrNull { it.first == selected }?.second ?: return@LaunchedEffect
+        if (loaded && focus > 0) camera.animate(CameraUpdateFactory.newLatLng(point), 600)
+    }
+    val crowded = loaded && !camera.isMoving && crowded(camera, places, measurer, density)
+
+    GoogleMap(
+        modifier = Modifier.fillMaxSize().testTag("map"),
+        cameraPositionState = camera,
+        contentPadding = PaddingValues(start = 14.dp, top = top, bottom = bottom + 6.dp),
+        uiSettings = MapUiSettings(mapToolbarEnabled = false, myLocationButtonEnabled = false, zoomControlsEnabled = false),
+        onMapLoaded = { loaded = true }
+    ) {
+        places.forEach { (restaurant, point) ->
+            val on = restaurant == selected
+            val named = on || !crowded
+            key(restaurant) {
+                MarkerComposable(
+                    restaurant, on, named,
+                    state = remember { MarkerState(point) },
+                    anchor = Offset(0.5f, 0.5f),
+                    zIndex = if (on) 2f else if (named) 1f else 0f,
+                    onClick = { onSelect(restaurant); true }
+                ) {
+                    if (named) PinLabel(placeName(restaurant), on) else PinDot()
                 }
             }
         }
     }
 }
 
+/** Whether the names of [places] would overlap where the camera now shows them. */
+private fun crowded(camera: CameraPositionState, places: List<Pair<String, LatLng>>, measurer: TextMeasurer, density: Density): Boolean {
+    val projection = camera.projection ?: return false
+    val pad = with(density) { 20.dp.toPx() }
+    val tall = with(density) { 30.dp.toPx() }
+    return labelsOverlap(places.map { (restaurant, point) ->
+        val at = projection.toScreenLocation(point)
+        LabelBox(at.x.toFloat(), at.y.toFloat(), measurer.measure(placeName(restaurant), PinStyle).size.width + pad, tall)
+    })
+}
+
+private val PinStyle = Type.Caption
+
 @Composable
-private fun mealName(meal: String): String = stringResource(
-    when (meal) {
-        "BR" -> R.string.meal_breakfast
-        "LU" -> R.string.meal_lunch
-        "DN" -> R.string.meal_dinner
-        else -> R.string.meal_any
+private fun PinLabel(name: String, on: Boolean) {
+    Box(
+        Modifier
+            .height(30.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (on) Palette.Accent else Palette.SurfaceSoft)
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(name, style = PinStyle, color = if (on) Palette.OnAccent else Palette.TextSecondary, maxLines = 1)
     }
-)
+}
+
+/** A restaurant whose name does not fit: a yellow dot ringed in white. */
+@Composable
+private fun PinDot() {
+    Box(Modifier.size(16.dp).clip(CircleShape).background(Palette.Surface).padding(2.dp).clip(CircleShape).background(Palette.Accent))
+}
+
+/** "자하연식당>2층" reads "자하연식당 2층"; two floors of one building stay apart. */
+internal fun placeName(restaurant: String): String = restaurant.replace('>', ' ')
 
 @Composable
 internal fun priceText(price: Int?): String =
     price?.let { stringResource(R.string.price_won, NumberFormat.getIntegerInstance(Locale.US).format(it)) }
         ?: stringResource(R.string.price_unknown)
-
-/**
- * Google's own map style, with a label pill over each cafeteria. The chosen one is orange.
- * The camera opens at street level over [start] and then fits the cafeterias, keeping
- * them clear of the sheet, [bottomInset] high. Google's logo
- * stays visible and unchanged just above the sheet, as the Maps terms require; the SDK
- * offers no way to recolor it.
- */
-@Composable
-private fun CafeteriaMap(
-    cafeterias: List<Cafeteria>,
-    selected: String?,
-    focus: Int,
-    start: Point,
-    bottomInset: Dp,
-    onSelect: (String) -> Unit
-) {
-    val camera = rememberCameraPositionState {
-        position = CameraPosition.fromLatLngZoom(LatLng(start.lat, start.lng), 16f)
-    }
-    var loaded by remember { mutableStateOf(false) }
-    val points = cafeterias.mapNotNull { it.point?.let { p -> LatLng(p.lat, p.lng) } }
-    val density = LocalDensity.current
-    // The SDK draws Google's logo in the padded corner, a few dp in; this lines it up with the 20 dp screen margin.
-    val padding = PaddingValues(start = 14.dp, top = 120.dp, bottom = bottomInset + 6.dp)
-
-    LaunchedEffect(loaded, points.toSet()) {
-        if (!loaded || points.isEmpty()) return@LaunchedEffect
-        val update = if (points.size == 1) {
-            CameraUpdateFactory.newLatLngZoom(points.single(), 16f)
-        } else {
-            val bounds = LatLngBounds.builder().apply { points.forEach(::include) }.build()
-            CameraUpdateFactory.newLatLngBounds(bounds, with(density) { 48.dp.roundToPx() })
-        }
-        camera.animate(update, 600)
-    }
-    // A tapped cafeteria glides to the middle of the map above the sheet, again on every tap.
-    LaunchedEffect(focus) {
-        val point = cafeterias.firstOrNull { it.offer.restaurant == selected }?.point ?: return@LaunchedEffect
-        if (loaded && focus > 0) camera.animate(CameraUpdateFactory.newCameraPosition(CameraPosition(LatLng(point.lat, point.lng), 16f, 0f, 0f)), 750)
-    }
-
-    GoogleMap(
-        modifier = Modifier.fillMaxSize().testTag("map"),
-        cameraPositionState = camera,
-        contentPadding = padding,
-        uiSettings = MapUiSettings(mapToolbarEnabled = false, myLocationButtonEnabled = false, zoomControlsEnabled = false),
-        onMapLoaded = { loaded = true }
-    ) {
-        cafeterias.forEach { cafeteria ->
-            val point = cafeteria.point ?: return@forEach
-            val on = cafeteria.offer.restaurant == selected
-            // Keyed by the cafeteria, so switching dishes moves each pin rather than relabeling another.
-            key(cafeteria.offer.restaurant, point) {
-                MarkerComposable(
-                    cafeteria.offer.restaurant, on,
-                    state = remember { MarkerState(LatLng(point.lat, point.lng)) },
-                    anchor = Offset(0.5f, 0.93f),
-                    zIndex = if (on) 1f else 0f,
-                    onClick = { onSelect(cafeteria.offer.restaurant); true }
-                ) {
-                    val name = cafeteria.offer.restaurant.substringBefore('>')
-                    MapPin(name, on)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun MapPin(label: String, on: Boolean) {
-    // Padding leaves room for the shadows inside the marker's bitmap.
-    Column(
-        Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Box(
-            Modifier
-                .chipShadow()
-                .clip(CircleShape)
-                .background(if (on) MetchuColors.Primary else Color.White)
-                .padding(horizontal = 10.dp, vertical = 6.dp)
-        ) {
-            Text(label, style = MetchuType.Caption.copy(fontWeight = MetchuType.Item.fontWeight), color = if (on) Color.White else MetchuColors.Grey900)
-        }
-        Box(
-            Modifier
-                .size(18.dp)
-                .cssShadow(CircleShape, 2.dp, 6.dp, 0.24f)
-                .clip(CircleShape)
-                .background(Color.White)
-                .padding(1.5.dp)
-                .clip(CircleShape)
-                .background(if (on) MetchuColors.Primary else MetchuColors.Grey600)
-        )
-    }
-}
-
-/** How many other dishes of a group the description names. */
-private const val MEMBER_PREVIEW = 5
-
