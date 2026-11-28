@@ -296,9 +296,9 @@ Hangul syllables plus Latin and renamed MetchuSans, as the license's reserved
 font name requires. Rarer syllables fall back to the system font. The license
 is in `app/src/main/assets/licenses/pretendard-OFL.txt`.
 
-The launcher icon is the adaptive icon of the Figma file's icon page (the first
-"Android" frame): round-eyed Churi with a white "!" as a vector foreground
-(`res/drawable/ic_launcher_foreground.xml`) on the accent yellow.
+The launcher icon is the adaptive icon of the Figma file's icon page (frame
+"Android-new"): a large round-eyed Churi with a white "!" on its body, its body running
+past the edge, as a vector foreground (`res/drawable/ic_launcher_foreground.xml`) on white.
 
 ## REST contract (`backend/recommend`)
 
