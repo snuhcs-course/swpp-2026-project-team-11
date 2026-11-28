@@ -306,8 +306,8 @@ font name requires. Rarer syllables fall back to the system font. The license
 is in `app/src/main/assets/licenses/pretendard-OFL.txt`.
 
 The launcher icon is the adaptive icon of the Figma file's icon page (frame
-"Android-zoom"): a close-up of round-eyed Churi with a white "!" on its body, the body
-running past the edge, as a vector foreground (`res/drawable/ic_launcher_foreground.xml`) on white.
+"Android-new"): round-eyed Churi with a white "!" on its body, inside the safe zone,
+as a vector foreground (`res/drawable/ic_launcher_foreground.xml`) on white.
 
 ## REST contract (`backend/recommend`)
 
