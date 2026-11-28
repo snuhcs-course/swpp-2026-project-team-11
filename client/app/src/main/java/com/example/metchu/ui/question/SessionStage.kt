@@ -20,12 +20,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.example.metchu.ui.common.BottomStack
 import com.example.metchu.ui.common.CentredChuri
-import com.example.metchu.ui.common.Churi
+import com.example.metchu.ui.common.ChuriSpot
 import com.example.metchu.ui.common.Motion
 import com.example.metchu.ui.common.SpeechBubble
 import com.example.metchu.ui.common.Tail
@@ -103,7 +102,7 @@ internal fun SessionStage(
                     SpeechBubble(say, Modifier.widthIn(max = 320.dp).alpha(talkAlpha), Tail.BOTTOM, onTyped = onTyped)
                 }
             },
-            churi = { Churi(Modifier.size(161.dp).testTag("churi"), nods, surprised = surprised) }
+            churi = { ChuriSpot(Modifier.size(161.dp), nods, surprised = surprised) }
         )
         // 16 dp under Churi, whose middle is the screen's.
         Box(Modifier.align(Alignment.Center).offset(y = 80.5.dp + 16.dp + 12.dp).padding(horizontal = 20.dp).alpha(askAlpha)) { under() }

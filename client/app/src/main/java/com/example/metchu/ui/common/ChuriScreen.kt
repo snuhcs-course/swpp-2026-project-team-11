@@ -43,7 +43,7 @@ enum class ChuriLayout {
  *
  * - [onBack]: shows the back button at the top left (null: none). System Back is the caller's.
  * - [onHome]: shows the home button at the top right (null: none).
- * - [nods], [glaring]: passed on to [Churi].
+ * - [nods], [glaring]: passed on to its [ChuriSpot].
  * - [bottom]: the buttons, stacked 8 dp apart from 20 dp in, the last 16 dp above the navigation
  *   bar. It gets whether the bubble has finished typing: keep the screen's continue button
  *   disabled until then.
@@ -71,14 +71,14 @@ fun ChuriScreen(
             ChuriLayout.CENTRED -> {
                 CentredChuri(
                     bubble = { SpeechBubble(say, Modifier.widthIn(max = 320.dp), Tail.BOTTOM, onTyped = typedOut) },
-                    churi = { Churi(Modifier.size(161.dp).testTag("churi"), nods, glaring) }
+                    churi = { ChuriSpot(Modifier.size(161.dp), nods, glaring) }
                 )
                 BottomStack(Modifier.align(Alignment.BottomCenter)) { bottom(typed) }
             }
             ChuriLayout.PINNED -> Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = 57.dp)) {
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp)) {
                     SpeechBubble(say, Modifier.weight(1f).padding(top = 8.dp, end = 3.dp), Tail.RIGHT, onTyped = typedOut)
-                    Churi(Modifier.size(88.dp).testTag("churi"), nods, glaring)
+                    ChuriSpot(Modifier.size(88.dp), nods, glaring)
                 }
                 Column(Modifier.weight(1f).fillMaxWidth().padding(top = 16.dp), content = content)
                 BottomStack(Modifier) { bottom(typed) }

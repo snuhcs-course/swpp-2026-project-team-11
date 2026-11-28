@@ -13,7 +13,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -63,6 +62,8 @@ import com.example.metchu.ui.account.bookmarkRow
 import com.example.metchu.ui.account.historyPlace
 import com.example.metchu.ui.account.historyRow
 import com.example.metchu.ui.common.BoxShape
+import com.example.metchu.ui.common.ChuriStage
+import com.example.metchu.ui.common.ChuriStaged
 import com.example.metchu.ui.common.Motion
 import com.example.metchu.ui.common.followSystemLanguage
 import com.example.metchu.ui.group.CreateRoomScreen
@@ -263,7 +264,7 @@ fun MetchuApp(
         entry = Entry.HOME
     }
 
-    Box(Modifier.fillMaxSize().background(Palette.Surface)) {
+    ChuriStage(Modifier.fillMaxSize().background(Palette.Surface)) {
         AnimatedContent(
             targetState = screen,
             transitionSpec = {
@@ -282,7 +283,7 @@ fun MetchuApp(
                 }
             },
             label = "screen"
-        ) { target ->
+        ) { target -> ChuriStaged {
             val current = session
             when (target) {
                 Screen.GREETING -> GreetingScreen(onNext = { advance(Setup.LANGUAGE) })
@@ -455,7 +456,7 @@ fun MetchuApp(
                     )
                 }
             }
-        }
+        } }
 
         // Asking before deciding or leaving covers the screen under it, which keeps its state.
         val decidePick = deciding.takeIf { screen == Screen.GROUP_RESULT && room?.decided == null }
@@ -644,7 +645,7 @@ private fun <T : Any> Cover(value: T?, content: @Composable (T) -> Unit) {
     var last by remember { mutableStateOf(value) }
     if (value != null) last = value
     AnimatedVisibility(value != null, enter = fadeIn(tween(180)), exit = fadeOut(tween(180))) {
-        last?.let { content(it) }
+        ChuriStaged(cover = true) { last?.let { content(it) } }
     }
 }
 

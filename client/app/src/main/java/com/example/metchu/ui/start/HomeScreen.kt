@@ -4,7 +4,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,20 +11,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.example.metchu.BuildConfig
 import com.example.metchu.R
@@ -34,7 +32,7 @@ import com.example.metchu.data.repository.Price
 import com.example.metchu.ui.common.ButtonKind
 import com.example.metchu.ui.common.Capsule
 import com.example.metchu.ui.common.ChoiceRow
-import com.example.metchu.ui.common.Churi
+import com.example.metchu.ui.common.ChuriSpot
 import com.example.metchu.ui.common.ChuriLayout
 import com.example.metchu.ui.common.ChuriScreen
 import com.example.metchu.ui.common.ListBox
@@ -53,6 +51,7 @@ import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.rememberCameraPositionState
+import kotlin.math.roundToInt
 
 /*
  * Home and the filter (Figma 01-home): what the user can do, then what they are looking for.
@@ -106,14 +105,20 @@ fun HomeScreen(
             stringResource(R.string.home_tagline), Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
             style = Type.Bubble, color = Palette.TextSecondary
         )
-        // The map as large as fits, Churi standing on its top right edge and sticking out above it.
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
-            val map = minOf(maxWidth, maxHeight / (1f + 2 * CHURI_RISE))
-            Box(Modifier.size(map)) {
-                HomeMap(mapCenter(areas), Modifier.fillMaxSize())
-                Churi(
-                    Modifier.align(Alignment.TopEnd).offset(y = -map * CHURI_RISE).size(map * CHURI_SIZE).testTag("churi")
-                )
+        // The map as large as fits in the middle, Churi standing on its top right edge and sticking out above it.
+        Layout(
+            content = { HomeMap(mapCenter(areas), Modifier); ChuriSpot() },
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)
+        ) { (mapMeasurable, churiMeasurable), constraints ->
+            val map = minOf(constraints.maxWidth, (constraints.maxHeight / (1f + 2 * CHURI_RISE)).toInt())
+            val churi = (map * CHURI_SIZE).roundToInt()
+            val mapPlaced = mapMeasurable.measure(Constraints.fixed(map, map))
+            val churiPlaced = churiMeasurable.measure(Constraints.fixed(churi, churi))
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                val left = (constraints.maxWidth - map) / 2
+                val top = (constraints.maxHeight - map) / 2
+                mapPlaced.place(left, top)
+                churiPlaced.place(left + map - churi, top - (map * CHURI_RISE).roundToInt())
             }
         }
         Column(

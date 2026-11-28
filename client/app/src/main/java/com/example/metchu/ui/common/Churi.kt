@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -39,15 +40,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Churi, the mascot. It breathes, blinks and now and then tilts its head, and nods
- * once each time [nods] grows (pass the number of submitted answers). While [glaring]
- * (a result was found) it narrows its eye and keeps its head straight. When [surprised]
- * turns true it hops with a "!" above its head and glares from the top of the hop on;
- * it keeps glaring while [surprised] stays true. It stands still when the system turns
- * animations off.
+ * Churi, the mascot. It breathes, blinks and now and then tilts its head, and nods once each
+ * time [nods] grows. Each time [hops] grows it hops with a "!" above its head; while
+ * [glaring] it narrows its eye (from the top of a hop on, when it hops) and keeps its head
+ * straight. It stands still when the system turns animations off. Screens place Churi with
+ * [ChuriSpot], which counts their nods and surprises into these.
  */
 @Composable
-fun Churi(modifier: Modifier = Modifier, nods: Int = 0, glaring: Boolean = false, surprised: Boolean = false) {
+fun Churi(modifier: Modifier = Modifier, nods: Int = 0, hops: Int = 0, glaring: Boolean = false) {
     val animate = rememberMotion()
     val breath = if (animate) {
         rememberInfiniteTransition(label = "breath").animateFloat(
@@ -58,14 +58,15 @@ fun Churi(modifier: Modifier = Modifier, nods: Int = 0, glaring: Boolean = false
     val lid = remember { Animatable(1f) }
     val tilt = remember { Animatable(0f) }
     val nod = remember { Animatable(0f) }
-    val cover = remember { Animatable(if (glaring || surprised) 1f else 0f) }
+    val cover = remember { Animatable(if (glaring) 1f else 0f) }
     val hop = remember { Animatable(0f) }
     val squash = remember { Animatable(0f) }
     val bang = remember { Animatable(0f) }
     val bangAlpha = remember { Animatable(0f) }
     val firstNods = remember { nods }
-    val firstSurprised = remember { surprised }
-    val glare = glaring || surprised
+    // The hops Churi has landed from; a hop still in the air closes the eye itself.
+    var landed by remember { mutableIntStateOf(hops) }
+    val glaringNow by rememberUpdatedState(glaring)
 
     LaunchedEffect(animate) {
         if (!animate) return@LaunchedEffect
@@ -77,8 +78,8 @@ fun Churi(modifier: Modifier = Modifier, nods: Int = 0, glaring: Boolean = false
             }
         }
     }
-    LaunchedEffect(animate, glare) {
-        if (!animate || glare) {
+    LaunchedEffect(animate, glaring) {
+        if (!animate || glaring) {
             tilt.animateTo(0f, tween(ChuriTiming.TILT_MOVE_MS, easing = ChuriTiming.TILT_EASING))
             return@LaunchedEffect
         }
@@ -89,16 +90,16 @@ fun Churi(modifier: Modifier = Modifier, nods: Int = 0, glaring: Boolean = false
             tilt.animateTo(0f, tween(ChuriTiming.TILT_MOVE_MS, easing = ChuriTiming.TILT_EASING))
         }
     }
-    LaunchedEffect(glare) {
-        // A surprise narrows the eye on the way down from its hop.
-        if (surprised && animate && !firstSurprised) return@LaunchedEffect
-        val ms = if (glare) ChuriTiming.GLARE_IN_MS else ChuriTiming.GLARE_OUT_MS
-        if (animate) cover.animateTo(if (glare) 1f else 0f, tween(ms, easing = ChuriTiming.GLARE_EASING))
-        else cover.snapTo(if (glare) 1f else 0f)
+    LaunchedEffect(glaring) {
+        if (!animate) cover.snapTo(if (glaring) 1f else 0f)
+        else if (!glaring || hops == landed) {
+            val ms = if (glaring) ChuriTiming.GLARE_IN_MS else ChuriTiming.GLARE_OUT_MS
+            cover.animateTo(if (glaring) 1f else 0f, tween(ms, easing = ChuriTiming.GLARE_EASING))
+        }
     }
-    LaunchedEffect(surprised) {
-        if (!surprised || !animate || surprised == firstSurprised) return@LaunchedEffect
-        coroutineScope {
+    LaunchedEffect(hops) {
+        if (hops == landed) return@LaunchedEffect
+        if (animate) coroutineScope {
             launch {
                 bangAlpha.snapTo(1f)
                 bang.snapTo(0f)
@@ -111,13 +112,17 @@ fun Churi(modifier: Modifier = Modifier, nods: Int = 0, glaring: Boolean = false
                 launch { hop.animateTo(1f, tween(ChuriTiming.HOP_UP_MS, easing = ChuriTiming.HOP_UP_EASING)) }
                 squash.animateTo(1f, tween(ChuriTiming.HOP_UP_MS))
             }
-            launch { cover.animateTo(1f, tween(ChuriTiming.HOP_DOWN_MS, easing = ChuriTiming.GLARE_EASING)) }
+            if (glaringNow) launch { cover.animateTo(1f, tween(ChuriTiming.HOP_DOWN_MS, easing = ChuriTiming.GLARE_EASING)) }
             coroutineScope {
                 launch { hop.animateTo(0f, tween(ChuriTiming.HOP_DOWN_MS, easing = ChuriTiming.HOP_DOWN_EASING)) }
                 squash.animateTo(-0.6f, tween(ChuriTiming.HOP_DOWN_MS, easing = ChuriTiming.HOP_DOWN_EASING))
             }
             squash.animateTo(0f, tween(ChuriTiming.HOP_SETTLE_MS))
         }
+        landed = hops
+        // The eye follows whatever [glaring] became while Churi was in the air.
+        if (animate) cover.animateTo(if (glaringNow) 1f else 0f, tween(ChuriTiming.GLARE_IN_MS, easing = ChuriTiming.GLARE_EASING))
+        else cover.snapTo(if (glaringNow) 1f else 0f)
     }
     LaunchedEffect(nods) {
         if (!animate || nods == firstNods) return@LaunchedEffect
@@ -289,12 +294,12 @@ private object Shape {
 @Composable
 private fun ChuriPreview() {
     var nods by remember { mutableIntStateOf(0) }
+    var hops by remember { mutableIntStateOf(0) }
     var glaring by remember { mutableStateOf(false) }
-    var surprised by remember { mutableStateOf(false) }
     Column {
-        Churi(Modifier.size(161.dp), nods, glaring, surprised)
+        Churi(Modifier.size(161.dp), nods, hops, glaring)
         Button(onClick = { nods++ }) { Text("Nod") }
         Button(onClick = { glaring = !glaring }) { Text("Glare") }
-        Button(onClick = { surprised = !surprised }) { Text("Surprise") }
+        Button(onClick = { hops++; glaring = true }) { Text("Surprise") }
     }
 }
