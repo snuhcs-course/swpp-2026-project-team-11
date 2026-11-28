@@ -21,7 +21,8 @@ tells the engine nothing about them, unlike "any"; an answer cannot be changed. 
 who left answers "unknown" at once. Deadlines are
 checked whenever the room is read or acted on, so phones polling the room move it on.
 
-The result is up to two restaurants, each with every member's dish there, the restaurant's
+The result is up to two restaurants, each with where it is (`lat`, `lng` and the `address` of a
+restaurant near a station, null for a cafeteria), every member's dish there, the restaurant's
 other dishes (by meal and name, like a session's menu), and how well the place fits them: "great" among their best tenth of the restaurants they can eat at, otherwise
 "good". Until the host decides, every member may agree with any of the restaurants; each
 shows how many agree and whether this member does. A member who leaves takes their votes along. A member's allergies only remove dishes from their own choice. "Find another" adds
@@ -225,6 +226,7 @@ class Room:
             picks.append({
                 "restaurant": pick["restaurant"], "kind": pick["kind"], "batch": batch,
                 "lat": pick["lat"], "lng": pick["lng"],
+                "address": next((food["offers"][0]["address"] for food in pick["menus"] if food), None),
                 "menus": [{"member_id": m.id, "food": food, "fit": _fit(satisfaction[m.id], r)}
                           for m, food in zip(self.members, pick["menus"])],
                 "others": [dish for dish in self.menus.get(at, []) if dish["food_id"] not in suggested]})

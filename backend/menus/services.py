@@ -56,6 +56,7 @@ class SalesLine(NamedTuple):
     allergens: list
     allergen_version: str
     restaurant_code: str
+    address: str = ""
 
 
 def get_feature_schema() -> list[dict]:
@@ -81,7 +82,7 @@ def get_catalog(date: datetime.date | None = None, meal: str | None = None,
         records.append(SalesLine(item.pk, place.pk, place.name, place.lat, place.lng, item.meal,
                         item.raw_name, "", item.price, item.food_id,
                         item.food.allergens if item.food_id else [],
-                        item.food.allergen_version if item.food_id else "", place.code))
+                        item.food.allergen_version if item.food_id else "", place.code, place.address))
     menus = _menu_lines(records, foods, allergies)
     version = FEATURE_VERSION
     rows = _menu_candidates(menus, _dish_groups(foods), source="cafeteria")
@@ -209,7 +210,8 @@ def _menu_candidates(menus, groups, *, source):
         candidate = combined[equivalent]
         candidate["food_id"] = min(candidate["food_id"], registered.pk)
         candidate["food_groups"] = sorted(set(candidate["food_groups"]) | {groups[f.pk] for f in parts} - {""})
-        offer = {"restaurant": row.restaurant, "meal": row.meal, "price": row.price, "lat": row.lat, "lng": row.lng}
+        offer = {"restaurant": row.restaurant, "meal": row.meal, "price": row.price, "lat": row.lat, "lng": row.lng,
+                 "address": row.address or None}
         if offer not in candidate["offers"]:
             candidate["offers"].append(offer)
     for candidate in combined.values():
@@ -236,7 +238,8 @@ def _read_store_menus():
     if _store_menus is None or now - _store_menus[0] >= settings.RECOMMEND_STORE_MENU_CACHE_S:
         rows = list(StoreMenu.objects.order_by("restaurant__name", "id").values_list(
             "pk", "restaurant_id", "restaurant__name", "restaurant__lat", "restaurant__lng",
-            "raw_name", "description", "price", "food_id", "allergens", "allergen_version", "restaurant__code"))
+            "raw_name", "description", "price", "food_id", "allergens", "allergen_version", "restaurant__code",
+            "restaurant__address"))
         _store_menus = (now, rows, mapping_index(), {})
     return _store_menus[1:]
 
