@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,7 +28,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -83,7 +81,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.metchu.R
@@ -450,12 +447,6 @@ fun Divider(modifier: Modifier = Modifier, color: Color = Palette.Divider) {
     Box(modifier.fillMaxWidth().height(1.dp).background(color))
 }
 
-/** A grey 12 sp label over a [ListBox], 16 dp in like the rows' text. */
-@Composable
-fun SectionLabel(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier.padding(start = 16.dp, bottom = 8.dp), style = Type.Caption)
-}
-
 /**
  * A row of a [ListBox] with a grey [label] on the left and its [choices], such as [Capsule]s
  * 6 dp apart, on the right; they wrap onto a second line when the row is too narrow.
@@ -604,14 +595,6 @@ fun TypingText(text: AnnotatedString, style: TextStyle, modifier: Modifier = Mod
     Text(visible, modifier, style = style)
 }
 
-/** A gap of [height]. */
-@Composable
-fun Gap(height: Dp) = Spacer(Modifier.height(height))
-
-/** A horizontal gap of [width]. */
-@Composable
-fun HGap(width: Dp) = Spacer(Modifier.width(width))
-
 /** A darker shade for a pressed yellow button. */
 fun Color.darken(by: Float = 0.06f): Color = Color(red * (1 - by), green * (1 - by), blue * (1 - by), alpha)
 
@@ -651,10 +634,6 @@ object ThinIcons {
     val ThumbsUp = stroke(
         "thumbsUp", 24f, 1.5f, "M7 10v12",
         "M15 5.88L14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88z"
-    )
-    val MyLocation = fill(
-        "myLocation",
-        "M12 8C9.79 8 8 9.79 8 12C8 14.21 9.79 16 12 16C14.21 16 16 14.21 16 12C16 9.79 14.21 8 12 8ZM20.94 11C20.48 6.83 17.17 3.52 13 3.06V1H11V3.06C6.83 3.52 3.52 6.83 3.06 11H1V13H3.06C3.52 17.17 6.83 20.48 11 20.94V23H13V20.94C17.17 20.48 20.48 17.17 20.94 13H23V11H20.94ZM12 19C8.13 19 5 15.87 5 12C5 8.13 8.13 5 12 5C15.87 5 19 8.13 19 12C19 15.87 15.87 19 12 19Z"
     )
     /** Lucide's share: a box with an arrow up out of it. */
     val Share = stroke("share", 24f, 1.5f, "M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8", "M16 6l-4-4-4 4", "M12 2v13")

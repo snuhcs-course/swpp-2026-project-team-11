@@ -29,10 +29,6 @@ object Palette {
     val Divider = Color(0xFFE6E6E6)
     val SurfaceSoft = Color(0xFFF7F7F7)
     val Surface = Color.White
-    val Location = Color(0xFF4597F8)
-    val MascotBody = Color(0xFFFFD945)
-    val MascotEye = Color(0xFF141400)
-    val MascotShadow = Color(0xFFE3E3E3)
 }
 
 /** Pretendard, subset to KS X 1001 Hangul and Latin and renamed as the OFL requires. */
@@ -60,7 +56,6 @@ object Type {
     /** List rows, options and other running text. */
     val Body = base.copy(fontSize = 14.sp, lineHeight = 20.sp)
     val Caption = base.copy(fontSize = 12.sp, lineHeight = 18.sp, color = Palette.TextSecondary)
-    val Note = base.copy(fontSize = 11.sp, lineHeight = 14.sp, color = Palette.TextSecondary)
     /** The room code keypad. */
     val Key = base.copy(fontSize = 20.sp, lineHeight = 32.sp)
 }
