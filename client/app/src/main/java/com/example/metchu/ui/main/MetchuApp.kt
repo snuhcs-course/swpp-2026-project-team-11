@@ -13,7 +13,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
@@ -94,6 +96,7 @@ import com.example.metchu.ui.setup.LanguageSetScreen
 import com.example.metchu.ui.setup.ReadyScreen
 import com.example.metchu.ui.start.Entry
 import com.example.metchu.ui.start.FilterScreen
+import com.example.metchu.ui.start.HomeMapPreload
 import com.example.metchu.ui.start.HomeScreen
 import com.example.metchu.ui.start.Meal
 import com.example.metchu.ui.start.back
@@ -259,6 +262,9 @@ fun MetchuApp(
     // Home from a session's screen; Back from its first step goes to the filter it started from.
     val goHome = { entry = Entry.HOME; viewModel.startOver() }
     // Back to the first launch, signed in as before.
+    // Home's map opens out the first time home comes in, after the splash or the first launch's steps, once it has drawn.
+    var revealHome by rememberSaveable { mutableStateOf(true) }
+    var mapLoaded by remember { mutableStateOf(false) }
     val resetApp = {
         settings.clear()
         allergyStore.allergies = emptyList()
@@ -269,15 +275,18 @@ fun MetchuApp(
         prices = settings.prices
         roundSeconds = settings.roundSeconds
         setup = settings.setup
+        revealHome = true
         settingsPage = null
         entry = Entry.HOME
     }
 
-    // The launch splash shows once, before the first screen comes in under its fade.
+    // The launch splash shows once, over the first screen, which it uncovers as it fades.
     var splashing by rememberSaveable { mutableStateOf(true) }
 
     ChuriStage(Modifier.fillMaxSize().background(Palette.Surface)) {
-        if (!splashing) AnimatedContent(
+        // Maps start during the first launch's steps, so home's map opens at once after them.
+        if (setup != Setup.DONE) HomeMapPreload(areas, Modifier.fillMaxWidth().aspectRatio(1f))
+        AnimatedContent(
             targetState = screen,
             transitionSpec = {
                 when {
@@ -296,7 +305,7 @@ fun MetchuApp(
                 }
             },
             label = "screen"
-        ) { target -> ChuriStaged {
+        ) { target -> ChuriStaged(hidden = splashing) {
             // A leaving screen keeps the session or room it showed, so it fades out whole (and its Churi can fly on).
             val current = keptWhileLeaving(session)
             val shownRoom = keptWhileLeaving(room)
@@ -310,6 +319,9 @@ fun MetchuApp(
                 Screen.READY -> SetupStep(Setup.READY, advance) { back, next -> ReadyScreen(back, next) }
                 Screen.HOME -> HomeScreen(
                     areas = areas,
+                    reveal = revealHome,
+                    onMapLoaded = { mapLoaded = true },
+                    onRevealed = { revealHome = false },
                     onFind = { entry = Entry.FILTER },
                     onCreate = { enterRoom(Entry.CREATE) },
                     onJoin = { enterRoom(Entry.JOIN) },
@@ -503,7 +515,7 @@ fun MetchuApp(
         }
         // Becoming the host is news, not a problem: it shows for a moment over the screen.
         Notice(roomError?.takeIf { problemButton(it.message) == null }, Modifier.align(Alignment.TopCenter))
-        Splash(splashing, onDone = { splashing = false })
+        Splash(splashing, ready = screen != Screen.HOME || mapLoaded, onDone = { splashing = false })
     }
 }
 

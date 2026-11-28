@@ -1,6 +1,9 @@
 package com.example.metchu.ui.start
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,8 +19,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -25,8 +39,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import com.example.metchu.BuildConfig
 import com.example.metchu.R
+import com.example.metchu.data.repository.AppContainer
 import com.example.metchu.data.repository.Area
 import com.example.metchu.data.repository.Price
 import com.example.metchu.ui.common.ButtonKind
@@ -42,6 +56,8 @@ import com.example.metchu.ui.common.SmallButton
 import com.example.metchu.ui.common.ThinIcons
 import com.example.metchu.ui.common.TopBar
 import com.example.metchu.ui.common.Wordmark
+import com.example.metchu.ui.common.rememberMotion
+import com.example.metchu.ui.common.screenSettled
 import com.example.metchu.ui.result.Point
 import com.example.metchu.ui.theme.Palette
 import com.example.metchu.ui.theme.Type
@@ -52,6 +68,8 @@ import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.rememberCameraPositionState
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /*
  * Home and the filter (Figma 01-home): what the user can do, then what they are looking for.
@@ -82,17 +100,22 @@ fun startBlocker(areas: Set<Area>, prices: Set<Price>): Int? = when {
  * Home: the name and what the app does, Churi on a round map of where the user last looked
  * ([areas]), and the three ways on: a meal for one ([onFind]), a new room ([onCreate]) or
  * someone else's ([onJoin]). The gear opens the settings; [onResume], when a session was left
- * for home, takes it up again from the top left.
+ * for home, takes it up again from the top left. [onMapLoaded] once the map has drawn; with
+ * [reveal], the map then opens out from its centre once the screen has come in, and [onRevealed].
  */
 @Composable
 fun HomeScreen(
     areas: Set<Area>,
+    reveal: Boolean,
+    onMapLoaded: () -> Unit,
+    onRevealed: () -> Unit,
     onFind: () -> Unit,
     onCreate: () -> Unit,
     onJoin: () -> Unit,
     onSettings: () -> Unit,
     onResume: (() -> Unit)?
 ) {
+    var mapLoaded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(Palette.Surface)) {
         TopBar(
             start = onResume?.let { resume ->
@@ -107,7 +130,7 @@ fun HomeScreen(
         )
         // The map as large as fits in the middle, Churi standing on its top right edge and sticking out above it.
         Layout(
-            content = { HomeMap(mapCenter(areas), Modifier); ChuriSpot() },
+            content = { HomeMap(mapCenter(areas), Modifier.revealed(reveal, mapLoaded, onRevealed)) { mapLoaded = true; onMapLoaded() }; ChuriSpot() },
             modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)
         ) { (mapMeasurable, churiMeasurable), constraints ->
             val map = minOf(constraints.maxWidth, (constraints.maxHeight / (1f + 2 * CHURI_RISE)).toInt())
@@ -145,14 +168,44 @@ private const val CHURI_SIZE = 161f / 320
 private const val CHURI_RISE = 68f / 320
 
 /**
- * A still picture of the map around [center] in a circle, or a grey circle without a Maps key.
- * Lite mode draws it as an image, so it clips to the circle and costs little; the padding keeps
- * Google's logo inside the circle.
+ * With [reveal], hides this until its screen has come in and [loaded] is true (or [MAP_WAIT_MS]
+ * has passed), then opens it out as a circle growing from its centre over [REVEAL_MS], without
+ * moving or scaling what is inside, and calls [onRevealed].
  */
 @Composable
-private fun HomeMap(center: Point, modifier: Modifier) {
+private fun Modifier.revealed(reveal: Boolean, loaded: Boolean, onRevealed: () -> Unit): Modifier {
+    val motion = rememberMotion()
+    val radius = remember { Animatable(if (reveal && motion) 0f else 1f) }
+    val settled = screenSettled()
+    val isLoaded by rememberUpdatedState(loaded)
+    LaunchedEffect(reveal, settled) {
+        if (!reveal || !settled) return@LaunchedEffect
+        if (motion) {
+            withTimeoutOrNull(MAP_WAIT_MS) { snapshotFlow { isLoaded }.first { it } }
+            radius.animateTo(1f, tween(REVEAL_MS, easing = FastOutSlowInEasing))
+        }
+        onRevealed()
+    }
+    return drawWithContent {
+        val share = radius.value
+        if (share >= 1f) drawContent()
+        else if (share > 0f) clipPath(Path().apply { addOval(Rect(center, size.minDimension / 2 * share)) }) { this@drawWithContent.drawContent() }
+    }
+}
+
+/**
+ * A still picture of the map around [center] in a circle, or a grey circle without maps
+ * ([AppContainer.maps]); [onLoaded] once it has drawn (at once without maps). Lite mode draws
+ * it as an image, so it clips to the circle and costs little; the padding keeps Google's logo
+ * inside the circle.
+ */
+@Composable
+private fun HomeMap(center: Point, modifier: Modifier, onLoaded: () -> Unit) {
     BoxWithConstraints(modifier.clip(CircleShape).background(Palette.SurfaceSoft).clearAndSetSemantics {}) {
-        if (!BuildConfig.HAS_MAPS_KEY) return@BoxWithConstraints
+        if (!AppContainer.maps) {
+            LaunchedEffect(Unit) { onLoaded() }
+            return@BoxWithConstraints
+        }
         val camera = rememberCameraPositionState { position = CameraPosition.fromLatLngZoom(LatLng(center.lat, center.lng), MAP_ZOOM) }
         LaunchedEffect(center) { camera.position = CameraPosition.fromLatLngZoom(LatLng(center.lat, center.lng), MAP_ZOOM) }
         GoogleMap(
@@ -162,12 +215,24 @@ private fun HomeMap(center: Point, modifier: Modifier) {
             contentPadding = PaddingValues(horizontal = maxWidth * 0.22f, vertical = maxHeight * 0.12f),
             uiSettings = MapUiSettings(mapToolbarEnabled = false, myLocationButtonEnabled = false, zoomControlsEnabled = false),
             // Without a listener a tap on a lite map opens Google Maps.
-            onMapClick = {}
+            onMapClick = {},
+            onMapLoaded = onLoaded
         )
     }
 }
 
-private const val MAP_ZOOM = 16f
+/** Home's map, unseen, so maps have started and drawn the area once before home first opens. */
+@Composable
+fun HomeMapPreload(areas: Set<Area>, modifier: Modifier) {
+    if (AppContainer.maps) HomeMap(mapCenter(areas), modifier.alpha(0f)) {}
+}
+
+/** How long the map opens out, and the longest a reveal waits for the map to draw. */
+private const val REVEAL_MS = 600
+internal const val MAP_WAIT_MS = 2_500L
+
+/** One step out from the street level, so the map shows the area around the centre. */
+private const val MAP_ZOOM = 15f
 
 /**
  * The filter: Churi asks what to look for over the meal, places and price ranges ([FilterList]),

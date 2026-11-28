@@ -172,12 +172,13 @@ private val LocalChuri = compositionLocalOf<@Composable (Modifier) -> Unit> { {}
 /**
  * Marks [content] as one screen of an [androidx.compose.animation.AnimatedContent], or a
  * [cover] shown over the screens, so its [ChuriSpot] knows when the screen is leaving and its
- * bubble pops in with it and types once it has come in.
+ * bubble pops in with it and types once it has come in. While [hidden] (under the launch
+ * splash) it has not come in yet.
  */
 @Composable
-fun AnimatedVisibilityScope.ChuriStaged(cover: Boolean = false, content: @Composable () -> Unit) {
+fun AnimatedVisibilityScope.ChuriStaged(cover: Boolean = false, hidden: Boolean = false, content: @Composable () -> Unit) {
     val leaving = transition.targetState == EnterExitState.PostExit
-    val settled = transition.currentState == EnterExitState.Visible && !leaving
+    val settled = transition.currentState == EnterExitState.Visible && !leaving && !hidden
     CompositionLocalProvider(LocalSpotScreen provides SpotScreen(leaving, settled, cover, this), content = content)
 }
 
