@@ -39,9 +39,6 @@ import androidx.compose.ui.unit.dp
 import com.example.metchu.ui.theme.MetchuColors
 import com.example.metchu.ui.theme.MetchuType
 
-/** One choice in a picker: its label, a note shown beside it when not picked, and what picking it does. */
-class PickerOption(val label: String, val note: String?, val selected: Boolean, val onPick: () -> Unit)
-
 /** Rounded on top like the result sheet. */
 private val SheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
 

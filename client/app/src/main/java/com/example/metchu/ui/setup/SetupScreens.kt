@@ -28,7 +28,7 @@ import com.example.metchu.ui.theme.Type
 
 /*
  * The first launch (Figma 00-intro): Churi says hello, asks the language and about allergies,
- * and sends the user off to the start screen. Each step is a full screen.
+ * and sends the user off home. Each step is a full screen.
  */
 
 /** intro1: Churi says hello in both languages, since none is picked yet. */
@@ -73,7 +73,7 @@ fun AllergyPickScreen(allergies: List<Allergen>, onAllergies: (List<Allergen>) -
     }
 }
 
-/** intro5: all set; Start opens the start screen. */
+/** intro5: all set; Start opens home. */
 @Composable
 fun ReadyScreen(onBack: () -> Unit, onNext: () -> Unit) {
     ChuriScreen(stringResource(R.string.intro_ready), ChuriLayout.CENTRED, onBack = onBack) { typed ->

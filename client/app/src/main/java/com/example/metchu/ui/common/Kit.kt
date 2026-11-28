@@ -10,6 +10,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -26,6 +28,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,6 +68,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -105,6 +110,8 @@ enum class ButtonKind { PRIMARY, SECONDARY }
  * The full-width 40 dp button: yellow [ButtonKind.PRIMARY] or white outlined
  * [ButtonKind.SECONDARY]. Disabled, the primary one turns grey until it can be used. A
  * secondary one that is the current pick of several (a language) is [selected]: a yellow outline.
+ * An [icon] stands 16 dp in, in the light line grey, and the label centres in the rest.
+ * [busy] spins beside the label and takes no taps.
  */
 @Composable
 fun MetchuButton(
@@ -114,7 +121,8 @@ fun MetchuButton(
     kind: ButtonKind = ButtonKind.PRIMARY,
     enabled: Boolean = true,
     busy: Boolean = false,
-    selected: Boolean = false
+    selected: Boolean = false,
+    icon: ImageVector? = null
 ) {
     val interaction = remember { MutableInteractionSource() }
     val isPressed by interaction.collectIsPressedAsState()
@@ -129,6 +137,7 @@ fun MetchuButton(
     )
     val ink = fadingColor(if (primary && enabled || selected) Palette.OnAccent else Palette.TextSecondary, "ink")
     val outline = fadingColor(if (selected) Palette.Accent else Palette.Divider, "outline")
+    val loading = stringResource(R.string.loading)
     Box(
         modifier
             .fillMaxWidth()
@@ -138,19 +147,32 @@ fun MetchuButton(
             .background(fill)
             .then(if (primary) Modifier else Modifier.border(1.dp, outline, BoxShape))
             .clickable(interaction, indication = null, enabled = enabled && !busy, role = Role.Button, onClick = onClick)
-            .semantics { if (selected) this.selected = true },
+            .semantics {
+                if (selected) this.selected = true
+                if (busy) stateDescription = loading
+            },
         contentAlignment = Alignment.Center
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (busy) Spinner(ink, 14.dp)
-            Text(text, style = Type.Button, color = ink, maxLines = 1)
+        val label = @Composable {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (busy) Spinner(ink, 14.dp)
+                Text(text, style = Type.Button, color = ink, maxLines = 1)
+            }
+        }
+        if (icon == null) label()
+        else Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Image(icon, null, colorFilter = ColorFilter.tint(Palette.LineStrong))
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { label() }
         }
     }
 }
 
-/** A 30 dp capsule: soft grey with grey text, or yellow once [on]. For picks like the meal. */
+/**
+ * A 30 dp capsule: soft grey with grey text, or yellow once [on]. For picks like the meal: one
+ * of several ([Role.RadioButton]) or any number ([Role.Checkbox]).
+ */
 @Composable
-fun Capsule(text: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun Capsule(text: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, role: Role = Role.Checkbox) {
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier
@@ -158,7 +180,7 @@ fun Capsule(text: String, on: Boolean, onClick: () -> Unit, modifier: Modifier =
             .pressScale(interaction, 0.95f)
             .clip(CircleShape)
             .background(fadingColor(if (on) Palette.Accent else Palette.SurfaceSoft))
-            .clickable(interaction, indication = null, role = Role.Checkbox, onClick = onClick)
+            .selectable(on, interaction, indication = null, role = role, onClick = onClick)
             .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -240,7 +262,8 @@ fun ListBox(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -
  * A row of a [ListBox], 40 dp, or 66 dp with a grey [detail] line under the label. After the
  * label: an optional grey [value] (cut short when long), [trailing], a yellow check when
  * [checked] (the label turns yellow too) and a chevron when it opens a page. [divider] draws
- * the line under it. Disabled, the label and value turn the light line grey.
+ * the line under it. Disabled, the label and value turn the light line grey. [labelColor]
+ * colours the label otherwise, such as this phone's own row in yellow.
  */
 @Composable
 fun ListRow(
@@ -252,6 +275,7 @@ fun ListRow(
     chevron: Boolean = false,
     divider: Boolean = true,
     enabled: Boolean = true,
+    labelColor: Color? = null,
     trailing: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null
 ) {
@@ -261,7 +285,7 @@ fun ListRow(
         when {
             !enabled -> Palette.LineStrong
             checked -> Palette.Accent
-            else -> Palette.Text
+            else -> labelColor ?: Palette.Text
         },
         "label"
     )
@@ -304,7 +328,7 @@ fun ListRow(
 
 /**
  * A 40 dp text field as a row of a [ListBox], with a grey [placeholder] until something is
- * typed. [secret] hides what is typed; [onDone] runs on the keyboard's [action] key.
+ * typed; [modifier] goes to the field. [secret] hides what is typed; [onDone] runs on the keyboard's [action] key.
  */
 @Composable
 fun TextFieldRow(
@@ -317,11 +341,12 @@ fun TextFieldRow(
     onDone: () -> Unit = {},
     divider: Boolean = true
 ) {
-    Box(modifier.fillMaxWidth().height(40.dp)) {
+    Box(Modifier.fillMaxWidth().height(40.dp)) {
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp).semantics { contentDescription = placeholder },
+            // On the field itself, so a test tag reaches what takes the text.
+            modifier = modifier.fillMaxSize().padding(horizontal = 16.dp).semantics { contentDescription = placeholder },
             singleLine = true,
             textStyle = Type.Body,
             cursorBrush = SolidColor(Palette.Accent),
@@ -393,6 +418,30 @@ fun Divider(modifier: Modifier = Modifier, color: Color = Palette.Divider) {
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier.padding(start = 16.dp, bottom = 8.dp), style = Type.Caption)
+}
+
+/**
+ * A row of a [ListBox] with a grey [label] on the left and its [choices], such as [Capsule]s
+ * 6 dp apart, on the right; they wrap onto a second line when the row is too narrow.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ChoiceRow(label: String, modifier: Modifier = Modifier, divider: Boolean = true, choices: @Composable () -> Unit) {
+    Box(modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 16.dp, end = 12.dp, top = 11.dp, bottom = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(label, style = Type.Body, color = Palette.TextSecondary)
+            FlowRow(
+                Modifier.weight(1f).selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) { choices() }
+        }
+        if (divider) Divider(Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp))
+    }
 }
 
 enum class Tail { BOTTOM, RIGHT }
@@ -552,4 +601,48 @@ object ThinIcons {
         "M12 8C9.79 8 8 9.79 8 12C8 14.21 9.79 16 12 16C14.21 16 16 14.21 16 12C16 9.79 14.21 8 12 8ZM20.94 11C20.48 6.83 17.17 3.52 13 3.06V1H11V3.06C6.83 3.52 3.52 6.83 3.06 11H1V13H3.06C3.52 17.17 6.83 20.48 11 20.94V23H13V20.94C17.17 20.48 20.48 17.17 20.94 13H23V11H20.94ZM12 19C8.13 19 5 15.87 5 12C5 8.13 8.13 5 12 5C15.87 5 19 8.13 19 12C19 15.87 15.87 19 12 19Z"
     )
     val ChevronRight = fill("chevronRight", "M10 6L8.59 7.41L13.17 12L8.59 16.59L10 18L16 12L10 6Z")
+    /** Lucide's delete key, for a number pad. */
+    val Backspace = stroke(
+        "backspace", 24f, 1.5f,
+        "M10 5a2 2 0 0 0-1.34.52l-6.33 5.74a1 1 0 0 0 0 1.48l6.33 5.74A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z",
+        "M12 9l6 6", "M18 9l-6 6"
+    )
+
+    /** Material's filled group_add and person_search at their drawn sizes, as on the home buttons. */
+    val GroupAdd = ImageVector.Builder("groupAdd", 24.dp, 16.dp, 24f, 16f).addPath(
+        pathData = addPathNodes(
+            "M12.5 7.95C13.47 6.88 14 5.47 14 4C14 2.53 13.47 1.12 12.5 0.05C13.5 0.18 14.33 0.63 15 1.38C15.67 2.13 16 3 16 4C16 5 15.67 5.88 15 6.63C14.33 7.38 13.5 7.82 12.5 7.95Z" +
+                "M18 16V13C18 12.4 17.87 11.83 17.6 11.29C17.33 10.74 16.98 10.27 16.55 9.85C17.4 10.15 18.19 10.54 18.91 11.01C19.64 11.49 20 12.15 20 13V16H18Z" +
+                "M20 9V7H18V5H20V3H22V5H24V7H22V9H20Z" +
+                "M5.18 6.82C4.39 6.04 4 5.1 4 4C4 2.9 4.39 1.96 5.18 1.18C5.96 0.39 6.9 0 8 0C9.1 0 10.04 0.39 10.82 1.18C11.61 1.96 12 2.9 12 4C12 5.1 11.61 6.04 10.82 6.82C10.04 7.61 9.1 8 8 8C6.9 8 5.96 7.61 5.18 6.82Z" +
+                "M0 16V13.2C0 12.63 0.15 12.11 0.44 11.64C0.73 11.16 1.12 10.8 1.6 10.55C2.63 10.03 3.68 9.65 4.75 9.39C5.82 9.13 6.9 9 8 9C9.1 9 10.18 9.13 11.25 9.39C12.32 9.65 13.37 10.03 14.4 10.55C14.88 10.8 15.27 11.16 15.56 11.64C15.85 12.11 16 12.63 16 13.2V16H0Z"
+        ),
+        fill = SolidColor(Color.Black)
+    ).build()
+    val PersonSearch = ImageVector.Builder("personSearch", 22.dp, 19.dp, 22f, 19f).addPath(
+        pathData = addPathNodes(
+            "M5.18 6.83C4.39 6.04 4 5.1 4 4C4 2.9 4.39 1.96 5.18 1.18C5.96 0.39 6.9 0 8 0C9.1 0 10.04 0.39 10.82 1.18C11.61 1.96 12 2.9 12 4C12 5.1 11.61 6.04 10.82 6.83C10.04 7.61 9.1 8 8 8C6.9 8 5.96 7.61 5.18 6.83Z" +
+                "M17.41 14.5C17.79 14.17 17.98 13.67 18 13C18.02 12.43 17.83 11.96 17.44 11.58C17.05 11.19 16.57 11 16 11C15.43 11 14.96 11.19 14.57 11.58C14.19 11.96 14 12.43 14 13C14 13.57 14.19 14.04 14.57 14.43C14.96 14.81 15.43 15 16 15C16.57 15 17.04 14.83 17.41 14.5Z" +
+                "M20.6 19L18.05 16.45C17.75 16.63 17.43 16.77 17.09 16.86C16.75 16.96 16.38 17 16 17C14.9 17 13.96 16.61 13.18 15.83C12.39 15.04 12 14.1 12 13C12 11.9 12.39 10.96 13.18 10.18C13.96 9.39 14.9 9 16 9C17.1 9 18.04 9.39 18.83 10.18C19.61 10.96 20 11.9 20 13C20 13.38 19.95 13.75 19.86 14.09C19.77 14.43 19.63 14.75 19.45 15.05L22 17.6L20.6 19Z" +
+                "M0 16V13.2C0 12.63 0.15 12.11 0.44 11.64C0.73 11.16 1.12 10.8 1.6 10.55C2.63 10.03 3.68 9.65 4.75 9.39C5.82 9.13 6.9 9 8 9C8.53 9 9.07 9.03 9.61 9.09C10.15 9.15 10.69 9.24 11.23 9.38C10.83 9.91 10.52 10.48 10.31 11.1C10.1 11.72 10 12.35 10 13C10 13.53 10.07 14.05 10.2 14.56C10.33 15.07 10.53 15.55 10.8 16H0Z" +
+                "M16.83 6.83C16.04 7.61 15.1 8 14 8C13.82 8 13.58 7.98 13.3 7.94C13.02 7.9 12.78 7.85 12.6 7.8C13.05 7.27 13.4 6.68 13.64 6.03C13.88 5.38 14 4.7 14 4C14 3.3 13.88 2.63 13.64 1.98C13.4 1.33 13.05 0.73 12.6 0.2C12.83 0.12 13.07 0.06 13.3 0.04C13.53 0.01 13.77 0 14 0C15.1 0 16.04 0.39 16.83 1.18C17.61 1.96 18 2.9 18 4C18 5.1 17.61 6.04 16.83 6.83Z"
+        ),
+        fill = SolidColor(Color.Black)
+    ).build()
 }
+
+/** "metchu!" in the logo's rounded type (All Round Gothic Bold, outlined), in yellow. */
+val Wordmark = ImageVector.Builder("wordmark", 140.dp, 27.dp, 140f, 27f).addPath(
+    pathData = addPathNodes(
+        "M0 25.56V15.55C0 9.83 3.31 7.31 7.63 7.31C10.15 7.31 12.28 8.28 13.61 10.15C14.94 8.28 17.03 7.31 19.58 7.31C23.9 7.31 27.22 9.83 27.22 15.55V25.56H21.82V15.55C21.82 13.18 20.66 12.35 19.04 12.35C17.46 12.35 16.31 13.18 16.31 15.55V25.56H10.91V15.55C10.91 13.18 9.76 12.35 8.17 12.35C6.55 12.35 5.4 13.18 5.4 15.55V25.56H0Z" +
+            "M39.58 26.03C33.97 26.03 30.01 22.07 30.01 16.67C30.01 11.27 33.97 7.31 39.58 7.31C45.2 7.31 49.05 11.27 49.05 16.67V18.18H35.62C36.05 20.27 37.64 21.2 39.58 21.2C41.13 21.2 42.28 20.88 42.97 19.91H48.55C47.39 23.58 44.01 26.03 39.58 26.03Z" +
+            "M35.73 14.76H43.51C42.89 12.92 41.45 12.13 39.58 12.13C37.71 12.13 36.27 12.96 35.73 14.76Z" +
+            "M59.31 26.03C54.88 26.03 51.86 23.62 51.86 18.54V1.48H57.26V7.78H65.68V12.64H57.26V18.54C57.26 20.41 58.12 20.99 59.31 20.99C60.5 20.99 61.36 20.41 61.36 18.54V18H66.76V18.54C66.76 23.62 63.74 26.03 59.31 26.03Z" +
+            "M78.22 26.03C72.6 26.03 68.64 22.07 68.64 16.67C68.64 11.27 72.6 7.31 78.22 7.31C83.15 7.31 86.75 10.37 87.51 14.76H82.04C81.42 13.28 80.02 12.35 78.22 12.35C75.77 12.35 74.12 14.11 74.12 16.67C74.12 19.22 75.77 20.99 78.22 20.99C80.02 20.99 81.42 20.05 82.04 18.58H87.51C86.75 22.97 83.15 26.03 78.22 26.03Z" +
+            "M90.82 25.56V0H96.22V9.68C97.3 8.14 98.81 7.31 100.65 7.31C104.39 7.31 108.39 9.83 108.39 16.34V25.56H102.99V16.34C102.99 13.54 101.62 12.35 99.61 12.35C97.66 12.35 96.22 13.61 96.22 16.34V25.56H90.82Z" +
+            "M120.69 26.03C115.43 26.03 111.9 23 111.9 16.99V7.78H117.3V16.99C117.3 19.8 118.67 20.99 120.69 20.99C122.7 20.99 124.07 19.8 124.07 16.99V7.78H129.47V16.99C129.47 22.97 125.94 26.03 120.69 26.03Z" +
+            "M133.97 17.5L133.25 2.02H139.37L138.65 17.5H133.97Z" +
+            "M136.31 26.03C134.33 26.03 132.85 24.55 132.85 22.57C132.85 20.59 134.33 19.12 136.31 19.12C138.29 19.12 139.76 20.59 139.76 22.57C139.76 24.55 138.29 26.03 136.31 26.03Z"
+    ),
+    fill = SolidColor(Palette.Accent)
+).build()

@@ -67,7 +67,7 @@ class RecommendViewModel(private val repository: RecommendRepository) : ViewMode
     val reasons: LiveData<Map<String, String?>> = _reasons
     private val reasonContexts = mutableMapOf<String, ReasonContext>()
 
-    /** A session left for the start screen, kept whole so [resume] shows it as it was. */
+    /** A session left for home, kept whole so [resume] shows it as it was. */
     private data class Parked(
         val session: SessionState,
         val history: List<AnsweredQuestion>,
@@ -179,7 +179,7 @@ class RecommendViewModel(private val repository: RecommendRepository) : ViewMode
     }
 
     /**
-     * Leaves the session and returns to the start screen. A session with an answer or a
+     * Leaves the session for home or the filter. A session with an answer or a
      * proposal in it is kept for [resume], in case home was tapped by mistake.
      */
     fun startOver() {

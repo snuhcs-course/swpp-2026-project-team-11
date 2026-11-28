@@ -9,47 +9,27 @@
     <string name="language_ko" translatable="false">한국어</string>
     <string name="language_en" translatable="false">English</string>
 
-    <!-- start: "Let's find your [LUNCH] [ON CAMPUS] today" -->
-    <string name="start_line1">Let’s find your</string>
-    <string name="start_meal_particle"></string>
-    <string name="start_line4">today</string>
-    <string name="start_sub">A few questions, and we’ll pick a dish.</string>
+    <!-- home -->
+    <string name="home_tagline">A few questions, and I’ll pick your meal.</string>
+    <string name="home_find">Find my meal</string>
+
+    <!-- filter: the solo session's and the new room's choices -->
+    <string name="filter_ask">What kind of meal are we after?</string>
+    <string name="filter_meal">Meal</string>
+    <string name="filter_area">Place</string>
+    <string name="filter_price">Price</string>
+    <string name="filter_round">Time limit</string>
+    <!-- The bands of backend/recommend/prices.py PRICE_BANDS. -->
+    <string name="filter_note">Pick every place and price range that works for you.\n₩ under 8,000 · ₩₩ 8,000–15,000 · ₩₩₩ 15,000+ won</string>
+    <string name="area_campus_option">Campus</string>
+    <string name="area_snu_station_option">SNU Stn.</string>
+    <string name="area_nakseongdae_option">Nakseongdae</string>
     <string name="start_button">Start</string>
     <!-- The start button while no place or no price range is picked. -->
     <string name="start_pick_area">Pick a place</string>
     <string name="start_pick_price">Pick a price range</string>
-    <!-- What the start screen says while the first question loads. -->
-    <string name="search_finding">Finding your menu</string>
-    <string name="start_meal_sheet">Pick a meal</string>
-    <string name="start_place_sheet">Pick one or more places</string>
-    <string name="start_meal_change">Change meal</string>
-    <string name="start_place_change">Change place</string>
-    <string name="meal_now">Now</string>
-    <string name="area_campus">on campus</string>
-    <string name="area_snu_station">near SNU Stn.</string>
-    <string name="area_nakseongdae">near Nakseongdae</string>
-    <string name="area_all">anywhere</string>
-    <string name="area_two">in two places</string>
-    <string name="area_none">where?</string>
-    <string name="area_campus_option">Campus</string>
-    <string name="area_snu_station_option">Seoul Nat’l Univ. Stn.</string>
-    <string name="area_nakseongdae_option">Nakseongdae Stn.</string>
-    <string name="area_campus_note">SNU cafeterias</string>
-    <string name="area_station_note">Restaurants around the station</string>
-    <string name="start_price_sheet">Pick one or more price ranges</string>
-    <string name="start_price_change">Change price range</string>
-    <string name="price_low">On a budget</string>
-    <string name="price_mid">At a fair price</string>
-    <string name="price_high">For a treat</string>
-    <string name="price_any">at any price</string>
-    <string name="price_none">at what price?</string>
-    <!-- The bands of backend/recommend/prices.py PRICE_BANDS. -->
-    <string name="price_guide_open">What the price ranges mean</string>
-    <string name="price_guide_title">Price ranges</string>
-    <string name="price_guide_low">Under ₩8,000</string>
-    <string name="price_guide_mid">₩8,000 to ₩15,000</string>
-    <string name="price_guide_high">₩15,000 and up</string>
-    <string name="price_guide_note">Dishes without a listed price are left out.</string>
+    <!-- What Churi says while the first question loads. -->
+    <string name="search_finding">Hang on, I’m looking for your meal!</string>
     <string name="intro_hello" translatable="false">안녕하세요, 추리예요!\nHi, I’m Churi!</string>
     <string name="intro_language" translatable="false">어떤 언어로 이야기할까요?\nWhich language should I speak?</string>
     <string name="intro_start">Start</string>
@@ -57,9 +37,6 @@
     <string name="intro_allergies">Any allergies, or anything you can’t eat?</string>
     <string name="intro_allergies_note">You can change these later in Settings.\nPlease double-check ingredients with the restaurant.</string>
     <string name="intro_ready">Shall we find something to eat today?</string>
-    <string name="setup_tip_title">Change these anytime</string>
-    <string name="setup_tip_body">The globe changes the language, and Settings your allergies.</string>
-    <string name="setup_tip_done">Got it</string>
 
     <!-- account -->
     <string name="account_username">Username</string>
@@ -201,43 +178,33 @@
     <string name="error_session_lost">The session ended on the server. You can start again.</string>
 
     <!-- group mode -->
-    <string name="start_who_solo">for me</string>
-    <string name="start_who_group">with friends</string>
-    <string name="start_who_change">Change who is eating</string>
-    <string name="start_who_sheet">Who is eating</string>
-    <string name="who_solo_option">Just me</string>
-    <string name="who_solo_note">One dish for you</string>
-    <string name="who_group_option">With friends</string>
-    <string name="who_group_note">2–8 people, picks a place</string>
-    <string name="start_sub_group">Everyone answers the same questions, and we’ll pick a place for all of you.</string>
-    <string name="start_round_time">Time to answer each question</string>
     <string name="start_round_seconds">%1$d s</string>
     <string name="group_create">Create a room</string>
-    <string name="group_join_open">Join with a code</string>
-    <string name="group_name_title">Your name</string>
-    <string name="group_name_body">Others in the room will see it. Log in to use your username instead.</string>
-    <string name="group_name_hint">Name</string>
-    <string name="group_name_ok">OK</string>
-    <string name="group_name_cancel">Cancel</string>
-    <string name="group_join_title">Enter the room code</string>
-    <string name="group_join_sub">The 4 digits on your friend’s screen.</string>
+    <string name="group_join_open">Join by code</string>
+    <string name="group_create_ask">What’s everyone after?</string>
+    <string name="group_name_ask">What should I call you?</string>
+    <string name="group_name_next">Next</string>
+    <string name="group_join_ask">Type in the room code your friend sent you!</string>
+    <string name="group_name_body">Everyone in the room sees this name. Sign in and I’ll use your account name instead.</string>
+    <string name="group_name_hint">Your name</string>
     <string name="group_join">Join</string>
     <string name="group_keypad_delete">Delete</string>
     <string name="group_code">Room code</string>
-    <string name="group_lobby_title_host">Share this code with your friends</string>
-    <string name="group_lobby_title_member">Waiting for the host to start</string>
+    <string name="group_lobby_title_host">Share this room code with the friends you’re inviting!</string>
+    <string name="group_lobby_title_member">Waiting for the host to start!</string>
     <string name="group_share">Send invite</string>
-    <string name="group_share_text">Join my Metchu room with the code %1$s</string>
+    <string name="group_share_text">Join my metchu! room with the code %1$s</string>
     <string name="group_count">%1$d here · up to 8</string>
     <string name="group_me">Me</string>
     <string name="group_host">Host</string>
+    <string name="group_me_row">%1$s (you)</string>
     <string name="group_no_allergies">No allergies</string>
     <string name="group_without">No %1$s</string>
     <string name="group_waiting_friends">Waiting for friends to join</string>
-    <string name="group_note">Each person’s allergies only affect their own dish. Answers stay private.</string>
+    <string name="group_note">Each question waits %1$d s, and no answer counts as “I’m not sure”. Nobody else sees what you pick.</string>
     <string name="group_start">Start · %1$d</string>
     <string name="group_need_more">Need one more person</string>
-    <string name="group_host_will_start">The host will start</string>
+    <string name="group_host_will_start">We’ll begin as soon as the host starts</string>
     <string name="group_now_host">You’re the host now</string>
     <string name="group_leave">Leave room</string>
     <string name="group_answered">%1$d of %2$d answered</string>

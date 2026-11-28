@@ -13,8 +13,8 @@ enum class Area(val id: String) { CAMPUS("campus"), SNU_STATION("snu_station"), 
 
 /**
  * A price range, picked as one to three ₩ signs; [level] is one of the server's `price_levels`
- * (backend/recommend/prices.py). The user picks one or more; all three are any price. The price
- * guide shows each band.
+ * (backend/recommend/prices.py). The user picks one or more; all three are any price. The filter
+ * shows each band under its choices.
  */
 enum class Price(val level: Int) { LOW(1), MID(2), HIGH(3) }
 
@@ -43,16 +43,18 @@ private fun Set<Enum<*>>.joined(): String = sortedBy { it.ordinal }.joinToString
 
 /**
  * How far the first launch has got: Churi's greeting, the language, the allergies and a last
- * word, then a tip on the start screen. Stored by name, so a step added here does not shift the others.
+ * word. Stored by name, so a step added here does not shift the others.
  */
-enum class Setup { GREETING, LANGUAGE, ALLERGIES, READY, TIP, DONE }
+enum class Setup { GREETING, LANGUAGE, ALLERGIES, READY, DONE }
 
 /**
  * The step stored as [name]. Steps of older versions that came after the language (an account,
- * location) are gone, so those go on to the allergies; anything else unknown starts over.
+ * location) are gone, so those go on to the allergies, and the start screen's tip that came last
+ * is done; anything else unknown starts over.
  */
 fun storedSetup(name: String?): Setup = when (name) {
     "ACCOUNT", "LOCATION" -> Setup.ALLERGIES
+    "TIP" -> Setup.DONE
     else -> Setup.entries.firstOrNull { it.name == name } ?: Setup.GREETING
 }
 
@@ -62,7 +64,7 @@ fun usableEngine(stored: String?): String = if (stored == Engine.DECISION_TREE) 
 /** Whether [engine] can be picked now. */
 fun engineAvailable(engine: String): Boolean = usableEngine(engine) == engine
 
-/** The start and settings screens' choices and the first launch's progress, kept on this device between launches. */
+/** The filter's and settings' choices and the first launch's progress, kept on this device between launches. */
 class SettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
@@ -71,12 +73,12 @@ class SettingsStore(context: Context) {
         get() = usableEngine(prefs.getString(ENGINE, null))
         set(value) = prefs.edit().putString(ENGINE, value).apply()
 
-    /** Every area at first; possibly none, which the start screen asks to change. */
+    /** Every area at first; possibly none, which the filter asks to change. */
     var areas: Set<Area>
         get() = storedAreas(prefs.getString(AREAS, null), prefs.getString(LEGACY_AREA, null))
         set(value) = prefs.edit().putString(AREAS, value.joined()).apply()
 
-    /** Every price range at first; possibly none, which the start screen asks to change. */
+    /** Every price range at first; possibly none, which the filter asks to change. */
     var prices: Set<Price>
         get() = storedPrices(prefs.getString(PRICES, null), prefs.getString(LEGACY_PRICE, null))
         set(value) = prefs.edit().putString(PRICES, value.joined()).apply()

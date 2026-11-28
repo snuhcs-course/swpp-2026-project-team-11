@@ -20,7 +20,7 @@ import com.example.metchu.ui.group.GroupViewModelFactory
 import com.example.metchu.ui.theme.MetchuTheme
 
 /**
- * The only activity. [MetchuApp] draws the start and settings screens before a
+ * The only activity. [MetchuApp] draws home, the filter and the settings before a
  * session, and the engine's current step during one. The app never reads the phone's
  * location: the user picks an area instead. The activity is an
  * AppCompatActivity so the language picker can switch the app's locale.

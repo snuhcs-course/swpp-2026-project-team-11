@@ -9,7 +9,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,8 +21,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.height
@@ -63,14 +60,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.metchu.R
 import com.example.metchu.ui.theme.MetchuColors
 import com.example.metchu.ui.theme.MetchuType
 import kotlinx.coroutines.delay
@@ -214,39 +208,6 @@ fun ActionCapsule(
     }
 }
 
-/**
- * A 48 dp capsule with a centered label, for a form's actions: [filled] is the orange main
- * one; otherwise white with dark ink. Disabled, it keeps its place and greys its label.
- * [busy] keeps its colors, shows a spinner beside the label and ignores taps.
- */
-@Composable
-fun LabelCapsule(text: String, onClick: () -> Unit, filled: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false) {
-    val interaction = remember { MutableInteractionSource() }
-    val loading = stringResource(R.string.loading)
-    Box(
-        modifier
-            .height(48.dp)
-            .pressScale(interaction)
-            .floating()
-            .clip(CircleShape)
-            .background(if (filled) MetchuColors.Primary else Color.White)
-            .clickable(interaction, indication = null, enabled = enabled && !busy, role = Role.Button, onClick = onClick)
-            .semantics { if (busy) stateDescription = loading }
-            .padding(horizontal = 22.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        val ink = when {
-            !enabled -> if (filled) Color.White.copy(alpha = 0.6f) else MetchuColors.Grey400
-            filled -> Color.White
-            else -> MetchuColors.Grey900
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (busy) Spinner(ink, 16.dp)
-            Text(text, style = MetchuType.Label, color = ink, maxLines = 1)
-        }
-    }
-}
-
 /** A disabled segment stays in place, greyed, so the pill never changes shape under a finger. */
 @Composable
 fun PillSegment(
@@ -282,26 +243,6 @@ fun NavigationBarFade(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(height).background(Brush.verticalGradient(0f to Color.Transparent, 32.dp / height to white, 1f to white)))
 }
 
-/**
- * A [TopRow] that stays while [scroll] moves the screen under it. Once scrolled, white fills
- * behind the status bar and the buttons and fades out 32 dp below them, so text passing under
- * is veiled, not cut; at the top nothing covers the title.
- */
-@Composable
-fun PinnedTopRow(scroll: ScrollState, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
-    val bar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val height = bar + TopRowHeight + 32.dp
-    val white = Color.White.copy(alpha = 0.94f)
-    Box(modifier.fillMaxWidth().height(height)) {
-        Box(
-            Modifier.matchParentSize()
-                .graphicsLayer { alpha = (scroll.value / 24.dp.toPx()).coerceIn(0f, 1f) }
-                .background(Brush.verticalGradient(0f to white, (bar + TopRowHeight) / height to white, 1f to Color.Transparent))
-        )
-        TopRow(Modifier.statusBarsPadding(), content = content)
-    }
-}
-
 /** Fades the top and/or bottom [edge] of a scrolling area into the background. */
 fun Modifier.fadeEdges(top: Boolean, bottom: Boolean, edge: Dp = 56.dp): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
@@ -316,11 +257,11 @@ fun Modifier.fadeEdges(top: Boolean, bottom: Boolean, edge: Dp = 56.dp): Modifie
 private const val BOOKMARK = "M7 3.5h10a1.5 1.5 0 0 1 1.5 1.5v15.5L12 16l-6.5 4.5V5A1.5 1.5 0 0 1 7 3.5z"
 
 object Icons {
-    private fun line(name: String, pathData: String, width: Float, round: Boolean = true) =
+    private fun line(name: String, pathData: String, width: Float) =
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).addPath(
             pathData = addPathNodes(pathData),
             stroke = SolidColor(Color.Black), strokeLineWidth = width,
-            strokeLineCap = if (round) StrokeCap.Round else StrokeCap.Butt, strokeLineJoin = StrokeJoin.Round
+            strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round
         ).build()
 
     val Back = line("back", "M15 5l-7 7 7 7", 2.2f)
@@ -336,9 +277,6 @@ object Icons {
         "M10.6 3.4a2 2 0 0 1 2.8 0l7.2 7.2a2 2 0 0 1 0 2.8l-7.2 7.2a2 2 0 0 1-2.8 0l-7.2-7.2a2 2 0 0 1 0-2.8zM9.5 15v-3a1 1 0 0 1 1-1H15M13 9l2 2-2 2",
         2f
     )
-    val Resume = line("resume", "M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11", 2.1f)
-    /** A rounded key pad with three dots, for entering a room's code. */
-    val Keypad = line("keypad", "M6.5 6h11a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3zM7.5 12h.01M11 12h.01M14.5 12h.01", 2f)
 
     /** A map pin with a hole: filled, unlike the line icons. */
     val Pin = ImageVector.Builder("pin", 24.dp, 24.dp, 24f, 24f).addPath(
@@ -355,26 +293,10 @@ object Icons {
     ).build()
     /** Agree: a thumb up. */
     val ThumbUp = line("thumbUp", "M7 10v11M14.5 5.5 13.6 10h5.6a2 2 0 0 1 1.9 2.6l-2.2 7A2 2 0 0 1 17 21H4.5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 4.5 10h2.7a2 2 0 0 0 1.8-1.1L11.8 3a2.6 2.6 0 0 1 2.7 2.5z", 2f)
-    val ChevronDown = line("down", "M7 10l5 5 5-5", 2.4f)
     val Check = check(2.4f)
     val Cross = cross(2.4f)
 
     /** The check and cross with a stroke [width] in the 24-unit grid, for icons drawn at other sizes. */
     fun check(width: Float) = line("check", "M5 12.5l4.5 4.5L19 7.5", width)
     fun cross(width: Float) = line("cross", "M6.5 6.5l11 11M17.5 6.5l-11 11", width)
-    val Globe = line(
-        "globe",
-        "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z",
-        2f
-    )
-    val Gear = line(
-        "gear",
-        "M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0" +
-            "M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21" +
-            "a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8" +
-            " 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8" +
-            "l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3" +
-            "l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
-        2.4f, round = false
-    )
 }

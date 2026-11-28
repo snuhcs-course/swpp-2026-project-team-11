@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -69,13 +68,14 @@ import com.example.metchu.ui.common.SheetEasing
 import com.example.metchu.ui.common.fade
 import com.example.metchu.ui.common.floating
 import com.example.metchu.ui.common.followSystemLanguage
+import com.example.metchu.ui.group.CreateRoomScreen
 import com.example.metchu.ui.group.GroupQuestionScreen
 import com.example.metchu.ui.group.GroupResultScreen
 import com.example.metchu.ui.group.GroupViewModel
 import com.example.metchu.ui.group.JoinScreen
 import com.example.metchu.ui.group.LeaveRoomDialog
 import com.example.metchu.ui.group.LobbyScreen
-import com.example.metchu.ui.group.NameDialog
+import com.example.metchu.ui.group.NameScreen
 import com.example.metchu.ui.question.QuestionScreen
 import com.example.metchu.ui.result.ResultScreen
 import com.example.metchu.ui.result.UnavailableScreen
@@ -89,51 +89,63 @@ import com.example.metchu.ui.setup.AllergyPickScreen
 import com.example.metchu.ui.setup.GreetingScreen
 import com.example.metchu.ui.setup.LanguageScreen
 import com.example.metchu.ui.setup.ReadyScreen
+import com.example.metchu.ui.start.Entry
+import com.example.metchu.ui.start.FilterScreen
+import com.example.metchu.ui.start.HomeScreen
 import com.example.metchu.ui.start.Meal
-import com.example.metchu.ui.start.StartScreen
+import com.example.metchu.ui.start.back
+import com.example.metchu.ui.start.roomEntry
 import com.example.metchu.ui.theme.MetchuColors
 import com.example.metchu.ui.theme.MetchuType
 import kotlinx.coroutines.flow.first
 
 /**
- * Which screen is up. Before a session: the first launch's steps, then start or the settings
- * (whose pages change within). During one: the step's screen. In a group room: the room's
- * stage, ahead of everything else.
+ * Which screen is up. Before a session: the first launch's steps, then home, the filter, the
+ * ways into a room or the settings (whose pages change within). During one: the step's screen.
+ * In a group room: the room's stage, ahead of everything else.
  */
-private enum class Screen { GREETING, LANGUAGE, ALLERGIES, READY, START, SETTINGS, QUESTION, RESULT, UNAVAILABLE, JOIN, LOBBY, GROUP_QUESTION, GROUP_RESULT }
+private enum class Screen {
+    GREETING, LANGUAGE, ALLERGIES, READY, HOME, FILTER, NAME, CREATE, JOIN, SETTINGS,
+    QUESTION, RESULT, UNAVAILABLE, LOBBY, GROUP_QUESTION, GROUP_RESULT
+}
 
-/** The first launch's steps and the settings: each fades quickly into the next. */
-private val QuickScreens = setOf(Screen.GREETING, Screen.LANGUAGE, Screen.ALLERGIES, Screen.READY, Screen.SETTINGS)
+/** The screens before a session: each fades quickly into the next. */
+private val QuickScreens = setOf(
+    Screen.GREETING, Screen.LANGUAGE, Screen.ALLERGIES, Screen.READY, Screen.HOME, Screen.FILTER, Screen.NAME, Screen.CREATE,
+    Screen.JOIN, Screen.SETTINGS
+)
+
+/** Where a room's errors show in Churi's bubble rather than the banner. */
+private val RoomEntryScreens = setOf(Screen.CREATE, Screen.JOIN)
 
 private fun quickFade() = fadeIn(tween(180, delayMillis = 90)) togetherWith fadeOut(tween(90))
 
-/** The least time the start screen searches, so a quick first question does not cut it short. */
+/** The least time the filter searches, so a quick first question does not cut Churi short. */
 private const val SEARCH_MIN_MILLIS = 700
 
-/** How long the start screen takes to whiten once the search is over. */
-private const val SEARCH_WHITEN_MILLIS = 220
-
-/** Where a session goes from the start screen. */
-private val SessionScreens = setOf(Screen.QUESTION, Screen.RESULT, Screen.UNAVAILABLE)
-
-private fun screenOf(session: SessionState?, room: RoomState?, setup: Setup, settingsOpen: Boolean, joinOpen: Boolean): Screen = when {
+private fun screenOf(session: SessionState?, room: RoomState?, setup: Setup, settingsOpen: Boolean, entry: Entry): Screen = when {
     room != null -> when (room.status) {
         RoomState.LOBBY -> Screen.LOBBY
         RoomState.ASKING -> Screen.GROUP_QUESTION
         else -> Screen.GROUP_RESULT
     }
-    session == null && joinOpen -> Screen.JOIN
-    else -> soloScreenOf(session, setup, settingsOpen)
+    else -> soloScreenOf(session, setup, settingsOpen, entry)
 }
 
-private fun soloScreenOf(session: SessionState?, setup: Setup, settingsOpen: Boolean): Screen = when (session?.step?.type) {
+private fun soloScreenOf(session: SessionState?, setup: Setup, settingsOpen: Boolean, entry: Entry): Screen = when (session?.step?.type) {
     null -> when {
         setup == Setup.GREETING -> Screen.GREETING
         setup == Setup.LANGUAGE -> Screen.LANGUAGE
         setup == Setup.ALLERGIES -> Screen.ALLERGIES
         setup == Setup.READY -> Screen.READY
         settingsOpen -> Screen.SETTINGS
-        else -> Screen.START
+        else -> when (entry) {
+            Entry.HOME -> Screen.HOME
+            Entry.FILTER -> Screen.FILTER
+            Entry.NAME -> Screen.NAME
+            Entry.CREATE -> Screen.CREATE
+            Entry.JOIN -> Screen.JOIN
+        }
     }
     Step.QUESTION -> Screen.QUESTION
     Step.GUESS, Step.RECOMMENDATION -> Screen.RESULT
@@ -178,45 +190,41 @@ fun MetchuApp(
     var meal by rememberSaveable { mutableStateOf(Meal.now()) }
     // The server writes its questions in the language the app is showing.
     val language = shownLanguage()
-    // "With friends" on the start screen, and the join screen opened from there.
-    var together by rememberSaveable { mutableStateOf(false) }
-    var joinOpen by rememberSaveable { mutableStateOf(false) }
-    // A guest names themselves before creating a room; the name is offered again next time.
-    var askName by rememberSaveable { mutableStateOf(false) }
+    // Home, the filter or a way into a room, while no session or room is up.
+    var entry by rememberSaveable { mutableStateOf(Entry.HOME) }
+    // Where a guest goes once named: creating or joining a room.
+    var roomWay by rememberSaveable { mutableStateOf(Entry.CREATE) }
+    // The name a guest gave last, offered again next time.
     var guestName by rememberSaveable { mutableStateOf("") }
+    val guest = account == null
+    val enterRoom = { way: Entry -> group.clearError(); roomWay = way; entry = roomEntry(way, guest) }
+    val backFromEntry = { group.clearError(); entry = entry.back(guest) }
     // Nobody can come back into a room once its questions have started, so leaving one is confirmed.
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     val askToLeave = { if (room?.decided != null) group.leave() else confirmLeave = true }
-    val createRoom = { name: String? ->
-        group.create(account?.token, name, allergies, language, meal.code, areas.ids(), prices.levels(), roundSeconds)
-    }
-    LaunchedEffect(room != null) { if (room != null) joinOpen = false }
+    // Once in a room, leaving it comes back home.
+    LaunchedEffect(room != null) { if (room != null) entry = Entry.HOME }
 
-    // The start screen's search shows for a moment even when the first question comes back at
-    // once, then whitens (the map does not fade with the screen) before the question fades in.
-    // Both are timed as animations, so they run on the frame clock that UI tests drive.
+    // The filter searches for a moment even when the first question comes back at once, so
+    // Churi gets to say so. Timed as an animation, so it runs on the frame clock that UI tests drive.
     var searches by remember { mutableIntStateOf(0) }
     var holding by remember { mutableStateOf(false) }
     val searchTime = remember { Animatable(0f) }
-    val whiten = remember { Animatable(0f) }
     LaunchedEffect(searches) {
         if (searches == 0) return@LaunchedEffect
         holding = true
         try {
-            whiten.snapTo(0f)
             searchTime.snapTo(0f)
             searchTime.animateTo(1f, tween(SEARCH_MIN_MILLIS, easing = LinearEasing))
             snapshotFlow { session != null || !loading }.first { it }
-            if (session != null) whiten.animateTo(1f, tween(SEARCH_WHITEN_MILLIS))
         } finally {
             holding = false
         }
     }
     val held = holding && session != null
-    // Whitened only on the way out of a search; resuming a session leaves the usual way.
-    val whitened = if (session != null) whiten.value else 0f
-    LaunchedEffect(session == null) { if (session == null && !holding) whiten.snapTo(0f) }
-    val screen = if (held) Screen.START else screenOf(session, room, setup, settingsPage != null, joinOpen)
+    val screen = if (held) Screen.FILTER else screenOf(session, room, setup, settingsPage != null, entry)
+    // Home from a session's screen; Back from its first step goes to the filter it started from.
+    val goHome = { entry = Entry.HOME; viewModel.startOver() }
     // Back to the first launch, signed in as before.
     val resetApp = {
         settings.clear()
@@ -229,6 +237,7 @@ fun MetchuApp(
         roundSeconds = settings.roundSeconds
         setup = settings.setup
         settingsPage = null
+        entry = Entry.HOME
     }
 
     Box(Modifier.fillMaxSize().background(Color.White)) {
@@ -244,9 +253,6 @@ fun MetchuApp(
                     initialState == Screen.RESULT ->
                         (fadeIn(tween(240, delayMillis = 180)) + slideInVertically(tween(300, delayMillis = 180, easing = SheetEasing)) { -it / 60 }) togetherWith
                             (fadeOut(tween(220)) + slideOutVertically(tween(260, easing = SheetEasing)) { it / 12 })
-                    // The search has whitened the start screen: the question fades in over it.
-                    initialState == Screen.START && targetState in SessionScreens && whitened == 1f ->
-                        fadeIn(tween(320, easing = SheetEasing)) togetherWith ExitTransition.None
                     initialState in QuickScreens && targetState in QuickScreens -> quickFade()
                     // Otherwise one screen fades out before the next fades in, so two never show through each other.
                     else -> fadeIn(tween(260, delayMillis = 160)) togetherWith fadeOut(tween(180))
@@ -275,41 +281,70 @@ fun MetchuApp(
                 Screen.READY -> {
                     val back = { advance(Setup.ALLERGIES) }
                     BackHandler(onBack = back)
-                    ReadyScreen(onBack = back, onNext = { advance(Setup.TIP) })
+                    ReadyScreen(onBack = back, onNext = { advance(Setup.DONE) })
                 }
-                Screen.START -> {
-                    LaunchedEffect(meal, allergies, together, areas) {
-                        if (!together && areas.isNotEmpty()) viewModel.prewarm(meal.code, allergies, areas.ids())
+                Screen.HOME -> HomeScreen(
+                    areas = areas,
+                    onFind = { entry = Entry.FILTER },
+                    onCreate = { enterRoom(Entry.CREATE) },
+                    onJoin = { enterRoom(Entry.JOIN) },
+                    onSettings = { settingsPage = SettingsPage.MAIN },
+                    onResume = viewModel::resume.takeIf { canResume }
+                )
+                Screen.FILTER -> {
+                    BackHandler(onBack = backFromEntry)
+                    LaunchedEffect(meal, allergies, areas) {
+                        if (areas.isNotEmpty()) viewModel.prewarm(meal.code, allergies, areas.ids())
                     }
-                    StartScreen(
+                    FilterScreen(
                         meal = meal,
-                        areas = areas,
-                        // Still searching while it whitens for the question.
-                        loading = loading || roomBusy || held || whitened > 0f,
-                        whitened = whitened,
-                        tip = setup == Setup.TIP,
                         onMeal = { meal = it },
+                        areas = areas,
                         onAreas = { areas = it; settings.areas = it },
                         prices = prices,
                         onPrices = { prices = it; settings.prices = it },
-                        onSettings = { settingsPage = SettingsPage.MAIN },
-                        group = together,
-                        onGroup = { together = it },
+                        searching = loading || held,
+                        nods = searches,
+                        onBack = backFromEntry,
+                        onStart = {
+                            searches++
+                            viewModel.start(meal.code, engine, allergies, language, areas.ids(), prices.levels(), account?.token)
+                        }
+                    )
+                }
+                Screen.NAME -> {
+                    BackHandler(onBack = backFromEntry)
+                    NameScreen(guestName, onBack = backFromEntry, onName = { guestName = it; entry = roomWay })
+                }
+                Screen.CREATE -> {
+                    BackHandler(onBack = backFromEntry)
+                    CreateRoomScreen(
+                        meal = meal,
+                        onMeal = { meal = it },
+                        areas = areas,
+                        onAreas = { areas = it; settings.areas = it },
+                        prices = prices,
+                        onPrices = { prices = it; settings.prices = it },
                         roundSeconds = roundSeconds,
                         onRoundSeconds = { roundSeconds = it; settings.roundSeconds = it },
-                        onJoin = { group.clearError(); joinOpen = true },
-                        onResume = viewModel::resume.takeIf { canResume },
-                        onTipDone = { advance(Setup.DONE) },
-                        onStart = { meal ->
-                            when {
-                                !together -> {
-                                    searches++
-                                    viewModel.start(meal.code, engine, allergies, language, areas.ids(), prices.levels(), account?.token)
-                                }
-                                account == null -> askName = true
-                                else -> createRoom(null)
-                            }
+                        busy = roomBusy,
+                        error = roomError,
+                        onBack = backFromEntry,
+                        onCreate = {
+                            group.create(
+                                account?.token, guestName.takeIf { guest }, allergies, language, meal.code, areas.ids(), prices.levels(), roundSeconds
+                            )
                         }
+                    )
+                }
+                Screen.JOIN -> {
+                    BackHandler(onBack = backFromEntry)
+                    JoinScreen(
+                        busy = roomBusy,
+                        error = roomError,
+                        onEdit = group::clearError,
+                        onJoin = { code -> group.join(account?.token, code, guestName.takeIf { guest }, allergies, language) },
+                        onBack = backFromEntry
                     )
                 }
                 Screen.SETTINGS -> {
@@ -345,7 +380,7 @@ fun MetchuApp(
                         onAnswer = viewModel::answer,
                         onBack = { if (current.canUndo) viewModel.undo() else viewModel.startOver() },
                         onRecommendNow = viewModel::recommendNow,
-                        onHome = viewModel::startOver,
+                        onHome = goHome,
                         onRevisit = viewModel::revisit
                     )
                 }
@@ -360,21 +395,11 @@ fun MetchuApp(
                         menus = menus,
                         loading = loading,
                         onBack = viewModel::undo,
-                        onHome = viewModel::startOver,
+                        onHome = goHome,
                         onMore = { viewModel.feedback(accepted = false) },
                         onMenu = viewModel::menu,
                         bookmarked = bookmarks?.takeIf { account != null },
                         onBookmark = accounts::toggleBookmark
-                    )
-                }
-                Screen.JOIN -> {
-                    val back = { group.clearError(); joinOpen = false }
-                    BackHandler(onBack = back)
-                    JoinScreen(
-                        guest = account == null,
-                        busy = roomBusy,
-                        onJoin = { code, name -> group.join(account?.token, code, name, allergies, language) },
-                        onBack = back
                     )
                 }
                 Screen.LOBBY -> room?.let {
@@ -396,20 +421,12 @@ fun MetchuApp(
             }
         }
 
-        ErrorBanner(roomError ?: error, onRetry = viewModel::retry, Modifier.align(Alignment.TopCenter))
+        ErrorBanner(if (screen in RoomEntryScreens) error else roomError ?: error, onRetry = viewModel::retry, Modifier.align(Alignment.TopCenter))
 
         if (confirmLeave && room != null) {
             LeaveRoomDialog(
                 onLeave = { confirmLeave = false; group.leave() },
                 onStay = { confirmLeave = false }
-            )
-        }
-
-        if (askName) {
-            NameDialog(
-                initial = guestName,
-                onName = { guestName = it; askName = false; createRoom(it) },
-                onDismiss = { askName = false }
             )
         }
     }

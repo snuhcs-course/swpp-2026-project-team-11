@@ -22,18 +22,20 @@
             android:value="${mapsApiKey}" />
 
         <!-- configChanges: a language switch redraws the screen in place, so it keeps its
-             transitions instead of the activity restarting. -->
+             transitions instead of the activity restarting. adjustResize: a screen with a field
+             moves itself above the keyboard (imePadding) instead of the window panning away. -->
         <activity
             android:name=".ui.main.MainActivity"
             android:configChanges="locale|layoutDirection|screenLayout"
-            android:exported="true">
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
 
-        <!-- Keeps the language picked on the start screen on Android 12 and older. -->
+        <!-- Keeps the language picked in the app on Android 12 and older. -->
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
             android:enabled="false"
