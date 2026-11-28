@@ -133,7 +133,7 @@ The video shows the earlier screens; the steps below are for the current app
    number of questions: the engine proposes something when it is confident
    enough, and **Recommend now** asks for a proposal right away.
 3. The result shows the dish (or a kind of dish with an example), the
-   cafeterias and their prices, with a map when a Maps key is set. **Find
+   cafeterias and their prices, with a map when a NAVER Maps client ID is set. **Find
    another** turns it down and asks on; **Start over** returns to the start.
 4. In Settings (gear), choose **LLM** to play the same menu with the LLM writing
    the questions (needs the key from step 2). Each step takes a few seconds.
