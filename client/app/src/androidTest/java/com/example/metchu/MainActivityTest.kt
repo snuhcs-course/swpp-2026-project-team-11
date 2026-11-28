@@ -8,13 +8,13 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.getBoundsInRoot
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.assertHasClickAction
@@ -116,15 +116,25 @@ class MainActivityTest {
 
     private fun tapText(@StringRes id: Int) = compose.onNodeWithText(text(id)).performClick()
 
+    /** Opens the filter from home, unless it is up already. */
+    private fun filter() {
+        if (compose.onAllNodesWithTag("start").fetchSemanticsNodes().isEmpty()) tap("findMenu")
+    }
+
     private fun pickMeal(@StringRes meal: Int) {
-        tap("mealToken")
+        filter()
         compose.onNodeWithText(text(meal)).performClick()
+    }
+
+    private fun start() {
+        filter()
+        tap("start")
     }
 
     /** Starts a session whose first reply is [state], then forgets the create call. */
     private fun startWith(state: SessionState) {
         api.reply(state)
-        tap("start")
+        start()
         compose.waitForIdle()
         api.calls.clear()
     }
@@ -136,11 +146,13 @@ class MainActivityTest {
         }
     }
 
-    // --- start ---
+    // --- home and filter ---
 
     @Test
     fun everyAreaAndEveryPriceRangeIsTheDefault() {
-        compose.onNodeWithTag("placeToken").assert(hasText(text(R.string.area_all), ignoreCase = true))
+        filter()
+        Area.entries.forEach { compose.onNodeWithTag("area_${it.id}").assertIsSelected() }
+        (1..3).forEach { compose.onNodeWithTag("price_$it").assertIsSelected() }
         api.reply(question)
         tap("start")
         assertEquals(listOf("campus", "snu_station", "nakseongdae"), api.lastCreateRequest?.areas)
@@ -149,12 +161,12 @@ class MainActivityTest {
 
     @Test
     fun thePickedAreasAreSentAndKeptForTheNextLaunch() {
-        tap("placeToken")
-        // Each tap turns one off, and the picker stays open until Back.
-        tapText(R.string.area_campus_option)
-        tapText(R.string.area_nakseongdae_option)
-        Espresso.pressBack()
-        compose.onNodeWithTag("placeToken").assert(hasText(text(R.string.area_snu_station), ignoreCase = true))
+        filter()
+        // Each tap turns one off.
+        tap("area_campus")
+        tap("area_nakseongdae")
+        compose.onNodeWithTag("area_snu_station").assertIsSelected()
+        compose.onNodeWithTag("area_campus").assertIsNotSelected()
         api.reply(question)
         tap("start")
         assertEquals(listOf("snu_station"), api.lastCreateRequest?.areas)
@@ -163,39 +175,33 @@ class MainActivityTest {
 
     @Test
     fun withNoAreaPickedStartAsksForOne() {
-        tap("placeToken")
-        listOf(R.string.area_campus_option, R.string.area_snu_station_option, R.string.area_nakseongdae_option).forEach { tapText(it) }
-        Espresso.pressBack()
+        filter()
+        Area.entries.forEach { tap("area_${it.id}") }
         compose.onNodeWithTag("start").assert(hasText(text(R.string.start_pick_area))).assertIsNotEnabled()
         tap("start")
         assertTrue(api.calls.none { it.startsWith("create") })
     }
 
     @Test
-    fun thePriceRangeIsPickedAsWonSignsAndExplainedByTheQuestionMark() {
-        tap("priceGuide")
-        compose.onNodeWithText(text(R.string.price_guide_mid)).assertIsDisplayed()
-        // A tap anywhere closes the guide.
-        tap("priceGuide")
-        compose.waitForIdle()
-        tap("priceToken")
-        compose.onNodeWithText("₩").performClick()
-        compose.onNodeWithText("₩₩₩").performClick()
-        Espresso.pressBack()
-        // The sentence reads the range in words, not signs.
-        compose.onNodeWithTag("priceToken").assert(hasText(text(R.string.price_mid), ignoreCase = true))
+    fun thePriceRangesArePickedAsWonSigns() {
+        filter()
+        tap("price_1")
+        tap("price_3")
         api.reply(question)
         tap("start")
         assertEquals(listOf(2), api.lastCreateRequest?.priceLevels)
+        tap("back")
+        tap("price_2")
+        compose.onNodeWithTag("start").assert(hasText(text(R.string.start_pick_price))).assertIsNotEnabled()
     }
 
     @Test
-    fun startSendsTheMealPickedInTheSentence() {
+    fun startSendsTheMealPickedInTheFilter() {
         for ((meal, code) in listOf(R.string.meal_breakfast to "BR", R.string.meal_lunch to "LU", R.string.meal_dinner to "DN")) {
             pickMeal(meal)
             api.reply(question)
             tap("start")
-            assertEquals("create $code rl en", api.calls.last())
+            assertEquals("create $code rl @campus,snu_station,nakseongdae en", api.calls.last())
             tap("back")
         }
     }
@@ -209,7 +215,15 @@ class MainActivityTest {
         tap("back")
         api.reply(question)
         tap("start")
-        assertEquals("create ${other.code} rl en", api.calls.last())
+        assertEquals("create ${other.code} rl @campus,snu_station,nakseongdae en", api.calls.last())
+    }
+
+    @Test
+    fun backFromTheFilterGoesHome() {
+        filter()
+        tap("back")
+        compose.onNodeWithTag("findMenu").assertIsDisplayed()
+        compose.onNodeWithTag("start").assertDoesNotExist()
     }
 
     /** Taps the step's continue button once Churi has finished talking and it can be used. */
@@ -241,25 +255,23 @@ class MainActivityTest {
     }
 
     @Test
-    fun theFirstLaunchGreetsThenAsksTheLanguageAndTheAllergiesThenPointsToTheSettings() {
+    fun theFirstLaunchGreetsThenAsksTheLanguageAndTheAllergiesThenGoesHome() {
         pickEnglishFirst()
         tap("allergen_${Allergen.EGG.id}")
         tap("allergen_${Allergen.PINE_NUT.id}")
         next()
         next()
-        compose.onNodeWithTag("setupTip").assertIsDisplayed()
-        tap("setupTipDone")
-        compose.onNodeWithTag("start").assertIsDisplayed()
+        compose.onNodeWithTag("findMenu").assertIsDisplayed()
+        assertEquals(Setup.DONE, SettingsStore(context).setup)
 
         pickMeal(R.string.meal_lunch)
         api.reply(question)
         tap("start")
-        assertEquals("create LU rl @all egg,pine_nut en", api.calls.last())
+        assertEquals("create LU rl @campus,snu_station,nakseongdae egg,pine_nut en", api.calls.last())
 
-        // Done, so the next launch goes straight to the start screen.
+        // Done, so the next launch goes straight home.
         relaunch()
-        compose.onNodeWithTag("start").assertIsDisplayed()
-        compose.onNodeWithTag("setupTip").assertDoesNotExist()
+        compose.onNodeWithTag("findMenu").assertIsDisplayed()
         assertEquals(emptyList<String>(), authApi.calls)
     }
 
@@ -268,7 +280,8 @@ class MainActivityTest {
         pickEnglishFirst()
         tap("back")
         compose.onNodeWithTag("language_en").assertIsSelected()
-        compose.onNodeWithTag("language_ko").assertIsNotSelected()
+        // The kit marks only the picked one; the others carry no selection state.
+        compose.onNodeWithTag("language_ko").assert(!isSelected())
     }
 
     @Test
@@ -372,28 +385,33 @@ class MainActivityTest {
 
     /** The language is the app's, not the test's: it is switched back the same way before the test ends. */
     @Test
-    fun theLanguagePickedOnTheStartScreenRunsTheSession() {
-        pickLanguage("Language", "한국어", "언어")
+    fun theLanguagePickedInTheSettingsRunsTheSession() {
+        pickLanguage("ko", "언어")
         api.reply(question)
-        tap("start")
+        start()
         assertEquals("ko", api.calls.last().substringAfterLast(" "))
         tap("back")
-        pickLanguage("언어", "English", "Language")
+        tap("back")
+        pickLanguage("en", "Language")
     }
 
     /**
-     * The words fade out before the locale changes, which Compose does not wait for. The
-     * activity redraws in the new language instead of being recreated, which flashes black.
+     * Picks [language] in the settings, whose title then reads [titleAfter], and comes back home. The locale changes a moment later,
+     * which Compose does not wait for. The activity redraws in the new language instead of being
+     * recreated, which flashes black.
      */
-    private fun pickLanguage(button: String, language: String, buttonAfter: String) {
+    private fun pickLanguage(language: String, titleAfter: String) {
         var before: MainActivity? = null
         scenario.onActivity { before = it }
-        compose.onNodeWithContentDescription(button).performClick()
-        compose.onNodeWithText(language).performClick()
+        tap("settings")
+        tap("settingsLanguage")
+        tap("language_$language")
         compose.waitUntil(5_000) {
-            compose.onAllNodes(hasContentDescription(buttonAfter)).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasText(titleAfter)).fetchSemanticsNodes().isNotEmpty()
         }
         scenario.onActivity { assertSame(before, it) }
+        tap("back")
+        tap("back")
     }
 
     @Test
@@ -403,13 +421,13 @@ class MainActivityTest {
         tap("settings")
         tap("settingsDeveloper")
         compose.onNodeWithTag("engine_rl").performScrollTo().assertIsSelected()
-        compose.onNodeWithTag("engine_llm").assertIsNotSelected()
+        compose.onNodeWithTag("engine_llm").assert(!isSelected())
         tap("back")
         tap("back")
         pickMeal(R.string.meal_lunch)
         api.reply(Fixtures.state("question_rl"))
         tap("start")
-        assertEquals("create LU rl en", api.calls.last())
+        assertEquals("create LU rl @campus,snu_station,nakseongdae en", api.calls.last())
     }
 
     @Test
@@ -423,13 +441,13 @@ class MainActivityTest {
         pickMeal(R.string.meal_lunch)
         api.reply(question)
         tap("start")
-        assertEquals("create LU decision_tree en", api.calls.last())
+        assertEquals("create LU decision_tree @campus,snu_station,nakseongdae en", api.calls.last())
     }
 
     @Test
     fun aSlowStartSearchesUntilTheQuestionComes() {
         val gate = api.hold()
-        tap("start")
+        start()
         compose.waitUntil(3_000) { compose.onAllNodesWithTag("loading").fetchSemanticsNodes().isNotEmpty() }
         gate.complete(question)
         compose.onNodeWithTag("question").assertIsDisplayed()
@@ -439,6 +457,8 @@ class MainActivityTest {
     @Test
     fun aQuickFirstQuestionLetsTheSearchShowFirst() {
         api.reply(question)
+        filter()
+        compose.waitForIdle()
         compose.mainClock.autoAdvance = false
         tap("start")
         compose.mainClock.advanceTimeBy(600)
@@ -449,9 +469,9 @@ class MainActivityTest {
     }
 
     @Test
-    fun anUnavailableEngineSaysSoOnTheStartScreen() {
+    fun anUnavailableEngineSaysSoOnTheFilter() {
         api.fail(Fixtures.httpError(503, Fixtures.json("error_engine_unavailable")))
-        tap("start")
+        start()
         compose.onNodeWithText(text(R.string.error_engine_unavailable)).assertIsDisplayed()
         compose.onNodeWithTag("start").assertIsDisplayed()
         compose.onNodeWithText(text(R.string.retry)).assertDoesNotExist()
@@ -496,7 +516,7 @@ class MainActivityTest {
     fun startOverLeavesAQuestion() {
         startWith(question.copy(canUndo = true, step = question.step.copy(questionCount = 1)))
         tap("home")
-        compose.onNodeWithTag("start").assertIsDisplayed()
+        compose.onNodeWithTag("findMenu").assertIsDisplayed()
         assertEquals(emptyList<String>(), api.calls.toList())
     }
 
@@ -744,7 +764,7 @@ class MainActivityTest {
     fun startOverLeavesTheResultAndResumeBringsItBack() {
         startWith(guess)
         tap("home")
-        compose.onNodeWithTag("start").assertIsDisplayed()
+        compose.onNodeWithTag("findMenu").assertIsDisplayed()
         tap("resume")
         compose.onNodeWithTag("dish").assertIsDisplayed()
         assertEquals(emptyList<String>(), api.calls.toList())

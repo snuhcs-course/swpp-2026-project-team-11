@@ -46,6 +46,11 @@ class SettingsStoreTest {
     }
 
     @Test
+    fun aStoredStartScreenTipCountsAsDone() {
+        assertEquals(Setup.DONE, storedSetup("TIP"))
+    }
+
+    @Test
     fun theFirstLaunchPicksEveryAreaAndEveryPrice() {
         assertEquals(Area.entries.toSet(), storedAreas(null, null))
         assertEquals(Price.entries.toSet(), storedPrices(null, null))
