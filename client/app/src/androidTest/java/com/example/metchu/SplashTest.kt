@@ -20,11 +20,34 @@ class SplashTest {
     fun theSplashStaysAMomentThenGoes() {
         compose.mainClock.autoAdvance = false
         var showing by mutableStateOf(true)
-        compose.setContent { Splash(showing, onDone = { showing = false }) }
+        compose.setContent { Splash(showing, ready = true, onDone = { showing = false }) }
         compose.mainClock.advanceTimeBy(500)
         compose.onNodeWithTag("splash").assertExists()
 
         compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithTag("splash").assertDoesNotExist()
+    }
+
+    @Test
+    fun theSplashWaitsForTheScreenUnderItToBeReady() {
+        compose.mainClock.autoAdvance = false
+        var showing by mutableStateOf(true)
+        var ready by mutableStateOf(false)
+        compose.setContent { Splash(showing, ready, onDone = { showing = false }) }
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.onNodeWithTag("splash").assertExists()
+
+        ready = true
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithTag("splash").assertDoesNotExist()
+    }
+
+    @Test
+    fun theSplashWaitsForAScreenThatIsNeverReadyOnlySoLong() {
+        compose.mainClock.autoAdvance = false
+        var showing by mutableStateOf(true)
+        compose.setContent { Splash(showing, ready = false, onDone = { showing = false }) }
+        compose.mainClock.advanceTimeBy(3_500)
         compose.onNodeWithTag("splash").assertDoesNotExist()
     }
 }
