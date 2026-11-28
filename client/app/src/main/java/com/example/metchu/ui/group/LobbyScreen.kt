@@ -79,7 +79,7 @@ fun LobbyScreen(room: RoomState, busy: Boolean, onStart: () -> Unit, onLeave: ()
                 Modifier.testTag("share")
             )
             if (room.isHost) {
-                // Starting builds the group's menus and can take seconds: the button spins meanwhile.
+                // Starting builds the group's menus and can take seconds: the button stays disabled meanwhile.
                 val ready = present.size >= 2
                 MetchuButton(
                     stringResource(R.string.group_start, present.size), onStart, Modifier.weight(1f).testTag("startRoom"),

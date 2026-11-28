@@ -171,7 +171,7 @@ private const val MAP_ZOOM = 16f
 
 /**
  * The filter: Churi asks what to look for over the meal, places and price ranges ([FilterList]),
- * and Start begins a session with them. While [searching] Churi says so and the button spins;
+ * and Start begins a session with them. While [searching] Churi says so and the button is disabled;
  * [nods] makes Churi nod as a search begins.
  */
 @Composable

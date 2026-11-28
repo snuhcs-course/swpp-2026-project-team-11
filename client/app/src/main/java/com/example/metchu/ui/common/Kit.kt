@@ -113,7 +113,7 @@ enum class ButtonKind { PRIMARY, SECONDARY }
  * [ButtonKind.SECONDARY]. Disabled, the primary one turns grey until it can be used. A
  * secondary one that is the current pick of several (a language) is [selected]: a yellow outline.
  * An [icon] stands 16 dp in, in the light line grey, and the label centres in the rest.
- * [busy] spins beside the label and takes no taps.
+ * While [busy] (a request it started is running) it looks and acts disabled, and says it is loading.
  */
 @Composable
 fun MetchuButton(
@@ -129,15 +129,16 @@ fun MetchuButton(
     val interaction = remember { MutableInteractionSource() }
     val isPressed by interaction.collectIsPressedAsState()
     val primary = kind == ButtonKind.PRIMARY
+    val usable = enabled && !busy
     val fill = fadingColor(
         when {
-            primary && !enabled -> Palette.Divider
+            primary && !usable -> Palette.Divider
             primary -> if (isPressed) Palette.Accent.darken() else Palette.Accent
             else -> if (isPressed) Palette.SurfaceSoft else Palette.Surface
         },
         "fill"
     )
-    val ink = fadingColor(if (primary && enabled || selected) Palette.OnAccent else Palette.TextSecondary, "ink")
+    val ink = fadingColor(if (primary && usable || selected) Palette.OnAccent else Palette.TextSecondary, "ink")
     val outline = fadingColor(if (selected) Palette.Accent else Palette.Divider, "outline")
     val loading = stringResource(R.string.loading)
     Box(
@@ -148,19 +149,14 @@ fun MetchuButton(
             .clip(BoxShape)
             .background(fill)
             .then(if (primary) Modifier else Modifier.border(1.dp, outline, BoxShape))
-            .clickable(interaction, indication = null, enabled = enabled && !busy, role = Role.Button, onClick = onClick)
+            .clickable(interaction, indication = null, enabled = usable, role = Role.Button, onClick = onClick)
             .semantics {
                 if (selected) this.selected = true
                 if (busy) stateDescription = loading
             },
         contentAlignment = Alignment.Center
     ) {
-        val label = @Composable {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (busy) Spinner(ink, 14.dp)
-                Text(text, style = Type.Button, color = ink, maxLines = 1)
-            }
-        }
+        val label = @Composable { Text(text, style = Type.Button, color = ink, maxLines = 1) }
         if (icon == null) label()
         else Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(icon, null, colorFilter = ColorFilter.tint(Palette.LineStrong))
