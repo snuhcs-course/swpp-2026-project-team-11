@@ -15,6 +15,6 @@ object AppContainer {
 
     var google: GoogleTokenSource = CredentialManagerGoogle()
 
-    /** Whether home draws its Google map: not without a Maps key, and UI tests turn it off so they never wait for one. */
-    var maps: Boolean = BuildConfig.HAS_MAPS_KEY
+    /** Whether the app draws NAVER maps: not without a client ID, and UI tests turn them off so they never wait for one. */
+    var maps: Boolean = BuildConfig.HAS_NAVER_MAP_KEY
 }

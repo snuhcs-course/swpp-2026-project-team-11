@@ -18,8 +18,8 @@
         android:usesCleartextTraffic="true">
 
         <meta-data
-            android:name="com.google.android.geo.API_KEY"
-            android:value="${mapsApiKey}" />
+            android:name="com.naver.maps.map.NCP_KEY_ID"
+            android:value="${naverMapClientId}" />
 
         <!-- configChanges: a language switch redraws the screen in place, so it keeps its
              transitions instead of the activity restarting. adjustResize: a screen with a field

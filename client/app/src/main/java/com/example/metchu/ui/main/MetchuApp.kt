@@ -285,7 +285,7 @@ fun MetchuApp(
 
     ChuriStage(Modifier.fillMaxSize().background(Palette.Surface)) {
         // Maps start during the first launch's steps, so home's map opens at once after them.
-        if (setup != Setup.DONE) HomeMapPreload(areas, Modifier.fillMaxWidth().aspectRatio(1f))
+        if (setup != Setup.DONE) HomeMapPreload(Modifier.fillMaxWidth().aspectRatio(1f))
         AnimatedContent(
             targetState = screen,
             transitionSpec = {
@@ -318,7 +318,6 @@ fun MetchuApp(
                 }
                 Screen.READY -> SetupStep(Setup.READY, advance) { back, next -> ReadyScreen(back, next) }
                 Screen.HOME -> HomeScreen(
-                    areas = areas,
                     reveal = revealHome,
                     onMapLoaded = { mapLoaded = true },
                     onRevealed = { revealHome = false },

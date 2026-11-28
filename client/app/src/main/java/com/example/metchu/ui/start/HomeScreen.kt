@@ -9,7 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,7 +31,9 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -58,15 +59,13 @@ import com.example.metchu.ui.common.TopBar
 import com.example.metchu.ui.common.Wordmark
 import com.example.metchu.ui.common.rememberMotion
 import com.example.metchu.ui.common.screenSettled
+import com.example.metchu.ui.result.NaverMapView
 import com.example.metchu.ui.result.Point
+import com.example.metchu.ui.result.latLng
 import com.example.metchu.ui.theme.Palette
 import com.example.metchu.ui.theme.Type
-import com.google.android.gms.maps.GoogleMapOptions
-import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.LatLng
-import com.google.maps.android.compose.GoogleMap
-import com.google.maps.android.compose.MapUiSettings
-import com.google.maps.android.compose.rememberCameraPositionState
+import com.naver.maps.map.CameraPosition
+import com.naver.maps.map.NaverMapOptions
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -78,15 +77,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** The SNU administration building (Building 60). */
 val CampusCenter = Point(37.4600, 126.9520)
 
-/** The middle of [Area]: the campus, or the station (backend/recommend/areas.py STATIONS). */
-fun Area.center(): Point = when (this) {
-    Area.CAMPUS -> CampusCenter
-    Area.SNU_STATION -> Point(37.481247, 126.952739)
-    Area.NAKSEONGDAE -> Point(37.476930, 126.963693)
-}
-
-/** Where the home map centres for the picked [areas]: the first of them, or the campus for none. */
-fun mapCenter(areas: Set<Area>): Point = Area.entries.firstOrNull { it in areas }?.center() ?: CampusCenter
+/** Where the home map centres: Seoul Nat'l Univ. station (backend/recommend/areas.py STATIONS, snu_station). */
+val HomeCenter = Point(37.481247, 126.952739)
 
 /** What the start button reads instead of starting while no area or no price range is picked, or null. */
 @StringRes
@@ -97,15 +89,14 @@ fun startBlocker(areas: Set<Area>, prices: Set<Price>): Int? = when {
 }
 
 /**
- * Home: the name and what the app does, Churi on a round map of where the user last looked
- * ([areas]), and the three ways on: a meal for one ([onFind]), a new room ([onCreate]) or
+ * Home: the name and what the app does, Churi on a round map around Seoul Nat'l Univ. station
+ * ([HomeCenter]), and the three ways on: a meal for one ([onFind]), a new room ([onCreate]) or
  * someone else's ([onJoin]). The gear opens the settings; [onResume], when a session was left
  * for home, takes it up again from the top left. [onMapLoaded] once the map has drawn; with
  * [reveal], the map then opens out from its centre once the screen has come in, and [onRevealed].
  */
 @Composable
 fun HomeScreen(
-    areas: Set<Area>,
     reveal: Boolean,
     onMapLoaded: () -> Unit,
     onRevealed: () -> Unit,
@@ -130,7 +121,7 @@ fun HomeScreen(
         )
         // The map as large as fits in the middle, Churi standing on its top right edge and sticking out above it.
         Layout(
-            content = { HomeMap(mapCenter(areas), Modifier.revealed(reveal, mapLoaded, onRevealed)) { mapLoaded = true; onMapLoaded() }; ChuriSpot() },
+            content = { HomeMap(Modifier.revealed(reveal, mapLoaded, onRevealed)) { mapLoaded = true; onMapLoaded() }; ChuriSpot() },
             modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)
         ) { (mapMeasurable, churiMeasurable), constraints ->
             val map = minOf(constraints.maxWidth, (constraints.maxHeight / (1f + 2 * CHURI_RISE)).toInt())
@@ -194,37 +185,35 @@ private fun Modifier.revealed(reveal: Boolean, loaded: Boolean, onRevealed: () -
 }
 
 /**
- * A still picture of the map around [center] in a circle, or a grey circle without maps
- * ([AppContainer.maps]); [onLoaded] once it has drawn (at once without maps). Lite mode draws
- * it as an image, so it clips to the circle and costs little; the padding keeps Google's logo
- * inside the circle.
+ * The map around [HomeCenter] in a circle, standing still, or a grey circle without maps
+ * ([AppContainer.maps]); [onLoaded] once it has first drawn in full (at once without maps).
+ * NAVER's logo stays inside the circle.
  */
 @Composable
-private fun HomeMap(center: Point, modifier: Modifier, onLoaded: () -> Unit) {
+private fun HomeMap(modifier: Modifier, onLoaded: () -> Unit) {
     BoxWithConstraints(modifier.clip(CircleShape).background(Palette.SurfaceSoft).clearAndSetSemantics {}) {
         if (!AppContainer.maps) {
             LaunchedEffect(Unit) { onLoaded() }
             return@BoxWithConstraints
         }
-        val camera = rememberCameraPositionState { position = CameraPosition.fromLatLngZoom(LatLng(center.lat, center.lng), MAP_ZOOM) }
-        LaunchedEffect(center) { camera.position = CameraPosition.fromLatLngZoom(LatLng(center.lat, center.lng), MAP_ZOOM) }
-        GoogleMap(
-            modifier = Modifier.fillMaxSize(),
-            cameraPositionState = camera,
-            googleMapOptionsFactory = { GoogleMapOptions().liteMode(true) },
-            contentPadding = PaddingValues(horizontal = maxWidth * 0.22f, vertical = maxHeight * 0.12f),
-            uiSettings = MapUiSettings(mapToolbarEnabled = false, myLocationButtonEnabled = false, zoomControlsEnabled = false),
-            // Without a listener a tap on a lite map opens Google Maps.
-            onMapClick = {},
-            onMapLoaded = onLoaded
-        )
+        val loaded by rememberUpdatedState(onLoaded)
+        val logo = with(LocalDensity.current) { intArrayOf((maxWidth * 0.22f).roundToPx(), (maxHeight * 0.12f).roundToPx()) }
+        NaverMapView(
+            NaverMapOptions().camera(CameraPosition(HomeCenter.latLng, MAP_ZOOM)).allGesturesEnabled(false)
+                .logoMargin(logo[0], 0, 0, logo[1]),
+            Modifier.fillMaxSize()
+        ) { map ->
+            map.setBackgroundColor(Palette.SurfaceSoft.toArgb())
+            var drawn = false
+            map.addOnMapRenderedListener { fully, _ -> if (fully && !drawn) { drawn = true; loaded() } }
+        }
     }
 }
 
 /** Home's map, unseen, so maps have started and drawn the area once before home first opens. */
 @Composable
-fun HomeMapPreload(areas: Set<Area>, modifier: Modifier) {
-    if (AppContainer.maps) HomeMap(mapCenter(areas), modifier.alpha(0f)) {}
+fun HomeMapPreload(modifier: Modifier) {
+    if (AppContainer.maps) HomeMap(modifier.alpha(0f)) {}
 }
 
 /** How long the map opens out, and the longest a reveal waits for the map to draw. */
@@ -232,7 +221,7 @@ private const val REVEAL_MS = 600
 internal const val MAP_WAIT_MS = 2_500L
 
 /** One step out from the street level, so the map shows the area around the centre. */
-private const val MAP_ZOOM = 15f
+private const val MAP_ZOOM = 15.0
 
 /**
  * The filter: Churi asks what to look for over the meal, places and price ranges ([FilterList]),
