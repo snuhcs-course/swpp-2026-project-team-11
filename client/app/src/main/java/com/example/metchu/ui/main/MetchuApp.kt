@@ -66,6 +66,7 @@ import com.example.metchu.ui.common.ChuriStage
 import com.example.metchu.ui.common.ChuriStaged
 import com.example.metchu.ui.common.Motion
 import com.example.metchu.ui.common.followSystemLanguage
+import com.example.metchu.ui.common.keptWhileLeaving
 import com.example.metchu.ui.common.shownLanguage
 import com.example.metchu.ui.group.CreateRoomScreen
 import com.example.metchu.ui.group.DecideScreen
@@ -287,7 +288,9 @@ fun MetchuApp(
             },
             label = "screen"
         ) { target -> ChuriStaged {
-            val current = session
+            // A leaving screen keeps the session or room it showed, so it fades out whole (and its Churi can fly on).
+            val current = keptWhileLeaving(session)
+            val shownRoom = keptWhileLeaving(room)
             when (target) {
                 Screen.GREETING -> GreetingScreen(onNext = { advance(Setup.LANGUAGE) })
                 Screen.LANGUAGE -> {
@@ -421,15 +424,15 @@ fun MetchuApp(
                         onBookmark = accounts::toggleBookmark
                     )
                 }
-                Screen.LOBBY -> room?.let {
+                Screen.LOBBY -> shownRoom?.let {
                     BackHandler(onBack = group::leave)
                     LobbyScreen(it, roomBusy, onStart = group::start, onLeave = group::leave)
                 }
-                Screen.GROUP_QUESTION -> room?.let {
+                Screen.GROUP_QUESTION -> shownRoom?.let {
                     BackHandler(onBack = askToLeave)
                     GroupQuestionScreen(it, roomBusy, group::answer, askToLeave, onRevealed = { roomRevealed = it.code })
                 }
-                Screen.GROUP_RESULT -> room?.let {
+                Screen.GROUP_RESULT -> shownRoom?.let {
                     BackHandler(onBack = askToLeave)
                     GroupResultScreen(
                         it, roomBusy,
@@ -447,7 +450,7 @@ fun MetchuApp(
                         onButton = group::leave, onBack = group::leave, onHome = group::leave
                     )
                 }
-                Screen.GROUP_DECIDED -> room?.let {
+                Screen.GROUP_DECIDED -> shownRoom?.let {
                     val heard = { announced = it.code }
                     BackHandler(onBack = heard)
                     DecidedScreen(it.picks.orEmpty()[it.decided ?: 0].restaurant, onContinue = heard)
