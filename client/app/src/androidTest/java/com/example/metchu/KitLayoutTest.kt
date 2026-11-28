@@ -1,17 +1,32 @@
 package com.example.metchu
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.metchu.ui.common.ChuriLayout
 import com.example.metchu.ui.common.ChuriScreen
+import com.example.metchu.ui.common.ChuriStage
+import com.example.metchu.ui.common.ChuriStaged
 import com.example.metchu.ui.common.ListBox
 import com.example.metchu.ui.common.ListRow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,6 +47,31 @@ class KitLayoutTest {
         assertEquals(churi.top.value - 16f, text.bottom.value + 16f, 0.5f)
     }
 
+    /** The one Churi of the stage moves into the next screen's spot (straight away here: the tests run without animations). */
+    @Test
+    fun churiMovesIntoTheNextScreensSpot() {
+        var pinned by mutableStateOf(false)
+        compose.setContent {
+            ChuriStage {
+                AnimatedContent(pinned, transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(300)) }, label = "screen") {
+                    ChuriStaged { ChuriScreen("안녕하세요!", if (it) ChuriLayout.PINNED else ChuriLayout.CENTRED) {} }
+                }
+            }
+        }
+        assertEquals(161f, compose.onNodeWithTag("churi").getBoundsInRoot().width.value, 0.5f)
+        assertTrue(drawsChuri())
+
+        pinned = true
+        compose.waitForIdle()
+        assertEquals(88f, compose.onNodeWithTag("churi").getBoundsInRoot().width.value, 0.5f)
+        assertTrue(drawsChuri())
+    }
+
+    private fun drawsChuri(): Boolean {
+        val pixels = compose.onNodeWithTag("churi").captureToImage().toPixelMap()
+        return (0 until pixels.width).any { x -> (0 until pixels.height).any { y -> pixels[x, y] == ChuriBody } }
+    }
+
     @Test
     fun aListBoxHoldsItsRowsInsideItsOutline() {
         compose.setContent {
@@ -43,3 +83,5 @@ class KitLayoutTest {
         assertEquals(1f + 40f + 40f + 1f, compose.onNodeWithTag("box").getBoundsInRoot().height.value, 0.5f)
     }
 }
+
+private val ChuriBody = Color(0xFFFFD945)
