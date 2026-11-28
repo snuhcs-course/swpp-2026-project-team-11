@@ -73,10 +73,10 @@ fun AllergyPickScreen(allergies: List<Allergen>, onAllergies: (List<Allergen>) -
     }
 }
 
-/** intro5: all set; Start opens home. */
+/** intro5: all set, Churi still at the top right as on the allergies; Start opens home. */
 @Composable
 fun ReadyScreen(onBack: () -> Unit, onNext: () -> Unit) {
-    ChuriScreen(stringResource(R.string.intro_ready), ChuriLayout.CENTRED, onBack = onBack) { typed ->
+    ChuriScreen(stringResource(R.string.intro_ready), ChuriLayout.PINNED, onBack = onBack) { typed ->
         MetchuButton(stringResource(R.string.intro_start), onNext, Modifier.testTag("setupNext"), enabled = typed)
     }
 }
