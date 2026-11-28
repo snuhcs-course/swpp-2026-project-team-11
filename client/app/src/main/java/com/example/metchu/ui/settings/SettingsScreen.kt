@@ -37,9 +37,9 @@ enum class SettingsPage { MAIN, LOGIN, ACCOUNT, BOOKMARKS, HISTORY, PLACE, ALLER
 fun shownLanguage(): String = if (LocalConfiguration.current.locales[0].language == "ko") "ko" else "en"
 
 /**
- * The settings: the account (the login page for a guest, [onAccount]), the saved lists, the
- * allergies and language with what is picked on the right, and the developer menu. Each row
- * opens its page with [onPage].
+ * The settings: the account (the login page for a guest, [onAccount]), one box of the saved
+ * lists, the allergies and the language (what is picked on the right), and the developer menu.
+ * Each row opens its page with [onPage].
  */
 @Composable
 fun SettingsScreen(account: Account?, allergies: List<Allergen>, onAccount: () -> Unit, onPage: (SettingsPage) -> Unit, onBack: () -> Unit) {
@@ -54,9 +54,7 @@ fun SettingsScreen(account: Account?, allergies: List<Allergen>, onAccount: () -
         }
         ListBox {
             ListRow(stringResource(R.string.account_bookmarks), Modifier.testTag("settingsBookmarks"), chevron = true) { onPage(SettingsPage.BOOKMARKS) }
-            ListRow(stringResource(R.string.account_history), Modifier.testTag("settingsHistory"), chevron = true, divider = false) { onPage(SettingsPage.HISTORY) }
-        }
-        ListBox {
+            ListRow(stringResource(R.string.account_history), Modifier.testTag("settingsHistory"), chevron = true) { onPage(SettingsPage.HISTORY) }
             ListRow(
                 stringResource(R.string.settings_allergies), Modifier.testTag("settingsAllergies"),
                 value = if (allergies.isEmpty()) stringResource(R.string.allergies_none) else allergies.map { stringResource(it.label) }.joinToString(", "),
