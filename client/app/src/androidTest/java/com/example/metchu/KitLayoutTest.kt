@@ -14,6 +14,9 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.height
@@ -65,6 +68,24 @@ class KitLayoutTest {
         compose.waitForIdle()
         assertEquals(88f, compose.onNodeWithTag("churi").getBoundsInRoot().width.value, 0.5f)
         assertTrue(drawsChuri())
+    }
+
+    /** What Churi said stays while its screen fades out, even when the state behind it has moved on. */
+    @Test
+    fun aLeavingScreenKeepsWhatChuriSaid() {
+        var searching by mutableStateOf(true)
+        compose.setContent {
+            AnimatedContent(searching, transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(300)) }, label = "screen") { shown ->
+                ChuriStaged {
+                    ChuriScreen(if (searching) "찾고 있어요" else "골라 볼까요?", ChuriLayout.PINNED, Modifier.testTag("screen_$shown")) {}
+                }
+            }
+        }
+        compose.mainClock.autoAdvance = false
+        searching = false
+        compose.mainClock.advanceTimeBy(100)
+        compose.onNode(hasText("찾고 있어요") and hasAnyAncestor(hasTestTag("screen_true"))).assertExists()
+        compose.onNode(hasText("골라 볼까요?") and hasAnyAncestor(hasTestTag("screen_true"))).assertDoesNotExist()
     }
 
     private fun drawsChuri(): Boolean {
