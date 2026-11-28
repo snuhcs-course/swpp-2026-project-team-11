@@ -1,23 +1,25 @@
 package com.example.metchu
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.getBoundsInRoot
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isSelected
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -25,11 +27,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.metchu.data.model.Allergen
+import com.example.metchu.data.model.Engine
 import com.example.metchu.data.model.Reason
 import com.example.metchu.data.model.SessionState
 import com.example.metchu.data.network.Bookmark
@@ -39,24 +45,22 @@ import com.example.metchu.data.repository.AppContainer
 import com.example.metchu.data.repository.Area
 import com.example.metchu.data.repository.AuthRepository
 import com.example.metchu.data.repository.RecommendRepository
-import com.example.metchu.data.model.Engine
 import com.example.metchu.data.repository.SettingsStore
 import com.example.metchu.data.repository.Setup
+import com.example.metchu.ui.common.Motion
 import com.example.metchu.ui.main.MainActivity
 import com.example.metchu.ui.start.Meal
-import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import androidx.compose.ui.test.swipeUp
-import androidx.compose.ui.test.performTouchInput
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 
 /**
  * The real screens against a fake server: what each tap sends, which screen each
@@ -106,12 +110,27 @@ class MainActivityTest {
 
     private fun tap(tag: String) = compose.onNodeWithTag(tag).performClick()
 
-    /** A picked answer is held a moment before it is sent; that wait is not one Compose tracks. */
+    /** Waits for Churi to finish speaking, then taps Continue. */
+    private fun proceed() {
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("continue") and isEnabled()).fetchSemanticsNodes().size == 1 }
+        tap("continue")
+        compose.waitForIdle()
+    }
+
+    /** Picks [id] on the slider and sends it with Continue. */
     private fun answer(id: String) {
         val sent = api.calls.size
         tap("answer_$id")
+        proceed()
         compose.waitUntil(3_000) { api.calls.size > sent }
         compose.waitForIdle()
+    }
+
+    /** Past Churi naming the dish and saying why, to the map. */
+    private fun toMap() {
+        proceed()
+        proceed()
+        compose.onNodeWithTag("sheet").assertExists()
     }
 
     private fun tapText(@StringRes id: Int) = compose.onNodeWithText(text(id)).performClick()
@@ -450,7 +469,7 @@ class MainActivityTest {
         start()
         compose.waitUntil(3_000) { compose.onAllNodesWithTag("loading").fetchSemanticsNodes().isNotEmpty() }
         gate.complete(question)
-        compose.onNodeWithTag("question").assertIsDisplayed()
+        compose.onNodeWithText(question.step.text).assertIsDisplayed()
         compose.onNodeWithTag("loading").assertDoesNotExist()
     }
 
@@ -463,25 +482,28 @@ class MainActivityTest {
         tap("start")
         compose.mainClock.advanceTimeBy(600)
         compose.onNodeWithTag("loading").assertExists()
-        compose.onNodeWithTag("question").assertDoesNotExist()
+        compose.onNodeWithText(question.step.text).assertDoesNotExist()
         compose.mainClock.autoAdvance = true
-        compose.onNodeWithTag("question").assertIsDisplayed()
+        compose.onNodeWithText(question.step.text).assertIsDisplayed()
     }
 
     @Test
-    fun anUnavailableEngineSaysSoOnTheFilter() {
+    fun anUnavailableEngineSaysSoAndGoesHome() {
         api.fail(Fixtures.httpError(503, Fixtures.json("error_engine_unavailable")))
         start()
+        compose.onNodeWithTag("problem").assertIsDisplayed()
         compose.onNodeWithText(text(R.string.error_engine_unavailable)).assertIsDisplayed()
-        compose.onNodeWithTag("start").assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.retry)).assertDoesNotExist()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("problemButton") and isEnabled()).fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithTag("problemButton").assert(hasText(text(R.string.problem_back))).performClick()
+        compose.onNodeWithTag("findMenu").assertIsDisplayed()
+        compose.onNodeWithTag("problem").assertDoesNotExist()
     }
 
     // --- question ---
 
     @Test
     fun eachCircleSendsItsOwnAnswerId() {
-        for (id in listOf("no", "probably_no", "any", "probably_yes", "yes", "unknown")) {
+        for (id in listOf("no", "probably_no", "any", "probably_yes", "yes")) {
             startWith(question)
             api.reply(question)
             answer(id)
@@ -491,19 +513,44 @@ class MainActivityTest {
     }
 
     @Test
-    fun aSlowAnswerShowsASpinnerUnderTheBar() {
+    fun continueWaitsForAnAnswerAndThePickShowsUnderChuri() {
+        startWith(question)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(question.step.text).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        compose.onNodeWithTag("continue").assertIsNotEnabled()
+        tap("answer_probably_yes")
+        compose.onNodeWithTag("answerLabel").assertTextEquals(text(R.string.level_probably_yes))
+        compose.onNodeWithTag("answer_probably_yes").assertIsSelected()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("continue") and isEnabled()).fetchSemanticsNodes().size == 1 }
+        assertEquals(emptyList<String>(), api.calls.toList())
+    }
+
+    @Test
+    fun aNewQuestionStartsWithNothingPicked() {
+        startWith(question)
+        val next = question.copy(canUndo = true, step = question.step.copy(questionId = "q:next", questionCount = 1, text = "Do you feel like noodles?"))
+        api.reply(next)
+        answer("yes")
+        compose.onNodeWithText("Do you feel like noodles?").assertIsDisplayed()
+        compose.onNodeWithTag("answer_yes").assertIsNotSelected()
+        compose.onNodeWithTag("continue").assertIsNotEnabled()
+    }
+
+    @Test
+    fun aSlowAnswerSpinsInContinue() {
         startWith(question)
         val gate = api.hold()
         answer("yes")
         compose.waitUntil(3_000) { compose.onAllNodesWithTag("loading").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasTestTag("loading") and hasAnyAncestor(hasTestTag("continue")), useUnmergedTree = true).assertExists()
         gate.complete(guess)
+        toMap()
         compose.onNodeWithTag("dish").assertIsDisplayed()
     }
 
     @Test
     fun theQuestionTextComesFromTheServer() {
         startWith(question)
-        compose.onNodeWithTag("question").assertIsDisplayed()
         compose.onNodeWithText(question.step.text).assertIsDisplayed()
         // First question: there is nothing to recommend from yet, and Back leaves the session instead of undoing.
         compose.onNodeWithTag("recommendNow").assertDoesNotExist()
@@ -536,83 +583,22 @@ class MainActivityTest {
     }
 
     @Test
-    fun theSliderHandleGlidesHomeOnTheNextQuestion() {
-        startWith(question)
-        val next = question.copy(
-            canUndo = true,
-            step = question.step.copy(questionId = "q:next", questionCount = 1, text = "Do you feel like noodles?")
-        )
-        api.reply(next)
-        val sent = api.calls.size
-        tap("answer_yes")
-        compose.waitUntil(3_000) { api.calls.size > sent }
-        compose.mainClock.autoAdvance = false
-        compose.mainClock.advanceTimeByFrame()
-        compose.onNodeWithText("Do you feel like noodles?").assertExists()
-        compose.onNodeWithTag("handle").assertExists()
-        compose.mainClock.advanceTimeBy(1_000)
-        compose.onNodeWithTag("handle").assertDoesNotExist()
-        compose.mainClock.autoAdvance = true
-    }
-
-    @Test
-    fun anUndoDuringTheReturnKeepsTheHandleUntilItsOwnReturnEnds() {
-        startWith(question)
-        val next = question.copy(
-            canUndo = true,
-            step = question.step.copy(questionId = "q:next", questionCount = 1, text = "Do you feel like noodles?")
-        )
-        api.reply(next)
-        val sent = api.calls.size
-        tap("answer_yes")
-        compose.waitUntil(3_000) { api.calls.size > sent }
-        compose.mainClock.autoAdvance = false
-        compose.mainClock.advanceTimeBy(200)
-        api.reply(question)
-        tap("back")
-        compose.mainClock.advanceTimeByFrame()
-        compose.onNodeWithText(question.step.text).assertExists()
-        // The first return would have ended here; the second one is still running.
-        compose.mainClock.advanceTimeBy(300)
-        compose.onNodeWithTag("handle").assertExists()
-        compose.mainClock.advanceTimeBy(1_000)
-        compose.onNodeWithTag("handle").assertDoesNotExist()
-        compose.mainClock.autoAdvance = true
-    }
-
-    @Test
-    fun anAnsweredQuestionStaysAboveAndCanBeRevisited() {
-        startWith(question)
-        val next = question.copy(
-            canUndo = true,
-            step = question.step.copy(questionId = "q:next", questionCount = 1, text = "Do you feel like noodles?")
-        )
-        api.reply(next)
-        answer("yes")
-        compose.onNodeWithText("Do you feel like noodles?").assertIsDisplayed()
-        compose.onNodeWithText(question.step.text).assertIsDisplayed()
-
-        api.reply(question)
-        val sent = api.calls.size
-        compose.onNodeWithText(question.step.text).performClick()
-        // The row shows itself held for a moment before it goes back.
-        compose.waitUntil(3_000) { api.calls.size > sent }
-        assertEquals("undo ${question.sessionId}", api.calls.last())
-    }
-
-    @Test
-    fun theDishsStepNeverShowsAsAQuestionWhileTheScreenFades() {
+    fun theLastAnswerNamesTheDishThenSaysWhyThenShowsTheMap() {
         startWith(question)
         api.reply(guess)
-        val sent = api.calls.size
-        tap("answer_yes")
-        compose.waitUntil(3_000) { api.calls.size > sent }
-        compose.mainClock.autoAdvance = false
-        compose.mainClock.advanceTimeByFrame()
-        compose.onAllNodes(hasText(guess.step.text)).assertCountEquals(0)
-        compose.onNodeWithTag("question").assertTextEquals(question.step.text)
-        compose.mainClock.autoAdvance = true
-        compose.onNodeWithTag("dish").assertIsDisplayed()
+        answer("yes")
+        val dish = guess.step.food!!.displayName
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText(dish, substring = true) and hasAnyAncestor(hasTestTag("bubble")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("sheet").assertDoesNotExist()
+        proceed()
+        compose.onNodeWithText(text(R.string.result_intro_reason)).assertIsDisplayed()
+        // Back goes from why to the dish, and from the dish to the last question.
+        Espresso.pressBack()
+        compose.onNode(hasText(dish, substring = true) and hasAnyAncestor(hasTestTag("bubble")), useUnmergedTree = true).assertExists()
+        api.reply(question)
+        tap("back")
+        assertEquals("undo ${guess.sessionId}", api.calls.last())
+        compose.onNodeWithText(question.step.text).assertIsDisplayed()
     }
 
     @Test
@@ -627,6 +613,7 @@ class MainActivityTest {
         api.reply(guess)
         tap("recommendNow")
         assertEquals("recommend-now ${question.sessionId}", api.calls.last())
+        toMap()
         compose.onNodeWithTag("dish").assertIsDisplayed()
     }
 
@@ -635,58 +622,80 @@ class MainActivityTest {
     @Test
     fun aGuessShowsTheDishAndItsCafeteria() {
         startWith(guess)
+        toMap()
         val food = guess.step.food!!
-        compose.onNodeWithText(food.displayName).assertIsDisplayed()
-        compose.onNodeWithText(food.offers.single().restaurant).assertIsDisplayed()
+        compose.onNodeWithTag("dish", useUnmergedTree = true).assertTextEquals(food.displayName)
+        compose.onNodeWithTag("placeName", useUnmergedTree = true).assertTextEquals(food.offers.single().restaurant.replace('>', ' '))
     }
 
     @Test
-    fun aGuessShowsItsReasonWhenTheServerSendsOne() {
+    fun churiSaysTheReasonWhenTheServerSendsOne() {
         api.reason = Reason(guess.step.food!!.foodId, "Spicy, as you wanted.")
         startWith(guess)
+        proceed()
         compose.onNodeWithText("Spicy, as you wanted.").assertIsDisplayed()
     }
 
     @Test
-    fun aReasonBeingWrittenHoldsItsPlace() {
+    fun aReasonBeingWrittenSaysSoUntilItComes() {
         val held = CompletableDeferred<Reason>()
         api.heldReason = held
         startWith(guess)
-        compose.onNodeWithTag("reasonWriting").assertIsDisplayed()
+        proceed()
+        compose.onNodeWithText(text(R.string.reason_writing)).assertIsDisplayed()
         held.complete(Reason(guess.step.food!!.foodId, "Spicy, as you wanted."))
         compose.onNodeWithText("Spicy, as you wanted.").assertIsDisplayed()
-        compose.onNodeWithTag("reasonWriting").assertDoesNotExist()
     }
 
     @Test
-    fun aFailedReasonLeavesNoPlaceholder() {
+    fun aFailedReasonFallsBackToAShortLine() {
         startWith(guess)
-        compose.onNodeWithTag("dish").assertIsDisplayed()
-        compose.onNodeWithTag("reasonWriting").assertDoesNotExist()
+        proceed()
+        compose.onNodeWithText(text(R.string.result_intro_reason)).assertIsDisplayed()
     }
 
     @Test
-    fun aCafeteriaOnTheMapOffersWalkingDirections() {
+    fun aCafeteriaOffersDirectionsAndTheMapApp() {
         startWith(guess)
-        compose.onNodeWithTag("directionsButton").assertIsDisplayed()
-        compose.onNodeWithContentDescription(text(R.string.result_directions)).assertHasClickAction()
+        toMap()
+        compose.onNodeWithTag("directionsButton").assertIsDisplayed().assertHasClickAction()
+        compose.onNodeWithTag("openMapButton").assertIsDisplayed().assertHasClickAction()
     }
 
     @Test
-    fun menuListsWhatTheCafeteriaServes() {
+    fun allMenusListsWhatTheCafeteriaServesUnderIt() {
         val menu = Fixtures.menu()
         api.menu = menu
         startWith(guess)
+        toMap()
         tap("menuButton")
         assertEquals(listOf("${guess.sessionId} ${guess.step.food!!.offers.single().restaurant}"), api.menuCalls.toList())
         compose.onNodeWithTag("menu").assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.result_menu_note)).assertIsDisplayed()
-        compose.onNodeWithText(menu.dishes.first().displayName).assertIsDisplayed()
+        compose.onNodeWithTag("menuButton").assertIsSelected()
+        compose.onNodeWithText(menu.dishes.first { it.meal == guess.step.food!!.offers.single().meal }.displayName).assertExists()
 
-        // Back closes the list and stays on the dish.
-        Espresso.pressBack()
+        // A second tap folds it away and stays on the dish.
+        tap("menuButton")
         compose.onNodeWithTag("menu").assertDoesNotExist()
         compose.onNodeWithTag("dish").assertIsDisplayed()
+        assertEquals(emptyList<String>(), api.calls.toList())
+    }
+
+    @Test
+    fun theStarShowsOnlyWhenSignedIn() {
+        startWith(guess)
+        toMap()
+        compose.onNodeWithTag("bookmark").assertDoesNotExist()
+    }
+
+    @Test
+    fun thePlusOpensFindAnotherAndATapElsewhereClosesIt() {
+        startWith(guess)
+        toMap()
+        tap("more")
+        compose.onNodeWithText(text(R.string.result_more)).assertIsDisplayed()
+        compose.onNodeWithTag("dish").performClick()
+        compose.onNodeWithText(text(R.string.result_more)).assertDoesNotExist()
         assertEquals(emptyList<String>(), api.calls.toList())
     }
 
@@ -695,50 +704,54 @@ class MainActivityTest {
         // The group used to get a ban link once it made up two of the last three proposals.
         assertEquals(guess.step.food!!.foodGroup, groupGuess.step.food!!.foodGroup)
         startWith(guess)
+        toMap()
         api.reply(groupGuess)
-        tapText(R.string.result_more)
-        compose.onNodeWithTag("dish").assertTextEquals(groupGuess.step.group!!.displayName)
-        compose.onNodeWithTag("ban").assertDoesNotExist()
-        compose.onNodeWithTag("more").assertIsDisplayed()
+        findAnother()
         assertEquals("feedback ${guess.sessionId} ${guess.step.guessId} false", api.calls.last())
+        toMap()
+        compose.onNodeWithTag("dish", useUnmergedTree = true).assertTextEquals(groupGuess.step.group!!.displayName)
+        compose.onNodeWithTag("more").assertIsDisplayed()
     }
 
     @Test
-    fun aGroupGuessNamesTheGroup() {
-        startWith(groupGuess)
-        compose.onNodeWithTag("dish").assertIsDisplayed()
-        compose.onNodeWithText(groupGuess.step.group!!.displayName).assertIsDisplayed()
-    }
-
-    @Test
-    fun theDishNameMovesTheSheetLikeItsHandle() {
+    fun theGrabberMovesTheSheetBetweenItsStops() {
         startWith(guess)
-        val before = compose.onNodeWithTag("dish").getBoundsInRoot().top
-        compose.onNodeWithTag("dish").performClick()
-        compose.waitForIdle()
-        assertNotEquals(before, compose.onNodeWithTag("dish").getBoundsInRoot().top)
+        toMap()
+        val before = compose.onNodeWithTag("sheet").getBoundsInRoot().top
+        tap("grabber")
+        settle()
+        assertTrue(compose.onNodeWithTag("sheet").getBoundsInRoot().top < before)
+        tap("grabber")
+        settle()
+        assertEquals(before, compose.onNodeWithTag("sheet").getBoundsInRoot().top)
+        compose.onNodeWithTag("grabber").performTouchInput { swipeDown(startY = centerY, endY = centerY + 300f, durationMillis = 400) }
+        settle()
+        assertTrue(compose.onNodeWithTag("sheet").getBoundsInRoot().top > before)
+        compose.onNodeWithTag("peek", useUnmergedTree = true).assertExists()
     }
 
     @Test
-    fun draggingTheHeaderUpRaisesTheSheet() {
-        // One cafeteria, and still the sheet rises from half to full.
+    fun draggingTheGrabberUpRaisesTheSheet() {
         startWith(guess)
-        val before = compose.onNodeWithTag("dish").getBoundsInRoot().top
-        compose.onNodeWithTag("dish").performTouchInput { swipeUp(startY = centerY, endY = centerY - 300f, durationMillis = 400) }
-        compose.waitForIdle()
-        assertTrue(compose.onNodeWithTag("dish").getBoundsInRoot().top < before)
+        toMap()
+        val before = compose.onNodeWithTag("sheet").getBoundsInRoot().top
+        compose.onNodeWithTag("grabber").performTouchInput { swipeUp(startY = centerY, endY = centerY - 300f, durationMillis = 400) }
+        settle()
+        assertTrue(compose.onNodeWithTag("sheet").getBoundsInRoot().top < before)
     }
 
     @Test
     fun findAnotherTurnsTheDishDownAndBackUndoes() {
         startWith(guess)
+        toMap()
         api.reply(question)
-        tapText(R.string.result_more)
+        findAnother()
         assertEquals("feedback ${guess.sessionId} ${guess.step.guessId} false", api.calls.last())
-        compose.onNodeWithTag("question").assertIsDisplayed()
+        compose.onNodeWithText(question.step.text).assertIsDisplayed()
         tap("back")
 
         startWith(guess)
+        toMap()
         api.reply(question)
         tap("back")
         assertEquals("undo ${guess.sessionId}", api.calls.last())
@@ -747,22 +760,26 @@ class MainActivityTest {
     @Test
     fun findAnotherStaysOnEveryDishAndTurnsDownTheCurrentOne() {
         startWith(guess)
+        toMap()
         api.reply(question)
-        tapText(R.string.result_more)
+        findAnother()
         api.reply(groupGuess)
         answer("yes")
-        compose.onNodeWithText(text(R.string.result_more)).assertIsDisplayed()
+        toMap()
 
-        // The chips list the newest first; the second is the dish turned down.
-        compose.onAllNodesWithTag("dishChip")[1].performClick()
+        // The dishes found so far, oldest first: back to the one turned down.
+        tap("historyToggle")
+        compose.onAllNodesWithTag("historyRow")[0].performClick()
+        compose.onNodeWithTag("dish", useUnmergedTree = true).assertTextEquals(guess.step.food!!.displayName)
         api.reply(question)
-        tapText(R.string.result_more)
+        findAnother()
         assertEquals("feedback ${groupGuess.sessionId} ${groupGuess.step.guessId} false", api.calls.last())
     }
 
     @Test
     fun startOverLeavesTheResultAndResumeBringsItBack() {
         startWith(guess)
+        toMap()
         tap("home")
         compose.onNodeWithTag("findMenu").assertIsDisplayed()
         tap("resume")
@@ -771,29 +788,60 @@ class MainActivityTest {
     }
 
     @Test
-    fun nothingToRecommendSaysWhy() {
+    fun nothingToRecommendSaysWhyAndGoesHome() {
         startWith(unavailable)
-        compose.onNodeWithTag("unavailable").assertIsDisplayed()
+        compose.onNodeWithTag("problem").assertIsDisplayed()
         tap("back")
         compose.onNodeWithTag("start").assertIsDisplayed()
+
+        startWith(unavailable)
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("problemButton") and isEnabled()).fetchSemanticsNodes().size == 1 }
+        tap("problemButton")
+        compose.onNodeWithTag("findMenu").assertIsDisplayed()
     }
 
     // --- errors ---
 
     @Test
-    fun aFailedRequestShowsABannerAndTryAgainRepeatsIt() {
+    fun aFailedRequestCoversTheScreenAndTryAgainRepeatsIt() {
         startWith(question)
         api.fail(IOException("offline"))
         answer("no")
+        compose.onNodeWithTag("problem").assertIsDisplayed()
         compose.onNodeWithText(text(R.string.error_no_server)).assertIsDisplayed()
-        compose.onNodeWithTag("question").assertIsDisplayed()
 
-        api.reply(guess)
-        tapText(R.string.retry)
+        api.reply(question)
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("problemButton") and isEnabled()).fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithTag("problemButton").assert(hasText(text(R.string.retry))).performClick()
         assertEquals(
             List(2) { "answer ${question.sessionId} ${question.step.questionId} no" },
             api.calls.toList()
         )
-        compose.onNodeWithTag("errorBanner").assertDoesNotExist()
+        compose.onNodeWithTag("problem").assertDoesNotExist()
+    }
+
+    @Test
+    fun backOnAFailedRequestPutsItAwayWithoutRetrying() {
+        startWith(question)
+        api.fail(IOException("offline"))
+        answer("no")
+        compose.onNodeWithTag("problem").assertIsDisplayed()
+        Espresso.pressBack()
+        compose.onNodeWithTag("problem").assertDoesNotExist()
+        compose.onNodeWithText(question.step.text).assertIsDisplayed()
+        assertEquals(1, api.calls.size)
+    }
+
+    /** The sheet moves on a coroutine the test's idling does not wait for. */
+    private fun settle() {
+        SystemClock.sleep(Motion.SHEET_UP_MS + 200L)
+        compose.waitForIdle()
+    }
+
+    /** Opens the + into Find another and taps it. */
+    private fun findAnother() {
+        tap("more")
+        tap("more")
+        compose.waitForIdle()
     }
 }

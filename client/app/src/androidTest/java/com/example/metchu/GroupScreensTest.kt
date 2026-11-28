@@ -17,6 +17,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -29,6 +30,7 @@ import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.metchu.data.model.RoomState
+import com.example.metchu.ui.group.GroupQuestionScreen
 import com.example.metchu.ui.group.GroupResultScreen
 import com.example.metchu.ui.group.LobbyScreen
 import org.junit.Assert.assertEquals
@@ -203,5 +205,65 @@ class GroupScreensTest {
         compose.onNode(hasTestTag("loading") and hasAnyAncestor(hasTestTag("startRoom")), useUnmergedTree = true).assertIsDisplayed()
         val loading = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.loading)
         compose.onNodeWithTag("startRoom").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, loading))
+    }
+
+    // --- question ---
+
+    private val asking: RoomState = Fixtures.room("room_asking").let { r ->
+        r.copy(myAnswer = null, members = r.members.map { it.copy(answered = it.id != r.me) })
+    }
+    private var room by mutableStateOf<RoomState>(asking)
+    private val answers = mutableListOf<String>()
+    private var revealed = false
+
+    private fun showQuestion() = compose.setContent {
+        GroupQuestionScreen(room, busy = false, onAnswer = { answers += it }, onLeave = {}, onRevealed = { revealed = true })
+    }
+
+    private fun proceed() {
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("continue") and isEnabled()).fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithTag("continue").performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun theMembersStandOverTheBubbleAndTheSecondsLeftUnderChuri() {
+        showQuestion()
+        val bubble = compose.onNodeWithTag("bubble").getBoundsInRoot()
+        asking.members.forEach { assertTrue(compose.onNodeWithTag("member_${it.id}").assertIsDisplayed().getBoundsInRoot().bottom <= bubble.top) }
+        // This phone's member first.
+        assertTrue(compose.onNodeWithTag("member_${asking.me}").getBoundsInRoot().left < compose.onNodeWithTag("member_1").getBoundsInRoot().left)
+        compose.onNodeWithTag("secondsLeft").assertIsDisplayed()
+        compose.onNodeWithTag("continue").assertIsNotEnabled()
+        compose.onNodeWithTag("back").assertDoesNotExist()
+        compose.onNodeWithTag("recommendNow").assertDoesNotExist()
+    }
+
+    @Test
+    fun continueSendsThePickThenTheScreenWaitsForTheOthers() {
+        showQuestion()
+        compose.onNodeWithTag("answer_yes").performClick()
+        compose.onNodeWithTag("secondsLeft").assertDoesNotExist()
+        proceed()
+        compose.runOnIdle {
+            assertEquals(listOf("yes"), answers)
+            room = asking.copy(myAnswer = "yes")
+        }
+        val waiting = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.group_waiting)
+        compose.onNodeWithTag("continue").assert(hasText(waiting)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun theFoundRestaurantsAreNamedThenWhyThenTheyOpen() {
+        showQuestion()
+        compose.runOnIdle { room = found(0, 0) }
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(hasAnyAncestor(hasTestTag("bubble")) and hasText("식당 0", substring = true) and hasText("식당 1", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        proceed()
+        val why = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.group_intro_reason_balanced)
+        compose.onNode(hasAnyAncestor(hasTestTag("bubble")) and hasText(why), useUnmergedTree = true).assertExists()
+        proceed()
+        compose.runOnIdle { assertTrue(revealed) }
     }
 }

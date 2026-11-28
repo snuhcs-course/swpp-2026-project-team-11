@@ -252,6 +252,18 @@ class GroupViewModelTest {
     }
 
     @Test
+    fun tryAgainSendsTheFailedJoinAgain() {
+        api.fail(java.io.IOException("offline"))
+        viewModel.join(null, "1234", "서연", emptyList(), "ko")
+        assertEquals(R.string.error_no_server, viewModel.error.value!!.message)
+        api.reply(created)
+        viewModel.retry()
+        assertEquals(listOf("join null 1234 서연", "join null 1234 서연"), api.calls.toList())
+        assertNull(viewModel.error.value)
+        assertEquals(code, viewModel.room.value!!.code)
+    }
+
+    @Test
     fun aStaleAnswerWaitsForTheNextPoll() {
         create()
         api.reply(asking)
