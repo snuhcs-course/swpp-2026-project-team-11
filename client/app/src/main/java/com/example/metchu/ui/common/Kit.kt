@@ -168,8 +168,8 @@ fun MetchuButton(
 }
 
 /**
- * A 30 dp capsule: soft grey with grey text, or yellow once [on]. For picks like the meal: one
- * of several ([Role.RadioButton]) or any number ([Role.Checkbox]).
+ * A 30 dp capsule: soft grey with grey text, or white with a yellow outline and dark text once
+ * [on]. For picks like the meal: one of several ([Role.RadioButton]) or any number ([Role.Checkbox]).
  */
 @Composable
 fun Capsule(text: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, role: Role = Role.Checkbox) {
@@ -178,15 +178,23 @@ fun Capsule(text: String, on: Boolean, onClick: () -> Unit, modifier: Modifier =
         modifier
             .height(30.dp)
             .pressScale(interaction, 0.95f)
-            .clip(CircleShape)
-            .background(fadingColor(if (on) Palette.Accent else Palette.SurfaceSoft))
+            .pickedLook(on)
             .selectable(on, interaction, indication = null, role = role, onClick = onClick)
             .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, style = Type.Body, color = fadingColor(if (on) Palette.OnAccent else Palette.TextSecondary), maxLines = 1)
+        Text(text, style = Type.Body, color = pickedInk(on), maxLines = 1)
     }
 }
+
+/** A capsule's fill and outline: soft grey, or white with a yellow outline once [on]. */
+@Composable
+private fun Modifier.pickedLook(on: Boolean): Modifier = clip(CircleShape)
+    .background(fadingColor(if (on) Palette.Surface else Palette.SurfaceSoft))
+    .border(1.dp, fadingColor(if (on) Palette.Accent else Color.Transparent, "outline"), CircleShape)
+
+@Composable
+private fun pickedInk(on: Boolean): Color = fadingColor(if (on) Palette.Text else Palette.TextSecondary, "ink")
 
 /** A white 30 dp outlined capsule with a 12 sp label, such as "All menus" on a place. [on] fills it yellow and marks it selected. */
 @Composable
