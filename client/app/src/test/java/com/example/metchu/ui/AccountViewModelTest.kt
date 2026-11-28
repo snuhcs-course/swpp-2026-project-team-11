@@ -258,6 +258,15 @@ class AccountViewModelTest {
     }
 
     @Test
+    fun anEmptyListLoadsAsEmptyNotAsAFailure() {
+        launchSignedIn()
+        api.reply(BookmarksReply(emptyList()))
+        viewModel.loadBookmarks()
+        assertEquals(emptyList<Bookmark>(), viewModel.bookmarks.value)
+        assertEquals(false, viewModel.savedFailed.value)
+    }
+
+    @Test
     fun aFailedLoadCanBeRetried() {
         launchSignedIn()
         api.fail(IOException("offline"))

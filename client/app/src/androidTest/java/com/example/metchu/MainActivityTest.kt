@@ -349,6 +349,17 @@ class MainActivityTest {
     }
 
     @Test
+    fun anEmptyListSaysSoWithoutOfferingARetry() {
+        tap("settings")
+        logIn()
+        authApi.reply(BookmarksReply(emptyList()))
+        tap("settingsBookmarks")
+        compose.onNodeWithTag("savedEmpty").assertTextEquals(text(R.string.bookmarks_empty))
+        compose.onNodeWithTag("savedRetry").assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.saved_failed)).assertDoesNotExist()
+    }
+
+    @Test
     fun aGuestLogsInFromTheSettingsAndOutAgain() {
         tap("settings")
         compose.onNodeWithText(text(R.string.account_guest)).assertIsDisplayed()
