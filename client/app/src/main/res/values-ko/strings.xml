@@ -98,7 +98,7 @@
     <string name="allergen_chicken">닭고기</string>
     <string name="allergen_beef">쇠고기</string>
     <string name="allergen_squid">오징어</string>
-    <string name="allergen_shellfish">조개류(굴·전복·홍합)</string>
+    <string name="allergen_shellfish">조개류</string>
     <string name="allergen_pine_nut">잣</string>
 
     <string name="recommend_now">바로 추천받기</string>
