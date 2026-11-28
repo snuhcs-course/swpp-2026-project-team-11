@@ -1,6 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- An empty layer with the background's size until the logo is ready. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <size android:width="108dp" android:height="108dp" />
-    <solid android:color="@android:color/transparent" />
-</shape>
+<!-- Churi glaring with a "!", from the Figma file's icon page (frame "Android", 204:3090). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="18" android:translateY="18">
+        <path android:fillColor="#FFC242" android:pathData="M32.5105 81.9353L30.204 77.9896L40.023 72.2513L57.9925 54.2402L61.2283 57.4679L42.8404 75.8984L32.5105 81.9353Z" />
+        <path android:fillColor="#FFC242" android:pathData="M43.1705 82.7184L40.6294 74.8016L33.2844 72.7723L34.5011 68.3676L44.2257 71.0539L47.5224 81.3219L43.1705 82.7184Z" />
+        <path android:fillColor="#FFC242" android:pathData="M68.9023 91.6274L66.0363 88.0666L75.1342 80.745L86.1598 57.5816L90.2863 59.5459L78.8128 83.6507L68.9023 91.6274Z" />
+        <path android:fillColor="#FFD945" android:pathData="M105.922 38.9998C105.922 57.8609 88.6146 73.1512 67.2641 73.1512C55.4473 73.1512 44.8696 68.4681 37.7775 61.0855C32.8883 59.7205 28.5546 57.1348 25.1736 53.702C22.9118 51.4046 21.0755 48.7274 19.7857 45.7841C18.4207 42.6672 17.6671 39.2506 17.6671 35.6685C17.6671 25.2492 23.8198 15.7277 33.3108 11.9039C35.7137 10.936 38.8886 9.38414 40.4466 8.60719C40.8965 8.38273 41.449 8.51781 41.7303 8.93523C41.8979 9.18406 42.1305 9.36891 42.4311 9.2643C45.0737 8.33805 47.0715 7.62609 48.0414 7.27773C48.4101 7.1457 48.8234 7.23508 49.0987 7.51336C49.4105 7.82719 49.8441 8.15828 50.1844 8.00898C55.3783 5.71469 61.0607 4.84734 67.2641 4.84734C88.6146 4.84734 105.922 20.1376 105.922 38.9998Z" />
+        <path android:fillColor="#FFD945" android:pathData="M25.1736 53.7019L14.6345 55.7596C13.7265 55.9363 13.0734 54.9065 13.6219 54.161L19.7857 45.7841C21.0755 48.7274 22.9118 51.4046 25.1736 53.7019Z" />
+        <path android:fillColor="#141400" android:pathData="M42.7778 52.1005C45.437 51.5797 47.3077 49.7015 46.9559 47.9054C46.6042 46.1092 44.1633 45.0753 41.504 45.5961C38.8448 46.1168 36.9741 47.9951 37.3259 49.7912C37.6776 51.5874 40.1185 52.6213 42.7778 52.1005Z" />
+        <path android:fillColor="#FFD945" android:pathData="M33.5555 50.9781L59 43.1648L45.7166 40.0337L33.5555 50.9781Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M51.488 41.64L50.528 21H58.688L57.728 41.64H51.488ZM54.608 53.016C51.968 53.016 50 51.048 50 48.408C50 45.768 51.968 43.8 54.608 43.8C57.248 43.8 59.216 45.768 59.216 48.408C59.216 51.048 57.248 53.016 54.608 53.016Z" />
+    </group>
+</vector>
