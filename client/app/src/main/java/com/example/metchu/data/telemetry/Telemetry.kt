@@ -18,12 +18,15 @@ interface Telemetry {
     /** Starts timing a [method] request to [url]; the reply finishes it, or a failure with no code. */
     fun request(method: String, url: String): Request
 
-    /** An unexpected error the app recovered from, sent with the crash reports as a non-fatal one. */
+    /**
+     * An unexpected error the app recovered from, sent with the crash reports as a non-fatal one.
+     * Only its types and stack go out ([ReportedError]): a message can hold text from a reply.
+     */
     fun error(error: Throwable)
 
     /** A request being timed. */
     fun interface Request {
-        /** [code] is null when no reply came; sizes are in bytes, 0 when unknown. */
+        /** [code] is null when no reply came; sizes are in bytes, -1 when unknown. */
         fun finish(code: Int?, requestBytes: Long, responseBytes: Long)
     }
 
@@ -34,6 +37,25 @@ interface Telemetry {
         override fun error(error: Throwable) = Unit
     }
 }
+
+/**
+ * What a non-fatal report keeps of [error]: the types along its cause chain as the message, and its
+ * stack. The original messages and causes stay on the phone, as they can hold a reply's raw values.
+ */
+class ReportedError(error: Throwable) : Exception(
+    generateSequence(error) { it.cause }.take(5).joinToString(" <- ") { it.javaClass.name }
+) {
+    init {
+        stackTrace = error.stackTrace
+    }
+}
+
+/**
+ * Whether [this] is a reply the app could not read (JSON cut short or malformed), not a network
+ * failure, although both are IOExceptions.
+ */
+fun Throwable.isUnreadableReply(): Boolean =
+    this is com.google.gson.stream.MalformedJsonException || this is java.io.EOFException
 
 /** The telemetry the running app reports to; MainActivity sets it before anything else runs. */
 object AppTelemetry {

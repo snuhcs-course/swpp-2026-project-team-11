@@ -7,6 +7,7 @@ import com.example.metchu.FakeRoomApi
 import com.example.metchu.FakeTelemetry
 import com.example.metchu.Fixtures
 import com.example.metchu.MemoryAccountStore
+import com.example.metchu.R
 import com.example.metchu.data.model.AnswerId
 import com.example.metchu.data.model.Engine
 import com.example.metchu.data.network.EventRequest
@@ -29,6 +30,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import com.google.gson.stream.MalformedJsonException
 import java.io.IOException
 
 /** Feature usage for the telemetry: each action the user takes counts once, a retry does not. */
@@ -79,7 +81,6 @@ class FeatureUsageTest {
                 "solo_find_another",
                 "solo_undo",
                 "solo_recommend_now answered=${question.step.questionCount}",
-                "menu_open",
                 "bookmark_add",
                 "solo_home step=guess",
                 "solo_resume"
@@ -100,6 +101,20 @@ class FeatureUsageTest {
         assertEquals(listOf("solo_start"), telemetry.names)
         api.fail(IllegalStateException("not the reply this app expects"))
         viewModel.answer(AnswerId.NO, question.step)
+        assertEquals(1, telemetry.errors.size)
+    }
+
+    @Test
+    fun aReplyCutShortIsAServerErrorReportedAndNoServerIsNot() {
+        val api = FakeApi()
+        val viewModel = RecommendViewModel(RecommendRepository(api), telemetry)
+        api.fail(MalformedJsonException("Unterminated object"))
+        viewModel.start("LU")
+        assertEquals(R.string.error_server, viewModel.error.value?.message)
+        assertEquals(1, telemetry.errors.size)
+        api.fail(IOException("offline"))
+        viewModel.retry()
+        assertEquals(R.string.error_no_server, viewModel.error.value?.message)
         assertEquals(1, telemetry.errors.size)
     }
 
@@ -165,6 +180,7 @@ class FeatureUsageTest {
         viewModel.signUp("metchu_user", "a-long-password-1", "a-long-password-1")
         viewModel.logOut()
         viewModel.clear(SavedList.HISTORY)
+        viewModel.google { null }
         assertEquals(listOf("account_log_in", "account_sign_up", "account_log_out"), telemetry.features.toList())
     }
 }

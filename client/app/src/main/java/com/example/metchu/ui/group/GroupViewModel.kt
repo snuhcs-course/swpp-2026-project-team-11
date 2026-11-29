@@ -18,6 +18,7 @@ import com.example.metchu.data.repository.RoomRepository
 import com.example.metchu.data.telemetry.AppTelemetry
 import com.example.metchu.data.telemetry.Feature
 import com.example.metchu.data.telemetry.Telemetry
+import com.example.metchu.data.telemetry.isUnreadableReply
 import com.example.metchu.ui.main.AnsweredQuestion
 import com.example.metchu.ui.main.UiError
 import kotlinx.coroutines.CancellationException
@@ -78,12 +79,12 @@ class GroupViewModel(
         areas: List<String>,
         priceLevels: List<Int>? = null,
         roundSeconds: Int = RoomApi.DEFAULT_ROUND_SECONDS
-    ) = enter(Feature.ROOM_CREATE to mapOf("round_seconds" to roundSeconds.toString(), "signed_in" to (account != null).toString())) {
+    ) = enter(Feature.ROOM_CREATE, mapOf("round_seconds" to roundSeconds.toString(), "signed_in" to (account != null).toString())) {
         repository.create(account, name, allergies, language, meal, areas, priceLevels, roundSeconds)
     }
 
     fun join(account: String?, code: String, name: String?, allergies: List<Allergen>, language: String) =
-        enter(Feature.ROOM_JOIN to mapOf("signed_in" to (account != null).toString())) {
+        enter(Feature.ROOM_JOIN, mapOf("signed_in" to (account != null).toString())) {
             repository.join(account, code, name, allergies, language)
         }
 
@@ -93,29 +94,29 @@ class GroupViewModel(
      */
     fun addBot() = act(resend = false) { repository.addBot(it) }
 
-    fun start() = act(used = Feature.ROOM_START) { repository.start(it) }
+    fun start() = act(feature = Feature.ROOM_START) { repository.start(it) }
 
     fun answer(answerId: String) {
         val question = _room.value?.question ?: return
-        act(used = Feature.ROOM_ANSWER, params = mapOf("answer" to answerId)) {
+        act(feature = Feature.ROOM_ANSWER, params = mapOf("answer" to answerId)) {
             // Kept for the history: when this answer ends the round, the reply already holds the next question.
             sent = question.questionId to answerId
             repository.answer(it, question.questionId, answerId)
         }
     }
 
-    fun recommendNow() = act(used = Feature.ROOM_RECOMMEND_NOW) { repository.recommendNow(it) }
+    fun recommendNow() = act(feature = Feature.ROOM_RECOMMEND_NOW) { repository.recommendNow(it) }
 
     /**
      * Replaces the restaurants with ones the room has not been shown. A failed one is not sent
      * again: the server may have replaced them already, so [retry] fetches the room instead.
      */
-    fun another() = act(resend = false, used = Feature.ROOM_FIND_ANOTHER) { repository.another(it) }
+    fun another() = act(resend = false, feature = Feature.ROOM_FIND_ANOTHER) { repository.another(it) }
 
     fun vote(pick: Int, agree: Boolean) =
-        act(blocking = false, used = Feature.ROOM_VOTE, params = mapOf("agree" to agree.toString())) { repository.vote(it, pick, agree) }
+        act(blocking = false, feature = Feature.ROOM_VOTE, params = mapOf("agree" to agree.toString())) { repository.vote(it, pick, agree) }
 
-    fun decide(pick: Int) = act(used = Feature.ROOM_DECIDE) { repository.decide(it, pick) }
+    fun decide(pick: Int) = act(feature = Feature.ROOM_DECIDE) { repository.decide(it, pick) }
 
     /** Leaves at once on this phone; the server is told on the side. */
     fun leave() {
@@ -144,10 +145,14 @@ class GroupViewModel(
         again()
     }
 
-    /** [used] is the feature to count, null for a retry. */
-    private fun enter(used: Pair<String, Map<String, String>>?, request: suspend () -> Pair<Membership, RoomState>) {
+    /** [feature] is the feature to count, with [params]; null for a retry. */
+    private fun enter(
+        feature: String?,
+        params: Map<String, String> = emptyMap(),
+        request: suspend () -> Pair<Membership, RoomState>
+    ) {
         if (_busy.value == true) return
-        used?.let { (feature, params) -> telemetry.feature(feature, params) }
+        feature?.let { telemetry.feature(it, params) }
         _busy.value = true
         _error.value = null
         viewModelScope.launch {
@@ -160,7 +165,7 @@ class GroupViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                failed = { enter(null, request) }
+                failed = { enter(null, request = request) }
                 fail(e, code(e))
             } finally {
                 _busy.value = false
@@ -168,17 +173,17 @@ class GroupViewModel(
         }
     }
 
-    /** [used] is the feature to count, with [params]; null for a retry or a refresh. */
+    /** [feature] is the feature to count, with [params]; null for a retry or a refresh. */
     private fun act(
         blocking: Boolean = true,
         resend: Boolean = true,
-        used: String? = null,
+        feature: String? = null,
         params: Map<String, String> = emptyMap(),
         request: suspend (Membership) -> RoomState
     ) {
         val room = membership ?: return
         if (blocking && _busy.value == true) return
-        used?.let { telemetry.feature(it, params) }
+        feature?.let { telemetry.feature(it, params) }
         if (blocking) _busy.value = true
         _error.value = null
         val mine = ++actions
@@ -257,7 +262,7 @@ class GroupViewModel(
 
     private fun fail(e: Exception, code: String?) {
         _error.value = when {
-            e is IOException -> UiError(R.string.error_no_server, canRetry = true)
+            e is IOException && !e.isUnreadableReply() -> UiError(R.string.error_no_server, canRetry = true)
             else -> when (code) {
                 RoomApi.ROOM_NOT_FOUND -> UiError(R.string.group_error_not_found, canRetry = false)
                 RoomApi.ROOM_STARTED -> UiError(R.string.group_error_started, canRetry = false)
@@ -267,7 +272,8 @@ class GroupViewModel(
                 else -> UiError(R.string.error_server, canRetry = true)
             }
         }
-        if (e !is HttpException && e !is IOException) {
+        // A reply this app cannot use is reported; a refusal or a network failure is not.
+        if (e !is HttpException && (e !is IOException || e.isUnreadableReply())) {
             Log.w(TAG, "room request failed", e)
             telemetry.error(e)
         }

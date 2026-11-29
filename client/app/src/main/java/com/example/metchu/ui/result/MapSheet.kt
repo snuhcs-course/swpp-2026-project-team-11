@@ -495,8 +495,8 @@ internal fun PlaceHeader(
 /**
  * A restaurant's buttons: All menus when [onMenu] is given (yellow while [menuOpen]), then
  * Directions and Open in maps when its [point] is known. [onDirections] hears when an app opened
- * the directions. Each opened directions or map counts for the telemetry, with the screen it came
- * [from] (`solo`, `group` or `saved`).
+ * the directions. Each opened menu, directions or map counts for the telemetry, with the screen it
+ * came [from] (`solo`, `group` or `saved`).
  */
 @Composable
 internal fun PlaceActions(
@@ -510,10 +510,13 @@ internal fun PlaceActions(
 ) {
     if (onMenu == null && point == null) return
     val context = LocalContext.current
+    val opened = { feature: String -> AppTelemetry.current.feature(feature, mapOf("from" to from)) }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (onMenu != null) SmallButton(stringResource(R.string.result_menu), onMenu, Modifier.testTag("menuButton"), on = menuOpen)
+        if (onMenu != null) SmallButton(stringResource(R.string.result_menu), {
+            if (!menuOpen) opened(Feature.MENU_OPEN)
+            onMenu()
+        }, Modifier.testTag("menuButton"), on = menuOpen)
         if (point != null) {
-            val opened = { feature: String -> AppTelemetry.current.feature(feature, mapOf("from" to from)) }
             SmallButton(stringResource(R.string.result_directions), {
                 if (context.openDirections(name, point)) {
                     opened(Feature.DIRECTIONS_OPEN)

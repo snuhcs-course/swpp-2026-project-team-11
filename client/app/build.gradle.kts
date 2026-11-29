@@ -50,8 +50,19 @@ android {
         buildConfigField("boolean", "HAS_GOOGLE_SIGN_IN", googleWebClientId.isNotBlank().toString())
     }
 
+    // Telemetry (client/README.md, "Telemetry") is on in release builds. A debug build reports
+    // nothing unless it is one for testers: metchu.telemetry=on in local.properties or
+    // -Pmetchu.telemetry=on. So developers' runs and UI tests stay out of the beta's numbers.
+    val debugTelemetry = (localProperties.getProperty("metchu.telemetry")
+        ?: findProperty("metchu.telemetry")?.toString()) == "on"
     buildTypes {
+        debug {
+            buildConfigField("boolean", "TELEMETRY", debugTelemetry.toString())
+            manifestPlaceholders["telemetry"] = debugTelemetry.toString()
+        }
         release {
+            buildConfigField("boolean", "TELEMETRY", "true")
+            manifestPlaceholders["telemetry"] = "true"
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

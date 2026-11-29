@@ -26,8 +26,11 @@ object AppContainer {
     var openAppSettings: (Context) -> Unit = { it.openAppSettings() }
 
     /**
-     * Where the app reports crashes, ANRs, feature use and response times: Firebase when the build
-     * has the project's google-services.json, else nowhere. UI tests may replace it.
+     * Where the app reports crashes, ANRs, feature use and response times: Firebase when telemetry is
+     * on for this build (BuildConfig.TELEMETRY) and it has the project's google-services.json, else
+     * nowhere. UI tests may replace it.
      */
-    var telemetry: (Context) -> Telemetry = { FirebaseTelemetry.from(it) ?: Telemetry.None }
+    var telemetry: (Context) -> Telemetry = {
+        (if (BuildConfig.TELEMETRY) FirebaseTelemetry.from(it) else null) ?: Telemetry.None
+    }
 }
