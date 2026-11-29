@@ -282,7 +282,8 @@ folds back up the same way (`Unfolding`, `Motion.UNFOLD_MS` = 220 ms, the yellow
 bar's list of dishes or restaurants (its chevron turns up with it; a tap outside, Back or a pick
 folds it), All menus, an open group restaurant, a login or account problem, the sign-up's second
 password field, and a member joining or leaving the lobby. Grey placeholder rows crossfade into
-what they wait for. A typed room code digit pops in, and an answered member's check pops onto
+what they wait for. A result sheet's first line stands as far below its top at half as folded
+(24 dp; 18 in a room), so folding it only hides what is under that line. A typed room code digit pops in, and an answered member's check pops onto
 their chip. With the system's animations off all of this is instant.
 
 An LLM step waits for the LLM, usually a few seconds and at most about 20 (two
