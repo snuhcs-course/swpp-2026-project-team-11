@@ -46,17 +46,20 @@ internal class PhoneLocation(context: Context) : LocationSource {
         override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit
     }
 
-    var heading: Boolean = false
-        set(on) {
-            if (field == on) return
-            field = on
-            val sensor = sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) ?: return
-            if (on) sensors.registerListener(compass, sensor, SensorManager.SENSOR_DELAY_UI)
-            else {
-                sensors.unregisterListener(compass)
-                bearing = null
-            }
+    private val switch = CompassSwitch(
+        start = {
+            sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)?.let { sensors.registerListener(compass, it, SensorManager.SENSOR_DELAY_UI) }
+        },
+        stop = {
+            sensors.unregisterListener(compass)
+            bearing = null
         }
+    )
+
+    /** Whether the map wants the heading; it is kept while the map stops and starts again. */
+    var heading: Boolean
+        get() = switch.wanted
+        set(on) { switch.wanted = on }
 
     @SuppressLint("MissingPermission") // checked by hasLocationPermission()
     override fun activate(onChanged: LocationSource.OnLocationChangedListener) {
@@ -67,13 +70,14 @@ internal class PhoneLocation(context: Context) : LocationSource {
         val updates = fixListener(::send)
         providers.forEach { manager.requestLocationUpdates(it, UPDATE_MS, 0f, updates, Looper.getMainLooper()) }
         listener = updates
+        switch.active = true
     }
 
     override fun deactivate() {
         listener?.let(manager::removeUpdates)
         listener = null
         onChanged = null
-        heading = false
+        switch.active = false
     }
 
     private fun send(fix: Location) {
@@ -84,6 +88,26 @@ internal class PhoneLocation(context: Context) : LocationSource {
 }
 
 private const val UPDATE_MS = 2_000L
+
+/**
+ * Keeps the compass listening ([start], [stop]) exactly while the map [wanted] a heading and the
+ * location source is [active]. The map stops and starts its source with the screen and keeps
+ * its Face mode, so a source that comes back on listens again.
+ */
+internal class CompassSwitch(private val start: () -> Unit, private val stop: () -> Unit) {
+    var wanted = false
+        set(value) { field = value; sync() }
+    var active = false
+        set(value) { field = value; sync() }
+    private var listening = false
+
+    private fun sync() {
+        val listen = wanted && active
+        if (listen == listening) return
+        listening = listen
+        if (listen) start() else stop()
+    }
+}
 
 /** The phone's last known fix, of any age, for home's map to open on; null without location or one. Kept on the phone. */
 @SuppressLint("MissingPermission") // checked by hasLocationPermission()

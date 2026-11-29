@@ -80,7 +80,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -148,6 +147,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /*
@@ -229,6 +229,7 @@ internal fun MapSheetScreen(
                 places, selected, focus,
                 top = barPx.roundToInt(),
                 bottom = { (height - top.value.coerceIn(stops.half, stops.peek) + lift).roundToInt() },
+                halfBottom = (height - stops.half + lift).roundToInt(),
                 onSelect = onSelect
             )
         }
@@ -692,10 +693,17 @@ internal fun MoreButton(open: Boolean, onOpen: () -> Unit, actions: List<MoreAct
  * on the phone.
  */
 @Composable
-private fun PlacesMap(places: List<MapPlace>, selected: String?, focus: Int, top: Int, bottom: () -> Int, onSelect: (String) -> Unit) {
+private fun PlacesMap(
+    places: List<MapPlace>,
+    selected: String?,
+    focus: Int,
+    top: Int,
+    bottom: () -> Int,
+    halfBottom: Int,
+    onSelect: (String) -> Unit
+) {
     val start = places.firstOrNull()?.point ?: CampusAddressPoint
     val context = LocalContext.current
-    val select by rememberUpdatedState(onSelect)
     val phone = remember { PhoneLocation(context) }
     var map by remember { mutableStateOf<NaverMap?>(null) }
     var loaded by remember { mutableStateOf(false) }
@@ -711,18 +719,19 @@ private fun PlacesMap(places: List<MapPlace>, selected: String?, focus: Int, top
                 .tiltGesturesEnabled(false).rotateGesturesEnabled(false),
             Modifier
                 .fillMaxSize()
-                .pointerInput(Unit) { detectPlaceTaps({ map }, select) }
+                .placeTaps({ at -> map?.placeAt(at) }, onSelect)
                 .testTag("map")
         ) { naver ->
             naver.setBackgroundColor(Palette.SurfaceSoft.toArgb())
             naver.addOnLoadListener { loaded = true }
             // The SDK drops to NoFollow once the user moves the map; turned with the phone, the
-            // map then turns back upright, as it cannot be turned by hand.
+            // map then turns back upright at once (an animated turn could be cut short by the
+            // next camera move, leaving it turned), as it cannot be turned by hand.
             naver.addOnOptionChangeListener {
                 val turned = tracking == LocationTrackingMode.Face
                 tracking = naver.locationTrackingMode
                 phone.heading = tracking == LocationTrackingMode.Face
-                if (turned && !phone.heading) naver.moveCamera(CameraUpdate.withParams(CameraUpdateParams().rotateTo(0.0)).animate(CameraAnimation.Easing, CAMERA_MS))
+                if (turned && !phone.heading) naver.moveCamera(CameraUpdate.withParams(CameraUpdateParams().rotateTo(0.0)))
             }
             naver.locationSource = phone
             if (context.hasLocationPermission()) naver.locationTrackingMode = LocationTrackingMode.NoFollow
@@ -731,8 +740,13 @@ private fun PlacesMap(places: List<MapPlace>, selected: String?, focus: Int, top
         }
         val naver = map ?: return@Box
         LaunchedEffect(naver) {
-            // Not fixed: the camera moves with the padding, so the map stays where it is under the sheet.
-            snapshotFlow(bottom).collect { naver.setContentPadding(0, top, 0, it, false) }
+            snapshotFlow(bottom).collect {
+                // Not following, the camera moves with the padding so the map stays where it is;
+                // following, the camera stays on the phone (the SDK stops following on any camera
+                // move but its own), so the dot keeps to the middle of what shows.
+                val following = naver.locationTrackingMode.let { mode -> mode == LocationTrackingMode.Follow || mode == LocationTrackingMode.Face }
+                naver.setContentPadding(0, top, 0, it, following)
+            }
         }
         LocateButton(
             naver, tracking,
@@ -743,7 +757,11 @@ private fun PlacesMap(places: List<MapPlace>, selected: String?, focus: Int, top
                 .offset { IntOffset(0, -bottom() - 6.dp.roundToPx()) }
         )
 
-        LaunchedEffect(loaded, points.toSet()) { if (loaded) frame(naver) }
+        // The first fit waits for the sheet to reach half, else it would fit the places above the
+        // folded stop and the rising sheet would cover them.
+        var risen by remember { mutableStateOf(false) }
+        LaunchedEffect(naver) { snapshotFlow(bottom).first { it >= halfBottom }; risen = true }
+        LaunchedEffect(loaded, risen, points.toSet()) { if (loaded && risen) frame(naver) }
         LaunchedEffect(focus) {
             val point = places.firstOrNull { it.id == selected }?.point ?: return@LaunchedEffect
             if (loaded && focus > 0) glide(naver, point.latLng)
@@ -756,26 +774,36 @@ private fun PlacesMap(places: List<MapPlace>, selected: String?, focus: Int, top
 }
 
 /**
- * Runs [onSelect] with the place whose pin a tap on the map lands on, as soon as the finger lifts:
- * the SDK's own marker clicks wait to rule out a double tap first. A drag, a long press or a
- * second finger is no tap.
+ * Runs [onSelect] with the place that [pick] finds under a tap, as soon as the finger lifts: the
+ * SDK's own marker clicks wait to rule out a double tap first. A drag, a long press or a second
+ * finger is no tap. Each tap runs the latest [onSelect], as the screen around it changes.
  */
-private suspend fun PointerInputScope.detectPlaceTaps(map: () -> NaverMap?, onSelect: (String) -> Unit) = awaitEachGesture {
-    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-    var tap = true
-    while (true) {
-        val event = awaitPointerEvent(PointerEventPass.Initial)
-        if (event.changes.size > 1) tap = false
-        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-        if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) tap = false
-        if (change.pressed) continue
-        if (tap && change.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) {
-            val hit = map()?.pickAll(PointF(change.position.x, change.position.y))?.firstNotNullOfOrNull { (it as? Marker)?.tag as? String }
-            hit?.let(onSelect)
+@Composable
+internal fun Modifier.placeTaps(pick: (Offset) -> String?, onSelect: (String) -> Unit): Modifier {
+    val latestPick by rememberUpdatedState(pick)
+    val latestSelect by rememberUpdatedState(onSelect)
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            var tap = true
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.changes.size > 1) tap = false
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) tap = false
+                if (change.pressed) continue
+                if (tap && change.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) {
+                    latestPick(change.position)?.let { latestSelect(it) }
+                }
+                break
+            }
         }
-        break
     }
 }
+
+/** The id of the place whose pin is at [at] on this map, if any. */
+private fun NaverMap.placeAt(at: Offset): String? =
+    pickAll(PointF(at.x, at.y)).firstNotNullOfOrNull { (it as? Marker)?.tag as? String }
 
 /**
  * Moves [map]'s camera to [to] at once and slows down into it, frame by frame (the SDK's own
@@ -861,7 +889,7 @@ private const val GLIDE_MS = 450
 /**
  * [place] on [map] as an SDK marker tagged with its id: a pin with its name under it, yellow,
  * larger and always named when [on]. It changes only when [on] or the name does, so the map
- * redraws nothing while the screen around it moves. Taps on it are [detectPlaceTaps]'.
+ * redraws nothing while the screen around it moves. Taps on it are [placeTaps]'.
  */
 @Composable
 private fun PlaceMarker(map: NaverMap, place: MapPlace, on: Boolean, pins: Pins) {
@@ -873,7 +901,7 @@ private fun PlaceMarker(map: NaverMap, place: MapPlace, on: Boolean, pins: Pins)
             // Under the pin, else beside or above it, where the name would collide there.
             setCaptionAligns(Align.Bottom, Align.Right, Align.Left, Align.Top)
             captionHaloColor = Palette.Surface.toArgb()
-            // Taken, so the tap goes no further; detectPlaceTaps has already chosen the place.
+            // Taken, so the tap goes no further; placeTaps has already chosen the place.
             setOnClickListener { true }
         }
     }
