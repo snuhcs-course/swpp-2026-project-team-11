@@ -19,6 +19,8 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -28,6 +30,10 @@ import com.example.metchu.ui.common.ChuriStage
 import com.example.metchu.ui.common.ChuriStaged
 import com.example.metchu.ui.common.ListBox
 import com.example.metchu.ui.common.ListRow
+import com.example.metchu.ui.common.NavButton
+import com.example.metchu.ui.common.ThinIcons
+import com.example.metchu.ui.common.TopBar
+import com.example.metchu.ui.question.ProgressHeader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -91,6 +97,40 @@ class KitLayoutTest {
     private fun drawsChuri(): Boolean {
         val pixels = compose.onNodeWithTag("churi").captureToImage().toPixelMap()
         return (0 until pixels.width).any { x -> (0 until pixels.height).any { y -> pixels[x, y] == ChuriBody } }
+    }
+
+    /** A question's progress bar sits between ‹ and home, on the line of their icons, with its caption right under it. */
+    @Test
+    fun aTopBarProgressBarLinesUpWithTheIcons() {
+        compose.setContent {
+            TopBar(
+                start = { NavButton(ThinIcons.Back, "back", {}, Modifier.testTag("back")) },
+                end = { NavButton(ThinIcons.Home, "home", {}, Modifier.testTag("home")) },
+                center = { ProgressHeader(0.4f, "후보를 좁히고 있어요") }
+            )
+        }
+        val bar = compose.onNodeWithTag("progress").getBoundsInRoot()
+        val back = compose.onNodeWithTag("back").getBoundsInRoot()
+        val home = compose.onNodeWithTag("home").getBoundsInRoot()
+        assertEquals(middle(back), middle(bar), 0.5f)
+        assertEquals(middle(home), middle(bar), 0.5f)
+        assertTrue(back.right <= bar.left && bar.right <= home.left)
+        assertEquals(bar.bottom.value, compose.onNodeWithTag("phase").getBoundsInRoot().top.value, 0.5f)
+    }
+
+    private fun middle(rect: DpRect) = (rect.top.value + rect.bottom.value) / 2
+
+    /** A row's value fades into the next one, and one that goes away is no longer read out. */
+    @Test
+    fun aRowValueThatGoesAwayIsNotReadAnyMore() {
+        var value by mutableStateOf<String?>("지우는 중")
+        compose.setContent { ListRow("기록 지우기", value = value) }
+        value = "지웠어요"
+        compose.onNodeWithText("지웠어요").assertExists()
+        compose.onNodeWithText("지우는 중").assertDoesNotExist()
+        value = null
+        compose.onNodeWithText("지웠어요").assertDoesNotExist()
+        compose.onNodeWithText("기록 지우기").assertExists()
     }
 
     @Test

@@ -19,8 +19,10 @@ import androidx.compose.ui.text.AnnotatedString
 import com.example.metchu.R
 import com.example.metchu.data.model.SessionState
 import com.example.metchu.data.model.Step
+import com.example.metchu.ui.common.Fading
 import com.example.metchu.ui.common.MetchuButton
 import com.example.metchu.ui.common.NavButton
+import com.example.metchu.ui.common.TextLink
 import com.example.metchu.ui.common.ThinIcons
 import com.example.metchu.ui.common.TopBar
 import com.example.metchu.ui.common.boldened
@@ -96,7 +98,7 @@ fun QuestionScreen(
                     val count = asked?.questionCount ?: 0
                     val fill = progressFill(count, session.maxQuestions)
                     ProgressHeader(fill, stringResource(phaseText(fill)), Modifier.alpha(askAlpha)) {
-                        if (count > 0) {
+                        Fading(count > 0) {
                             TextLink(stringResource(R.string.recommend_now), { if (phase == Phase.ASK && !loading) onRecommendNow() }, Modifier.testTag("recommendNow"))
                         }
                     }

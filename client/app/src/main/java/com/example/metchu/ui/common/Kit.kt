@@ -1,11 +1,21 @@
 package com.example.metchu.ui.common
 
 import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,6 +58,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
@@ -68,6 +79,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -76,6 +88,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -105,6 +118,58 @@ val BoxShape = RoundedCornerShape(20.dp)
 @Composable
 fun fadingColor(target: Color, label: String = "color"): Color =
     animateColorAsState(target, tween(COLOR_FADE_MS), label = label).value
+
+/** [content] while [visible], fading in and out over [COLOR_FADE_MS] (at once with animations off). */
+@Composable
+fun Fading(visible: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val spec = tween<Float>(if (rememberMotion()) COLOR_FADE_MS else 0)
+    AnimatedVisibility(visible, modifier, fadeIn(spec), fadeOut(spec)) { content() }
+}
+
+/** 1 while [visible] and 0 while not, fading between them over [COLOR_FADE_MS]. */
+@Composable
+fun fadingAlpha(visible: Boolean, label: String = "alpha"): Float =
+    animateFloatAsState(if (visible) 1f else 0f, tween(COLOR_FADE_MS), label = label).value
+
+/**
+ * [content] while [visible]: it unfolds down from its top edge, fading in and growing from
+ * [UNFOLD_SCALE], and folds back up the same way, over [Motion.UNFOLD_MS] (at once with animations
+ * off). Shown from the start it is simply there, unless it [appears] later, such as a member who joins.
+ */
+@Composable
+fun Unfolding(visible: Boolean, modifier: Modifier = Modifier, appears: Boolean = false, content: @Composable () -> Unit) {
+    val state = remember { MutableTransitionState(visible && !appears) }
+    state.targetState = visible
+    val ms = if (rememberMotion()) Motion.UNFOLD_MS else 0
+    AnimatedVisibility(
+        state, modifier,
+        enter = expandVertically(tween(ms), Alignment.Top) + fadeIn(tween(ms)) + scaleIn(tween(ms), UNFOLD_SCALE, TopEdge),
+        exit = shrinkVertically(tween(ms), Alignment.Top) + fadeOut(tween(ms)) + scaleOut(tween(ms), UNFOLD_SCALE, TopEdge)
+    ) { content() }
+}
+
+private const val UNFOLD_SCALE = 0.96f
+private val TopEdge = TransformOrigin(0.5f, 0f)
+
+/** [value], or while it is null the last value it had: what something on its way out keeps showing. */
+@Composable
+fun <T : Any> lastNonNull(value: T?): T? {
+    var last by remember { mutableStateOf(value) }
+    if (value != null) last = value
+    return last
+}
+
+/** A small underlined link in 12 sp, grey unless [color] says otherwise, such as "Recommend now". */
+@Composable
+fun TextLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Color.Unspecified) {
+    Text(
+        text,
+        modifier.clickable(role = Role.Button, onClick = onClick),
+        style = Type.Caption.copy(textDecoration = TextDecoration.Underline),
+        color = color,
+        maxLines = 1
+    )
+}
 
 enum class ButtonKind { PRIMARY, SECONDARY }
 
@@ -156,7 +221,9 @@ fun MetchuButton(
             },
         contentAlignment = Alignment.Center
     ) {
-        val label = @Composable { Text(text, style = Type.Button, color = ink, maxLines = 1) }
+        val label = @Composable {
+            Crossfade(text, animationSpec = tween(COLOR_FADE_MS), label = "label") { Text(it, style = Type.Button, color = ink, maxLines = 1) }
+        }
         if (icon == null) label()
         else Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(icon, null, colorFilter = ColorFilter.tint(Palette.LineStrong))
@@ -248,7 +315,7 @@ fun NavButton(icon: ImageVector, description: String, onClick: () -> Unit, modif
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier
-            .size(44.dp)
+            .size(NavTouch)
             .pressScale(interaction, 0.88f)
             .clickable(interaction, indication = null, role = Role.Button, onClickLabel = description, onClick = onClick)
             .semantics { contentDescription = description },
@@ -260,6 +327,12 @@ fun NavButton(icon: ImageVector, description: String, onClick: () -> Unit, modif
 
 /** The bar under the status bar: 28 dp icons 20 dp from the edges, a centered title, content from 65 dp. */
 val TopBarHeight = 65.dp
+
+private val NavTouch = 44.dp
+private val NavTop = 5.dp
+
+/** How far below the [TopBar]'s top the middle of its [NavButton] icons is: a [TopBar] `center` lines up on it. */
+val TopBarIconCenter = NavTop + NavTouch / 2
 
 /**
  * The top bar. [center] takes the [title]'s place when the bar holds more than a word, such as a
@@ -275,9 +348,11 @@ fun TopBar(
     center: (@Composable () -> Unit)? = null
 ) {
     Box(modifier.fillMaxWidth().statusBarsPadding().height(TopBarHeight)) {
-        Box(Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 5.dp)) { start?.invoke() }
+        Box(Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = NavTop)) { start?.invoke() }
         if (title != null) {
-            Text(title, Modifier.align(Alignment.TopCenter).padding(top = 15.dp, start = 64.dp, end = 64.dp), style = Type.Title, maxLines = 1)
+            Crossfade(title, Modifier.align(Alignment.TopCenter).padding(top = 15.dp, start = 64.dp, end = 64.dp), tween(COLOR_FADE_MS), label = "title") {
+                Text(it, style = Type.Title, maxLines = 1)
+            }
         }
         if (center != null) {
             Box(
@@ -285,7 +360,7 @@ fun TopBar(
                 contentAlignment = Alignment.TopCenter
             ) { center() }
         }
-        Box(Modifier.align(Alignment.TopEnd).padding(end = 12.dp, top = 5.dp)) { end?.invoke() }
+        Box(Modifier.align(Alignment.TopEnd).padding(end = 12.dp, top = NavTop)) { end?.invoke() }
     }
 }
 
@@ -348,21 +423,27 @@ fun ListRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column(if (value == null) Modifier.weight(1f) else Modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // A value keeps its place once shown, so it can fade out (unread once gone) and another fade in.
+            val shownValue = lastNonNull(value)
+            Column(if (shownValue == null) Modifier.weight(1f) else Modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(label, style = Type.Body, color = labelColor)
                 if (detail != null) Text(detail, style = Type.Caption)
             }
-            if (value != null) {
-                Text(
-                    value, Modifier.weight(1f), style = Type.Body, color = if (enabled) Palette.TextSecondary else Palette.LineStrong,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End
-                )
+            if (shownValue != null) {
+                val valueColor = fadingColor(if (enabled) Palette.TextSecondary else Palette.LineStrong, "value")
+                val gone = if (value == null) Modifier.clearAndSetSemantics {} else Modifier
+                Crossfade(shownValue, Modifier.weight(1f).alpha(fadingAlpha(value != null, "value")).then(gone), tween(COLOR_FADE_MS), label = "value") {
+                    Text(
+                        it, Modifier.fillMaxWidth(), style = Type.Body, color = valueColor,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End
+                    )
+                }
             }
             trailing?.invoke()
-            if (checked) Image(ThinIcons.Check, null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(Palette.Accent))
+            Fading(checked) { Image(ThinIcons.Check, null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(Palette.Accent)) }
             if (chevron) Image(ThinIcons.ChevronRight, null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(Palette.TextSecondary))
         }
-        if (divider) Divider(Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp))
+        Divider(Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp).alpha(fadingAlpha(divider, "divider")))
     }
 }
 
@@ -404,7 +485,7 @@ fun TextFieldRow(
                 }
             }
         )
-        if (divider) Divider(Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp))
+        Divider(Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp).alpha(fadingAlpha(divider, "divider")))
     }
 }
 
@@ -520,6 +601,12 @@ class BubbleShape(private val tail: Tail) : Shape {
 /** Timings shared by the screens, tuned with client/tools/churi-tuner.html and churi-result-sim.html. */
 object Motion {
     const val TYPE_CHAR_MS = 20L
+
+    /**
+     * A box that opens under what opened it (a bar's list, a restaurant's dishes) unfolds and
+     * folds back with the yellow +'s easing, a little slower since it travels further.
+     */
+    const val UNFOLD_MS = 220
 
     /**
      * Overshoots a little and settles, like EaseOutBack, which can throw near its end on

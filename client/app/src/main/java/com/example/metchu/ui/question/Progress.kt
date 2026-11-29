@@ -5,7 +5,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,13 +22,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.metchu.R
+import com.example.metchu.ui.common.TopBarIconCenter
 import com.example.metchu.ui.theme.Palette
 import com.example.metchu.ui.theme.Type
 import kotlin.math.max
@@ -57,19 +55,19 @@ fun phaseText(fill: Float): Int = when {
 private const val MAX_FILL = 0.95f
 
 /**
- * The bar across the top of a question: how far the questions have come ([fill], gliding
- * there), yellow on the divider grey, with [caption] under its left end and [action], such as
- * "Recommend now", under its right.
+ * The bar across the top of a question, as a [com.example.metchu.ui.common.TopBar] `center` on
+ * the line of its icons: how far the questions have come ([fill], gliding there), yellow on the
+ * divider grey, with [caption] under its left end and [action], such as "Recommend now", under its right.
  */
 @Composable
 fun ProgressHeader(fill: Float, caption: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
     val width by animateFloatAsState(fill, tween(PROGRESS_MS, easing = FastOutSlowInEasing), label = "progress")
     val label = stringResource(R.string.progress)
-    Column(modifier.fillMaxWidth().padding(top = 28.dp)) {
+    Column(modifier.fillMaxWidth().padding(top = TopBarIconCenter - BarHeight / 2)) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(8.dp)
+                .height(BarHeight)
                 .clip(CircleShape)
                 .background(Palette.Divider)
                 .semantics {
@@ -87,15 +85,5 @@ fun ProgressHeader(fill: Float, caption: String, modifier: Modifier = Modifier, 
     }
 }
 
-/** A small underlined grey link, such as "Recommend now" under the progress bar. */
-@Composable
-fun TextLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        modifier.clickable(role = Role.Button, onClick = onClick),
-        style = Type.Caption.copy(textDecoration = TextDecoration.Underline),
-        maxLines = 1
-    )
-}
-
 private const val PROGRESS_MS = 450
+private val BarHeight = 8.dp

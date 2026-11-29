@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -23,9 +24,12 @@ import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.width
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.metchu.data.model.RoomState
@@ -107,6 +111,28 @@ class GroupScreensTest {
         compose.onNodeWithTag("pickToggle").performClick()
         compose.onAllNodesWithTag("pickRow")[2].performClick()
         title().assertTextEquals("식당 1")
+    }
+
+    @Test
+    fun theFirstLineStaysPutAsTheSheetFolds() {
+        showResult(found(0, 0))
+
+        fun below(node: SemanticsNodeInteraction) = (node.getBoundsInRoot().top - compose.onNodeWithTag("sheet").getBoundsInRoot().top).value
+        assertEquals(18f, below(compose.onAllNodes(hasTestTag("placeName"), useUnmergedTree = true)[0]), 0.5f)
+        compose.onNodeWithTag("grabber").performTouchInput { swipeDown(startY = centerY, endY = centerY + 300f, durationMillis = 400) }
+        compose.waitForIdle()
+        assertEquals(18f, below(compose.onNodeWithTag("peek", useUnmergedTree = true)), 0.5f)
+    }
+
+    @Test
+    fun backFoldsTheBarsListAwayAndStaysInTheRoom() {
+        showResult(found(0, 0, 1))
+
+        compose.onNodeWithTag("pickToggle").performClick()
+        compose.onNodeWithTag("picks").assertIsDisplayed()
+        Espresso.pressBack()
+        compose.onNodeWithTag("picks").assertDoesNotExist()
+        title().assertTextEquals("식당 2")
     }
 
     @Test
@@ -228,6 +254,21 @@ class GroupScreensTest {
     }
 
     @Test
+    fun whoJoinsComesIntoTheListAndWhoLeavesGoes() {
+        val lobby = Fixtures.room("room_lobby")
+        val first = lobby.members.first()
+        var room by mutableStateOf(lobby.copy(me = first.id, host = first.id, members = listOf(first)))
+        compose.setContent { LobbyScreen(room, busy = false, onStart = {}, onLeave = {}) }
+        val friend = first.copy(id = 99, name = "친구")
+        room = room.copy(members = room.members + friend)
+        compose.onNodeWithTag("member_99").assertIsDisplayed()
+        compose.onNodeWithTag("memberCount").assertTextEquals(context.getString(R.string.group_count, 2))
+        room = room.copy(members = room.members.map { if (it.id == 99) it.copy(left = true) else it })
+        compose.onNodeWithTag("member_99").assertDoesNotExist()
+        compose.onNodeWithTag("memberCount").assertTextEquals(context.getString(R.string.group_count, 1))
+    }
+
+    @Test
     fun theHostAloneCannotStartAndTheShareButtonSitsLeftOfStart() {
         val lobby = Fixtures.room("room_lobby")
         val alone = lobby.copy(me = 0, host = 0, members = lobby.members.take(1))
@@ -290,6 +331,15 @@ class GroupScreensTest {
         compose.onNodeWithTag("continue").assertIsNotEnabled()
         compose.onNodeWithTag("back").assertDoesNotExist()
         compose.onNodeWithTag("recommendNow").assertDoesNotExist()
+    }
+
+    @Test
+    fun theProgressBarSitsOnTheLineOfTheHomeIcon() {
+        showQuestion()
+        val bar = compose.onNodeWithTag("progress").getBoundsInRoot()
+        val leave = compose.onNodeWithTag("leave").getBoundsInRoot()
+        assertEquals((leave.top + leave.bottom).value / 2, (bar.top + bar.bottom).value / 2, 0.5f)
+        assertTrue(bar.right <= leave.left)
     }
 
     @Test

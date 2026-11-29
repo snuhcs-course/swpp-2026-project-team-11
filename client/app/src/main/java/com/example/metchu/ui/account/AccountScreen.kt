@@ -1,7 +1,8 @@
 package com.example.metchu.ui.account
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,18 +20,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.example.metchu.R
 import com.example.metchu.data.repository.Account
 import com.example.metchu.ui.common.ButtonKind
+import com.example.metchu.ui.common.COLOR_FADE_MS
 import com.example.metchu.ui.common.ListBox
 import com.example.metchu.ui.common.ListRow
 import com.example.metchu.ui.common.MetchuButton
 import com.example.metchu.ui.common.Page
 import com.example.metchu.ui.common.TextFieldRow
+import com.example.metchu.ui.common.TextLink
+import com.example.metchu.ui.common.Unfolding
+import com.example.metchu.ui.common.lastNonNull
 import com.example.metchu.ui.theme.Palette
 import com.example.metchu.ui.theme.Type
 
@@ -64,15 +67,17 @@ fun LoginScreen(
                     password, { password = it }, stringResource(R.string.account_password), Modifier.testTag("accountPassword"),
                     secret = true, action = if (signUp) ImeAction.Next else ImeAction.Done, onDone = submit, divider = signUp
                 )
-                if (signUp) {
+                Unfolding(signUp) {
                     TextFieldRow(
                         confirmation, { confirmation = it }, stringResource(R.string.account_password_again), Modifier.testTag("accountConfirm"),
                         secret = true, action = ImeAction.Done, onDone = submit, divider = false
                     )
                 }
             }
-            Text(stringResource(if (signUp) R.string.account_rules else R.string.account_why), style = Type.Caption)
-            if (error != null) Text(stringResource(error), Modifier.testTag("accountError"), style = Type.Caption, color = Palette.Accent)
+            Crossfade(if (signUp) R.string.account_rules else R.string.account_why, animationSpec = tween(COLOR_FADE_MS), label = "rules") {
+                Text(stringResource(it), style = Type.Caption)
+            }
+            ProblemLine(error)
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             MetchuButton(
@@ -83,15 +88,24 @@ fun LoginScreen(
                 MetchuButton(stringResource(R.string.account_google), onGoogle, Modifier.testTag("accountGoogle"), kind = ButtonKind.SECONDARY, enabled = !busy)
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 9.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
-            Text(stringResource(if (signUp) R.string.account_have_one else R.string.account_have_none), style = Type.Caption)
-            Text(
-                stringResource(if (signUp) R.string.account_log_in else R.string.account_sign_up),
-                Modifier.clickable(role = Role.Button) { signUp = !signUp; onModeChange() }.testTag("accountSwitch"),
-                style = Type.Caption.copy(textDecoration = TextDecoration.Underline),
-                color = Palette.Text
-            )
+        Crossfade(signUp, Modifier.padding(top = 9.dp), tween(COLOR_FADE_MS), label = "switch") { up ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
+                Text(stringResource(if (up) R.string.account_have_one else R.string.account_have_none), style = Type.Caption)
+                TextLink(
+                    stringResource(if (up) R.string.account_log_in else R.string.account_sign_up),
+                    { signUp = !up; onModeChange() }, Modifier.testTag("accountSwitch"), Palette.Text
+                )
+            }
         }
+    }
+}
+
+/** What went wrong, in yellow, unfolding into place and folding away once it is put right. */
+@Composable
+private fun ProblemLine(@StringRes error: Int?) {
+    val shown = lastNonNull(error)
+    Unfolding(error != null) {
+        if (shown != null) Text(stringResource(shown), Modifier.testTag("accountError"), style = Type.Caption, color = Palette.Accent)
     }
 }
 
@@ -116,7 +130,7 @@ fun AccountScreen(account: Account, @StringRes error: Int?, onLinkGoogle: (() ->
                 chevron = link != null, divider = false, onClick = link
             )
         }
-        if (error != null) Text(stringResource(error), Modifier.testTag("accountError"), style = Type.Caption, color = Palette.Accent)
+        ProblemLine(error)
         ListBox {
             ListRow(stringResource(R.string.account_log_out), Modifier.testTag("accountLogOut"), divider = false, onClick = onLogOut)
         }

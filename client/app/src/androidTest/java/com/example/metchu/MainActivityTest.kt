@@ -799,6 +799,9 @@ class MainActivityTest {
         startWith(guess)
         toMap()
         val before = compose.onNodeWithTag("sheet").getBoundsInRoot().top
+        // The first line stands as far below the sheet's top at half as once folded, so folding only hides what is under it.
+        val half = compose.onNodeWithTag("placeName", useUnmergedTree = true).getBoundsInRoot().top - before
+        assertEquals(24f, half.value, 0.5f)
         tap("grabber")
         settle()
         assertTrue(compose.onNodeWithTag("sheet").getBoundsInRoot().top < before)
@@ -807,8 +810,9 @@ class MainActivityTest {
         assertEquals(before, compose.onNodeWithTag("sheet").getBoundsInRoot().top)
         compose.onNodeWithTag("grabber").performTouchInput { swipeDown(startY = centerY, endY = centerY + 300f, durationMillis = 400) }
         settle()
-        assertTrue(compose.onNodeWithTag("sheet").getBoundsInRoot().top > before)
-        compose.onNodeWithTag("peek", useUnmergedTree = true).assertExists()
+        val folded = compose.onNodeWithTag("sheet").getBoundsInRoot().top
+        assertTrue(folded > before)
+        assertEquals(half.value, (compose.onNodeWithTag("peek", useUnmergedTree = true).getBoundsInRoot().top - folded).value, 0.5f)
     }
 
     @Test
@@ -863,6 +867,11 @@ class MainActivityTest {
         toMap()
         tap("home")
         compose.onNodeWithTag("findMenu").assertIsDisplayed()
+        // The way back is a link centred 8 dp over "Find my meal".
+        val link = compose.onNodeWithTag("resume").assertTextEquals(text(R.string.resume)).getBoundsInRoot()
+        val find = compose.onNodeWithTag("findMenu").getBoundsInRoot()
+        assertEquals(8f, (find.top - link.bottom).value, 0.5f)
+        assertEquals((find.left + find.right).value / 2, (link.left + link.right).value / 2, 0.5f)
         tap("resume")
         compose.onNodeWithTag("title").assertIsDisplayed()
         assertEquals(emptyList<String>(), api.calls.toList())

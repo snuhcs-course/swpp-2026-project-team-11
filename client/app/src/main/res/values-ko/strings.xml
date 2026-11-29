@@ -2,7 +2,7 @@
 
     <string name="back">뒤로</string>
     <string name="language">언어</string>
-    <string name="resume">이어서 하기</string>
+    <string name="resume">지난 추천으로 돌아가기</string>
     <string name="settings">설정</string>
 
     <string name="home_tagline">질문 몇 개로 메뉴를 골라드려요.</string>
