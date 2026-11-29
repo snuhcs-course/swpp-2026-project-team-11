@@ -47,6 +47,7 @@ class RecommendRepositoryTest {
     private fun RecordedRequest.json() = JsonParser().parse(body.readUtf8()).asJsonObject
 
     @Test
+    /** Every session says the app sends events, so the server's log counts it for completion. */
     fun createSessionSendsTheMeal() = runTest {
         reply("question", 201)
         val state = repository.createSession("LU")
@@ -56,7 +57,7 @@ class RecommendRepositoryTest {
         assertEquals("POST", request.method)
         assertEquals("/api/sessions/", request.path)
         assertTrue(request.getHeader("Content-Type")!!.startsWith("application/json"))
-        assertEquals("""{"meal":"LU"}""", request.json().toString())
+        assertEquals("""{"meal":"LU","app_events":true}""", request.json().toString())
     }
 
     @Test
@@ -73,14 +74,14 @@ class RecommendRepositoryTest {
     fun thePickedAreasAreSentAndNoLocation() = runTest {
         reply("question", 201)
         repository.createSession("LU", areas = listOf("campus", "snu_station"))
-        assertEquals("""{"meal":"LU","areas":["campus","snu_station"]}""", server.takeRequest().json().toString())
+        assertEquals("""{"meal":"LU","areas":["campus","snu_station"],"app_events":true}""", server.takeRequest().json().toString())
     }
 
     @Test
     fun thePriceRangesAreSentUnderTheServerName() = runTest {
         reply("question", 201)
         repository.createSession("LU", areas = listOf("nakseongdae"), priceLevels = listOf(1, 3))
-        assertEquals("""{"meal":"LU","areas":["nakseongdae"],"price_levels":[1,3]}""", server.takeRequest().json().toString())
+        assertEquals("""{"meal":"LU","areas":["nakseongdae"],"price_levels":[1,3],"app_events":true}""", server.takeRequest().json().toString())
     }
 
     @Test
@@ -98,7 +99,7 @@ class RecommendRepositoryTest {
             reply(fixture, 201)
             val state = repository.createSession("LU", engine)
             assertEquals(engine, state.engine)
-            assertEquals("""{"meal":"LU","engine":"$engine"}""", server.takeRequest().json().toString())
+            assertEquals("""{"meal":"LU","engine":"$engine","app_events":true}""", server.takeRequest().json().toString())
         }
     }
 
@@ -107,14 +108,14 @@ class RecommendRepositoryTest {
     fun createSessionSendsTheAllergies() = runTest {
         reply("question", 201)
         repository.createSession("LU", allergies = listOf(Allergen.EGG, Allergen.PINE_NUT))
-        assertEquals("""{"meal":"LU","allergies":["egg","pine_nut"]}""", server.takeRequest().json().toString())
+        assertEquals("""{"meal":"LU","allergies":["egg","pine_nut"],"app_events":true}""", server.takeRequest().json().toString())
     }
 
     @Test
     fun createSessionSendsTheLanguage() = runTest {
         reply("question", 201)
         repository.createSession("LU", language = "ko")
-        assertEquals("""{"meal":"LU","language":"ko"}""", server.takeRequest().json().toString())
+        assertEquals("""{"meal":"LU","language":"ko","app_events":true}""", server.takeRequest().json().toString())
     }
 
     /** The server refuses the LLM engine when it has no API key; the body says so. */
@@ -135,7 +136,7 @@ class RecommendRepositoryTest {
     fun createSessionForTheWholeDayOmitsTheMeal() = runTest {
         reply("unavailable_empty", 201)
         repository.createSession(null)
-        assertEquals("{}", server.takeRequest().json().toString())
+        assertEquals("""{"app_events":true}""", server.takeRequest().json().toString())
     }
 
     @Test

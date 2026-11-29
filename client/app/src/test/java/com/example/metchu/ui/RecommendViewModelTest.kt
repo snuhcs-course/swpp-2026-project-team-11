@@ -863,6 +863,15 @@ class RecommendViewModelTest {
     }
 
     @Test
+    fun aLaterEventGoesToTheSessionCapturedAtTheTap() {
+        startWith(guess)
+        val tapped = guess.sessionId
+        viewModel.startOver()
+        viewModel.track(EventRequest.BOOKMARK, "버거운버거", tapped)
+        assertEquals("$tapped bookmark 버거운버거", api.eventCalls.last())
+    }
+
+    @Test
     fun aLostEventShowsNoErrorAndHoldsNothingUp() {
         api.eventsFail = true
         startWith(question)
