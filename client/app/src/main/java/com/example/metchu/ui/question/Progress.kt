@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.metchu.R
+import com.example.metchu.ui.common.TopBarIconCenter
 import com.example.metchu.ui.theme.Palette
 import com.example.metchu.ui.theme.Type
 import kotlin.math.max
@@ -57,19 +58,19 @@ fun phaseText(fill: Float): Int = when {
 private const val MAX_FILL = 0.95f
 
 /**
- * The bar across the top of a question: how far the questions have come ([fill], gliding
- * there), yellow on the divider grey, with [caption] under its left end and [action], such as
- * "Recommend now", under its right.
+ * The bar across the top of a question, as a [com.example.metchu.ui.common.TopBar] `center` on
+ * the line of its icons: how far the questions have come ([fill], gliding there), yellow on the
+ * divider grey, with [caption] under its left end and [action], such as "Recommend now", under its right.
  */
 @Composable
 fun ProgressHeader(fill: Float, caption: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
     val width by animateFloatAsState(fill, tween(PROGRESS_MS, easing = FastOutSlowInEasing), label = "progress")
     val label = stringResource(R.string.progress)
-    Column(modifier.fillMaxWidth().padding(top = 28.dp)) {
+    Column(modifier.fillMaxWidth().padding(top = TopBarIconCenter - BarHeight / 2)) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(8.dp)
+                .height(BarHeight)
                 .clip(CircleShape)
                 .background(Palette.Divider)
                 .semantics {
@@ -99,3 +100,4 @@ fun TextLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 private const val PROGRESS_MS = 450
+private val BarHeight = 8.dp

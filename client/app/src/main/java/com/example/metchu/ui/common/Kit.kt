@@ -248,7 +248,7 @@ fun NavButton(icon: ImageVector, description: String, onClick: () -> Unit, modif
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier
-            .size(44.dp)
+            .size(NavTouch)
             .pressScale(interaction, 0.88f)
             .clickable(interaction, indication = null, role = Role.Button, onClickLabel = description, onClick = onClick)
             .semantics { contentDescription = description },
@@ -260,6 +260,12 @@ fun NavButton(icon: ImageVector, description: String, onClick: () -> Unit, modif
 
 /** The bar under the status bar: 28 dp icons 20 dp from the edges, a centered title, content from 65 dp. */
 val TopBarHeight = 65.dp
+
+private val NavTouch = 44.dp
+private val NavTop = 5.dp
+
+/** How far below the [TopBar]'s top the middle of its [NavButton] icons is: a [TopBar] `center` lines up on it. */
+val TopBarIconCenter = NavTop + NavTouch / 2
 
 /**
  * The top bar. [center] takes the [title]'s place when the bar holds more than a word, such as a
@@ -275,7 +281,7 @@ fun TopBar(
     center: (@Composable () -> Unit)? = null
 ) {
     Box(modifier.fillMaxWidth().statusBarsPadding().height(TopBarHeight)) {
-        Box(Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 5.dp)) { start?.invoke() }
+        Box(Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = NavTop)) { start?.invoke() }
         if (title != null) {
             Text(title, Modifier.align(Alignment.TopCenter).padding(top = 15.dp, start = 64.dp, end = 64.dp), style = Type.Title, maxLines = 1)
         }
@@ -285,7 +291,7 @@ fun TopBar(
                 contentAlignment = Alignment.TopCenter
             ) { center() }
         }
-        Box(Modifier.align(Alignment.TopEnd).padding(end = 12.dp, top = 5.dp)) { end?.invoke() }
+        Box(Modifier.align(Alignment.TopEnd).padding(end = 12.dp, top = NavTop)) { end?.invoke() }
     }
 }
 
