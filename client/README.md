@@ -263,7 +263,7 @@ for a build to report:
 | --- | --- | --- |
 | Crashes | Crashlytics, by itself | Crashlytics > Issues |
 | ANRs (Android 11+) | Crashlytics, by itself, from the system's exit reasons on the next launch | Crashlytics > Issues, filtered to ANRs; ANR rate = users with an ANR / users (goal < 1%) |
-| Feature usage | `Telemetry.feature`: one Analytics event per action, named in `data/telemetry/Telemetry.kt` (`Feature`): `solo_*`, `room_*`, `account_*`, `menu_open`, `directions_open`, `map_open` (these three with `from`: `solo`, `group` or `saved`), `bookmark_add`, `saved_clear`. An action counts when its request goes out: not a retry, not a second tap while one is on its way, not a closed Google picker | Analytics > Events (counts), DebugView (live) |
+| Feature usage | `Telemetry.feature`: one Analytics event per action, named in `data/telemetry/Telemetry.kt` (`Feature`): `solo_*`, `room_*`, `account_*`, `menu_open`, `directions_open`, `map_open` (these three with `from`: `solo`, `group` or `saved`), `bookmark_add`, `saved_clear`. An action counts when its request goes out: not a retry, not a second tap while one is on its way, not a closed Google picker. Once a room has test bots (the server's `bots`, i5-A25), no phone in it counts its room actions; creating and joining it count, since no bot is known yet | Analytics > Events (counts), DebugView (live) |
 | Response time | `TimingInterceptor` on every Retrofit client: one Performance network trace per request, with its code and the sizes that are known, under a URL with `:id`, `:code` and `:n` in place of session IDs, room codes and bookmark IDs. Performance drops a request that got no reply (a timeout, no network), so that one is the Analytics event `request_failed` (`method`, `path`, `waited_ms`). A request the app cancelled itself (a poll it no longer needs, a room it left) is not reported | Performance > Network requests; Analytics > Events for `request_failed` |
 | Logs | Each feature is also a line in the Crashlytics log (`FirebaseCrashlytics.log`), so a crash or ANR report shows the steps before it. A reply the app could not use (cut short, malformed or with unexpected fields), and an unexpected room error, are non-fatal reports. They keep only the exception types and the stack (`ReportedError`): messages can hold a reply's raw values | Crashlytics > the issue's Logs tab |
 
@@ -613,6 +613,9 @@ On 2026-11-28 (i5-A1) `distance_m` was removed from every captured offer and pic
 server no longer sends it. Replaying a cafeteria and a 서울대입구역 session and a decided room on
 the server after i5-A1 gave offers and picks with exactly the keys the edited files keep; the
 rest of each file is as captured.
+On 2026-11-29 (i5-A25) `"bots": 0` was added by hand after `members` in every `room_*.json`. Replaying
+a room (created, lobby, asking, decided) on the server after i5-A25 gave the same keys, with `bots` at
+that place; the server sends `more` before `picks`, which the captures keep in the older order.
 `FakeRoomApi` stands in for the room server; `hold()` keeps a reply back to deliver replies out
 of order.
 The client tests decode those files, so they are the client's

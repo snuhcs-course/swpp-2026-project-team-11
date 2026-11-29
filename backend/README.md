@@ -471,8 +471,8 @@ in server memory, like sessions; the API is commented at the end of `recommend/v
 Every request after create or join sends the returned member token as `X-Member-Token`. A
 signed-in member (`Authorization: Token ...`) is shown by username; anyone else sends a `name`.
 `state` is `{"code", "status": "lobby" | "asking" | "done", "date", "meal", "me", "host",
-"members", "round", "max_rounds", "question", "my_answer", "seconds_left", "round_seconds", "picks",
-"more", "decided"}`;
+"members", "bots", "round", "max_rounds", "question", "my_answer", "seconds_left", "round_seconds", "picks",
+"more", "decided"}`; `bots` counts the room's test bots (i5-A25);
 `members` are `{"id", "name", "allergies", "left", "answered"}` and each pick is `{"restaurant",
 "kind", "batch", "lat", "lng", "address", "menus": [{"member_id", "food", "fit"}], "others", "votes", "voted"}`;
 `address` is that of the restaurant the pick's offers come from, null for a cafeteria (i5-A16); `others` are the
@@ -495,7 +495,8 @@ the restaurant is among that member's best tenth of the places they can eat at, 
   (409 `room_full`, `room_started`). At the start each bot picks a random dish of the room's
   and answers each question the moment it is asked, as the decision-tree benchmark's
   `ResponseOracle` would for that dish. Bots never vote, host or leave; once every person has
-  left, the room ends as before. The reply shows a bot like any other member.
+  left, the room ends as before. A bot is listed like any other member, and the state's `bots`
+  counts them, so every phone in the room keeps it out of its telemetry.
 - Once the result is shown, any member may agree with any of the picks, to help the host choose.
   Votes change nothing in the engine, end with the host's decision (later ones get 409 `stale_step`)
   and leave with the member who cast them.
