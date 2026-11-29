@@ -149,9 +149,10 @@ fun GroupResultScreen(
 }
 
 /**
- * A restaurant in the sheet: its name, the chevron that opens it and, until the host decides,
- * the votes. Open, it shows each member's dish there in a box, then All menus (the restaurant's
- * dishes, the ones suggested to the room in yellow), directions and the map app.
+ * A restaurant in the sheet: its name, its pin (yellow when shown on the map), the chevron that
+ * opens it, its address when known and, until the host decides, the votes. Open, it shows each
+ * member's dish there in a box, then All menus (the restaurant's dishes, the ones suggested to
+ * the room in yellow), directions and the map app.
  */
 @Composable
 private fun PickRow(
@@ -169,7 +170,7 @@ private fun PickRow(
     val decided = room.decided != null
     val name = placeName(pick.restaurant)
     Column(Modifier.fillMaxWidth().testTag("pick_$index")) {
-        PlaceHeader(name, on, emptyList(), onToggle, Modifier.padding(top = 12.dp), expanded = open.takeUnless { decided }) {
+        PlaceHeader(name, on, listOfNotNull(pick.address), onToggle, Modifier.padding(top = 12.dp), expanded = open.takeUnless { decided }) {
             if (!decided) {
                 RowToggle(pick.voted, if (pick.voted) ThinIcons.HeartFilled else ThinIcons.Heart, stringResource(R.string.group_agree_action), onVote, Modifier.testTag("agree_$index")) {
                     val color = fadingColor(if (pick.voted) Palette.Accent else Palette.TextSecondary)

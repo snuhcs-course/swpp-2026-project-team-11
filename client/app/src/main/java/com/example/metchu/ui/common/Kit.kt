@@ -69,6 +69,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -748,6 +749,11 @@ object ThinIcons {
     val HeartFilled = fill("heartFilled", "M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z")
     /** Lucide's share: a box with an arrow up out of it. */
     val Share = stroke("share", 24f, 1.5f, "M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8", "M16 6l-4-4-4 4", "M12 2v13")
+    /** A map pin with a hole, marking a restaurant beside its name. */
+    val Pin = ImageVector.Builder("pin", 24.dp, 24.dp, 24f, 24f).addPath(
+        pathData = addPathNodes("M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11zM14.4 10a2.4 2.4 0 1 0-4.8 0 2.4 2.4 0 1 0 4.8 0z"),
+        fill = SolidColor(Color.Black), pathFillType = PathFillType.EvenOdd
+    ).build()
     val ChevronRight = fill("chevronRight", "M10 6L8.59 7.41L13.17 12L8.59 16.59L10 18L16 12L10 6Z")
     /** Lucide's delete key, for a number pad. */
     val Backspace = stroke(

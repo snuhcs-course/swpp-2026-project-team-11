@@ -52,7 +52,6 @@ import com.example.metchu.data.model.SessionState
 import com.example.metchu.data.model.Step
 import com.example.metchu.data.network.EventRequest
 import com.example.metchu.data.repository.AllergyStore
-import com.example.metchu.data.repository.PlaceStore
 import com.example.metchu.data.repository.Price
 import com.example.metchu.data.repository.SettingsStore
 import com.example.metchu.data.repository.Setup
@@ -88,7 +87,6 @@ import com.example.metchu.ui.group.LobbyScreen
 import com.example.metchu.ui.group.NameScreen
 import com.example.metchu.ui.question.QuestionScreen
 import com.example.metchu.ui.result.PlaceScreen
-import com.example.metchu.ui.result.Point
 import com.example.metchu.ui.result.ResultScreen
 import com.example.metchu.ui.settings.AllergySettingsScreen
 import com.example.metchu.ui.settings.DeveloperScreen
@@ -185,8 +183,7 @@ fun MetchuApp(
     accounts: AccountViewModel,
     google: GoogleTokenSource,
     allergyStore: AllergyStore,
-    settings: SettingsStore,
-    places: PlaceStore
+    settings: SettingsStore
 ) {
     val session by viewModel.session.observeAsState()
     val loading by viewModel.loading.observeAsState(false)
@@ -248,13 +245,6 @@ fun MetchuApp(
         if (room != null) entry = Entry.HOME else confirmLeave = false
     }
     LaunchedEffect(room?.decided, room == null) { if (room?.decided != null || room == null) deciding = null }
-    // Bookmarks and history name only the restaurant, so where each shown one stands is kept.
-    LaunchedEffect(session?.step?.food) {
-        session?.step?.food?.offers?.forEach { if (it.lat != null && it.lng != null) places.remember(it.restaurant, it.lat, it.lng) }
-    }
-    LaunchedEffect(room?.picks?.map { it.restaurant }) {
-        room?.picks?.forEach { if (it.lat != null && it.lng != null) places.remember(it.restaurant, it.lat, it.lng) }
-    }
 
     // The filter searches for a moment even when the first question comes back at once, so
     // Churi gets to say so. Timed as an animation, so it runs on the frame clock that UI tests drive.
@@ -412,8 +402,7 @@ fun MetchuApp(
                         onAllergies = { allergies = it; allergyStore.allergies = it },
                         engine = engine,
                         onEngine = { engine = it; settings.engine = it },
-                        onReset = resetApp,
-                        places = places
+                        onReset = resetApp
                     )
                 }
                 Screen.QUESTION -> if (current != null) {
@@ -544,7 +533,7 @@ fun MetchuApp(
 /**
  * The settings' [page] and the pages it opens with [onPage], each fading into the next. A guest
  * who opens a saved list logs in first and then sees it; signing out leaves the account's pages.
- * A saved restaurant opens on its own map, where [places] knows it.
+ * A saved restaurant opens on its own map, at the place the server gives (campus with no pin when none).
  */
 @Composable
 private fun Settings(
@@ -556,8 +545,7 @@ private fun Settings(
     onAllergies: (List<Allergen>) -> Unit,
     engine: String,
     onEngine: (String) -> Unit,
-    onReset: () -> Unit,
-    places: PlaceStore
+    onReset: () -> Unit
 ) {
     val account by accounts.account.observeAsState()
     val busy by accounts.busy.observeAsState(false)
@@ -647,7 +635,7 @@ private fun Settings(
             )
             SettingsPage.HISTORY -> SavedScreen(
                 SavedList.HISTORY, history, { historyRow(it, korean) }, failed, accounts::loadHistory,
-                onOpen = { entry -> openPlace(historyPlace(entry, bookmarks?.firstOrNull { it.restaurant == entry.restaurant }?.address)) },
+                onOpen = { openPlace(historyPlace(it)) },
                 onBack = back
             )
             SettingsPage.PLACE -> place?.let {
@@ -655,7 +643,7 @@ private fun Settings(
                     restaurant = it.restaurant,
                     title = it.title,
                     lines = it.lines,
-                    point = places.find(it.restaurant)?.let { (lat, lng) -> Point(lat, lng) },
+                    point = it.point,
                     bookmarked = bookmarks?.any { saved -> saved.restaurant == it.restaurant },
                     onBookmark = { accounts.toggleBookmark(it.restaurant) },
                     onBack = back
