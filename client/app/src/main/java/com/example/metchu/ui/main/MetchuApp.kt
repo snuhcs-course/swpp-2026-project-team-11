@@ -287,6 +287,7 @@ fun MetchuApp(
     // Back to the first launch, signed in as before.
     val resetApp = {
         settings.clear()
+        viewModel.forgetParked()
         allergyStore.clear()
         followSystemLanguage()
         allergies = emptyList()

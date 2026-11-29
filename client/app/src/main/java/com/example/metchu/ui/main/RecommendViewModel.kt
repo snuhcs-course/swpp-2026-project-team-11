@@ -42,7 +42,7 @@ data class AnsweredQuestion(val text: String, val answerId: String)
  * [reasons] holds the latest explanation for each proposal, null while it is being
  * written; changing the answers invalidates that proposal's explanation.
  * [canResume] is true while a session left with [startOver] can be taken up again with
- * [resume]; starting a new session forgets it.
+ * [resume]; starting a new session or [forgetParked] forgets it.
  * [menus] holds the dishes of each restaurant asked for in this session, null while
  * they load; a failed request leaves no entry, so asking again retries it.
  */
@@ -231,6 +231,9 @@ class RecommendViewModel(private val repository: RecommendRepository) : ViewMode
             }
         }
     }
+
+    /** Forgets the session [startOver] left, so it can no longer be resumed. */
+    fun forgetParked() = park(null)
 
     private fun park(left: Parked?) {
         parked = left
