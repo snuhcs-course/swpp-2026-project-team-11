@@ -120,14 +120,14 @@ def sessions(events: list[dict], now: datetime.datetime) -> tuple[list[dict], in
 
 
 def rooms(events: list[dict], now: datetime.datetime) -> tuple[list[dict], int]:
-    """Each closed room's records, and how many are still open."""
+    """Each closed room's records, and how many are still open; rooms with test bots are left out."""
     grouped = defaultdict(list)
     for event in events:
         if event.get("record") == "room" and event.get("room"):
             grouped[event["room"]].append(event)
     closed, open_ = [], 0
     for items in grouped.values():
-        if not any(e["event"] == "create" for e in items):
+        if not any(e["event"] == "create" for e in items) or any(e.get("bots") for e in items):
             continue
         if items[-1]["event"] != "end" and now - items[-1]["_at"] < IDLE:
             open_ += 1

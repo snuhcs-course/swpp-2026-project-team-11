@@ -5,6 +5,7 @@
     get(code)                                   -> Room | None
     room.start(member) / answer(member, question_id, answer_id) / recommend_now(member)
     room.another(member) / vote(member, pick, agree) / decide(member, pick) / leave(member)
+    room.add_bot(member)                        -> the bot Member, for testing with one phone
     room.public_state(member)                   -> what that member's phone draws
 
 A room has a four-digit code and 2 to 8 members. Each phone holds its member's secret
@@ -14,6 +15,12 @@ may stop them early ("recommend now"), may ask for other restaurants ("find anot
 and decides on a restaurant, once. Nobody joins after
 the start, and a caller who tries JOIN_ATTEMPTS unknown codes waits JOIN_WINDOW seconds.
 When the host leaves, the next member in join order who is still here becomes host.
+
+In the lobby the host may add test bots ("Bot 1", "봇 1", ...), members without a phone
+or allergies. At the start each bot picks a random dish of the room's and from then on
+answers every question at once, as the decision-tree benchmark's ResponseOracle would for
+that dish; bots never vote, host, or leave, and a room whose people have all left ends.
+The state counts them (`bots`), so every phone can keep a test room out of its own telemetry.
 
 Every round asks all members the same question (question_engines/group). A member who
 has not answered the room's round time after the round began answers "unknown" (not sure), which
@@ -32,24 +39,26 @@ with them and the host can still choose one; each pick's `batch` counts the find
 menus at each restaurant, not the engine's tables) until the host decides or everyone has left. Rooms live in this process only, like sessions (recommend/sessions.py).
 
 Each change of state, never a poll, is a room record in the interaction log (recommend/interaction_log.py):
-create, join, start, the end of each round (how many answered, timed out or had left), the result,
-the decision, each leave and the room's end.
+create, join, start, the end of each round (how many answered, timed out or had left, and how many
+bots answered), the result, the decision, each leave and the room's end; each counts the room's bots.
 """
 
 from __future__ import annotations
 
 import datetime
+import random
 import secrets
 import statistics
 import threading
 import time
 from collections import OrderedDict, deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
 from menus.offers import safe_offers
 from question_engines.decision_tree.contracts import Answer, answer_options, translate
+from question_engines.decision_tree.evaluation import ResponseOracle
 from question_engines.group import GroupConfig, GroupEngine, GroupResult
 from question_engines.group.engine import MAX_MEMBERS, place, offer_identity
 
@@ -67,6 +76,7 @@ MAX_ROUNDS = GroupConfig().max_rounds
 JOIN_ATTEMPTS = 10
 JOIN_WINDOW = 60
 GREAT_SHARE = 0.1
+BOT_NAMES = {"en": "Bot {}", "ko": "봇 {}"}
 clock = time.monotonic
 
 
@@ -95,6 +105,7 @@ class Member:
     language: str
     token: str = field(default_factory=lambda: secrets.token_urlsafe(24))
     left: bool = False
+    bot: bool = False
 
 
 class Room:
@@ -115,6 +126,7 @@ class Room:
         self.menus: dict[tuple, list[dict]] = {}
         self.decided: int | None = None
         self.votes: list[set[int]] = []  # per pick, the members who agree with it
+        self.bots: dict[int, ResponseOracle] = {}  # from the start, how each bot answers
         self.lock = threading.Lock()
         # For the interaction log (recommend/interaction_log.py): a random ID, not the code.
         self.interaction_id = secrets.token_hex(16)
@@ -125,7 +137,7 @@ class Room:
 
     def _log(self, event: str, **fields) -> None:
         # The rounds a room runs on by itself once everyone has left are nobody's behaviour.
-        if event in ("leave", "end") or self._present():
+        if event in ("leave", "end") or self._people():
             interaction_log.record_room(self, event, **fields)
 
     def _since(self, then: float | None) -> float | None:
@@ -156,6 +168,18 @@ class Room:
     def _present(self) -> list[Member]:
         return [m for m in self.members if not m.left]
 
+    def _people(self) -> list[Member]:
+        """The members still here who are not bots."""
+        return [m for m in self._present() if not m.bot]
+
+    def add_bot(self, member: Member) -> Member:
+        self._require_host(member)
+        number = sum(m.bot for m in self.members) + 1
+        bot = self._add(BOT_NAMES[member.language].format(number), frozenset(), member.language)
+        bot.bot = True
+        self._log("join", member=bot.id)
+        return bot
+
     def _require_host(self, member: Member) -> None:
         if member.id != self.host_id:
             raise RoomError("not_host", "Only the host can do that.")
@@ -169,7 +193,7 @@ class Room:
             self._log("start", outcome="too_few_members")
             raise RoomError("too_few_members", "A group needs at least two people.")
         # The engine numbers members 0..n-1; members who left the lobby are dropped for good.
-        self.members = [Member(i, m.name, m.allergies, m.language, m.token) for i, m in enumerate(present)]
+        self.members = [replace(m, id=i) for i, m in enumerate(present)]
         self.host_id = next(m.id for m in self.members if m.token == member.token)
         s = self.settings
         candidates, schema, _ = load_candidates(s.date, s.meal, frozenset(), s.areas, s.price_levels)
@@ -190,6 +214,9 @@ class Room:
         except ValueError as error:
             self._log("start", outcome="group_unavailable", candidate_count=len(candidates))
             raise RoomError("group_unavailable", str(error)) from error
+        catalog, rng = self.engine.catalog, random.Random()
+        self.bots = {m.id: ResponseOracle(catalog, rng.choice(catalog.candidates).food_id, rng.randrange(2**32), m.id)
+                     for m in self.members if m.bot}
         self.status = "asking"
         self.started_at = clock()
         self._log("start", allergic_members=sum(bool(m.allergies) for m in self.members),
@@ -203,15 +230,21 @@ class Room:
         if self.engine.finished:
             self._finish()
             return
-        self._answer_for([m.id for m in self.members if m.left], "left")
+        self._answer_for([m.id for m in self.members if m.left or m.bot], "left")
 
     def _answer_for(self, member_ids: list[int], by: str) -> None:
-        """Answers for those silent members until the round they were in ends; `by` says why."""
+        """Answers for those members until the round they were in ends: a bot as its dish would,
+        anyone else "unknown", `by` saying why."""
         round_ = self.engine.round
         for member_id in member_ids:
             if self.status != "asking" or self.engine.round != round_:
                 return
-            if member_id in self.engine.questions():
+            step = self.engine.questions().get(member_id)
+            if step is None:
+                continue
+            if member_id in self.bots:
+                self._give(self.members[member_id], self.bots[member_id].answer(step["question_id"]), "bot")
+            else:
                 self._give(self.members[member_id], TIMEOUT_ANSWER, by)
 
     def _give(self, member: Member, answer_id: str, by: str) -> None:
@@ -231,7 +264,7 @@ class Room:
         ways = [way for way, _ in self.round_by.values()]
         own = [seconds for way, seconds in self.round_by.values() if way == "self"]
         self._log("round", question_id=question_id, answered=ways.count("self"), timeout=ways.count("timeout"),
-                  left=ways.count("left"), answer_s=round(statistics.median(own), 1) if own else None,
+                  left=ways.count("left"), bot=ways.count("bot"), answer_s=round(statistics.median(own), 1) if own else None,
                   round_s=self._since(self.round_started))
 
     def tick(self) -> None:
@@ -327,7 +360,7 @@ class Room:
         if self.decided is None:  # the decided restaurant keeps the votes it was chosen with
             for voters in self.votes:
                 voters.discard(member.id)
-        present = self._present()
+        present = self._people()
         was_host = member.id == self.host_id
         if was_host and present:
             # Everyone who joined before the host has left, so the next one still here is the first.
@@ -359,6 +392,7 @@ class Room:
             "host": self.host_id,
             "members": [{"id": m.id, "name": m.name, "allergies": sorted(m.allergies), "left": m.left,
                          "answered": asking and m.id not in pending} for m in self.members],
+            "bots": sum(m.bot for m in self.members),
             "round": self.engine.round if self.engine else self.rounds,
             "max_rounds": MAX_ROUNDS,
             "question": question,

@@ -216,6 +216,7 @@
     <string name="group_no_allergies">No allergies</string>
     <string name="group_without">No %1$s</string>
     <string name="group_waiting_friends">Waiting for friends to join</string>
+    <string name="group_add_bot">+ Add a test bot</string>
     <string name="group_note">Each question waits %1$d s, and no answer counts as “I’m not sure”. Nobody else sees what you pick.</string>
     <string name="group_start">Start · %1$d</string>
     <string name="group_host_will_start">We’ll start when the host does</string>

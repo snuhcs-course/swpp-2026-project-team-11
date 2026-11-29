@@ -171,6 +171,7 @@ def record_room(room, event: str, *, outcome="ok", **fields) -> None:
             "status": room.status,
             "round": room.engine.round if room.engine is not None else room.rounds,
             "members": sum(not m.left for m in room.members),
+            "bots": sum(m.bot for m in room.members),
         }
         data.update(fields)
         _append(root, now, data)

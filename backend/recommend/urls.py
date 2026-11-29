@@ -18,6 +18,7 @@ urlpatterns = [
     path("rooms/", views.create_room),
     path("rooms/join/", views.join_room),
     path("rooms/<str:code>/", views.room_state),
+    path("rooms/<str:code>/bots/", views.add_room_bot),
     path("rooms/<str:code>/start/", views.start_room),
     path("rooms/<str:code>/answer/", views.answer_room),
     path("rooms/<str:code>/recommend-now/", views.recommend_room_now),

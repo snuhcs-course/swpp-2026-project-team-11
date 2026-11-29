@@ -183,6 +183,7 @@
     <string name="group_no_allergies">알러지 없음</string>
     <string name="group_without">%1$s 빼고</string>
     <string name="group_waiting_friends">친구가 들어오길 기다리는 중</string>
+    <string name="group_add_bot">+ 테스트 봇 추가</string>
     <string name="group_note">질문마다 %1$d초 안에 답해요. 답하지 않으면 ‘잘 모르겠어요’로 넘어가고, 고른 답은 다른 사람에게 보이지 않아요.</string>
     <string name="group_start">시작하기 · %1$d명</string>
     <string name="group_host_will_start">방장이 시작하면 넘어가요</string>

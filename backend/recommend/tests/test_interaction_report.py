@@ -70,7 +70,12 @@ def log():
     lobby = room("r3", (0, "create", {"status": "lobby", "round": 0}),
                  (1, "leave", {"status": "lobby", "round": 0, "was_host": True}),
                  (1, "end", {"status": "lobby", "round": 0, "reason": "all_left"}))
-    return left_at_seven + accepted + home + closed_silently + still_open + decided + gone_mid_round + lobby
+    with_bots = [{**e, "bots": 1} for e in room("r5", *[(m + 7, event, fields) for m, event, fields in
+                                                         [(0, "create", {"status": "lobby", "round": 0}),
+                                                          (1, "start", {"status": "asking", "round": 0}),
+                                                          (2, "leave", {"status": "asking", "round": 0, "was_host": True}),
+                                                          (2, "end", {"status": "done", "round": 4, "reason": "all_left"})]])]
+    return left_at_seven + accepted + home + closed_silently + still_open + decided + gone_mid_round + lobby + with_bots
 
 
 class ReportTests(SimpleTestCase):

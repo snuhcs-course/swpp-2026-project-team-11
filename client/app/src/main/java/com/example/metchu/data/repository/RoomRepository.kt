@@ -39,6 +39,8 @@ class RoomRepository(private val api: RoomApi = RetrofitInstance.roomApi) {
 
     suspend fun state(room: Membership): RoomState = api.state(room.code, room.token)
 
+    suspend fun addBot(room: Membership): RoomState = api.addBot(room.code, room.token)
+
     suspend fun start(room: Membership): RoomState = api.start(room.code, room.token)
 
     suspend fun answer(room: Membership, questionId: String, answerId: String): RoomState =

@@ -41,6 +41,7 @@ import java.io.IOException
  * phone's latest request is shown, and a poll is not sent while a request runs nor shown
  * once a newer request has gone out: either may hold the room as it was before.
  * When the host leaves and this member takes over, [error] says so until the next request.
+ * Once the room has test bots, this phone's room actions are not counted as feature uses.
  */
 class GroupViewModel(
     private val repository: RoomRepository,
@@ -88,6 +89,12 @@ class GroupViewModel(
             repository.join(account, code, name, allergies, language)
         }
 
+    /**
+     * Like [another], a failed one is not sent again: the bot may have taken a seat already.
+     * A test aid, so not counted as a feature use.
+     */
+    fun addBot() = act(resend = false) { repository.addBot(it) }
+
     fun start() = act(feature = Feature.ROOM_START) { repository.start(it) }
 
     fun answer(answerId: String) {
@@ -115,7 +122,7 @@ class GroupViewModel(
     /** Leaves at once on this phone; the server is told on the side. */
     fun leave() {
         val left = membership ?: return
-        telemetry.feature(Feature.ROOM_LEAVE, mapOf("status" to (_room.value?.status ?: "unknown")))
+        count(Feature.ROOM_LEAVE, mapOf("status" to (_room.value?.status ?: "unknown")))
         reset()
         viewModelScope.launch {
             try {
@@ -167,6 +174,11 @@ class GroupViewModel(
         }
     }
 
+    /** Counts a room action, unless the room has test bots: their runs stay out of the numbers. */
+    private fun count(feature: String, params: Map<String, String>) {
+        if ((_room.value?.bots ?: 0) == 0) telemetry.feature(feature, params)
+    }
+
     /** [feature] is the feature to count, with [params]; null for a retry or a refresh. */
     private fun act(
         blocking: Boolean = true,
@@ -177,7 +189,7 @@ class GroupViewModel(
     ) {
         val room = membership ?: return
         if (blocking && _busy.value == true) return
-        feature?.let { telemetry.feature(it, params) }
+        feature?.let { count(it, params) }
         if (blocking) _busy.value = true
         _error.value = null
         val mine = ++actions

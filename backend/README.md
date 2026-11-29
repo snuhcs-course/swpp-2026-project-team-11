@@ -205,14 +205,15 @@ date, areas, price levels, round time, the room's status, finished rounds and me
 there. A line is written at each change of state, never for a poll: `create`; `join` (the
 member's number, or the refusal `room_full`/`room_started` as `outcome`); `start` (members with
 allergies, candidates, seconds in the lobby, or the refusal `too_few_members`/`group_unavailable`);
-`round` at the end of each round (its question ID, how many answered, timed out or had left, the
-median seconds to answer, the round's seconds); `result` (`how`: `engine` or the host's
+`round` at the end of each round (its question ID, how many answered, timed out or had left, how
+many bots answered, the median seconds to answer, the round's seconds); `result` (`how`: `engine` or the host's
 `recommend_now`, picks, seconds of questions); `decide` (the pick, its find batch, its agreeing
 members, finds so far, seconds from the result and from creation); `leave` (the member's number,
 whether they were host); and `end` once (`all_left` or `evicted` from the full room list, whether
 the host decided, finds, seconds since creation). Names, tokens, codes, accounts, allergies and
 each member's answers are not recorded. Rounds a room runs on its own after everyone has left
-are not recorded. Member numbers restart at the start, as the members' IDs do.
+are not recorded. Every room line counts the room's test bots (`bots`, i5-A25); a bot's join is a
+`join` line, and `interaction_report` leaves out every room that had one. Member numbers restart at the start, as the members' IDs do.
 
 `python manage.py interaction_report [--dir DIR] [--since YYYY-MM-DD] [--all]` prints the key
 numbers from these files (recommend/interaction_report.py). A session or room counts once it
@@ -458,6 +459,7 @@ in server memory, like sessions; the API is commented at the end of `recommend/v
 | `POST /api/rooms/` | `{"name"?, "allergies"?, "language"?, "date"?, "meal"?, "areas"?, "price_levels"?, "round_seconds"?}` (or the single `area` and `price_level` of older APKs, read as for sessions) | 201 `{"token", "state"}` |
 | `POST /api/rooms/join/` | `{"code", "name"?, "allergies"?, "language"?}` | 201 `{"token", "state"}` |
 | `GET /api/rooms/<code>/` | | `state` |
+| `POST /api/rooms/<code>/bots/` | host, lobby | `state` |
 | `POST /api/rooms/<code>/start/` | host | `state` |
 | `POST /api/rooms/<code>/answer/` | `{"question_id", "answer_id"}` | `state` |
 | `POST /api/rooms/<code>/recommend-now/` | host | `state` |
@@ -469,8 +471,8 @@ in server memory, like sessions; the API is commented at the end of `recommend/v
 Every request after create or join sends the returned member token as `X-Member-Token`. A
 signed-in member (`Authorization: Token ...`) is shown by username; anyone else sends a `name`.
 `state` is `{"code", "status": "lobby" | "asking" | "done", "date", "meal", "me", "host",
-"members", "round", "max_rounds", "question", "my_answer", "seconds_left", "round_seconds", "picks",
-"more", "decided"}`;
+"members", "bots", "round", "max_rounds", "question", "my_answer", "seconds_left", "round_seconds", "picks",
+"more", "decided"}`; `bots` counts the room's test bots (i5-A25);
 `members` are `{"id", "name", "allergies", "left", "answered"}` and each pick is `{"restaurant",
 "kind", "batch", "lat", "lng", "address", "menus": [{"member_id", "food", "fit"}], "others", "votes", "voted"}`;
 `address` is that of the restaurant the pick's offers come from, null for a cafeteria (i5-A16); `others` are the
@@ -488,6 +490,13 @@ the restaurant is among that member's best tenth of the places they can eat at, 
   is a 400 `invalid_request`. Unlike "any" ("doesn't matter"), "unknown" moves
   neither the engine's belief about their dish nor how relevant it takes the question's family to
   be. Deadlines are checked whenever the room is read or acted on, so the phones' polling moves it on.
+- For testing with one phone, the host may add bots in the lobby (`bots`, i5-A25): members named
+  "Bot 1", "Bot 2", ... ("봇 1" for a Korean host), without allergies, who take a place like anyone
+  (409 `room_full`, `room_started`). At the start each bot picks a random dish of the room's
+  and answers each question the moment it is asked, as the decision-tree benchmark's
+  `ResponseOracle` would for that dish. Bots never vote, host or leave; once every person has
+  left, the room ends as before. A bot is listed like any other member, and the state's `bots`
+  counts them, so every phone in the room keeps it out of its telemetry.
 - Once the result is shown, any member may agree with any of the picks, to help the host choose.
   Votes change nothing in the engine, end with the host's decision (later ones get 409 `stale_step`)
   and leave with the member who cast them.

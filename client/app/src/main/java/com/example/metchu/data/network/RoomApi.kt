@@ -49,6 +49,10 @@ interface RoomApi {
     @GET("api/rooms/{code}/")
     suspend fun state(@Path("code") code: String, @Header(MEMBER) token: String): RoomState
 
+    /** Adds a test bot to the lobby, so one phone can try group mode. */
+    @POST("api/rooms/{code}/bots/")
+    suspend fun addBot(@Path("code") code: String, @Header(MEMBER) token: String): RoomState
+
     @POST("api/rooms/{code}/start/")
     suspend fun start(@Path("code") code: String, @Header(MEMBER) token: String): RoomState
 

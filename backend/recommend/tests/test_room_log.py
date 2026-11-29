@@ -92,6 +92,19 @@ class RoomLogTests(RoomLogTestCase):
         self.assertEqual(events[last_leave]["status"], after["status"])
         self.assertIs(events[-1]["decided"], False)
 
+    def test_rooms_with_bots_count_them_and_their_answers(self):
+        code, host, _ = self.create()
+        self.call(code, "bots", host)
+        state = self.call(code, "start", host)
+        self.answer(code, host, state)
+        events = self.events()
+        self.assertEqual([(e["event"], e["bots"]) for e in events[:2]], [("create", 0), ("join", 1)])
+        self.assertTrue(all(e["bots"] == 1 for e in events[1:]))
+        first_round = next(e for e in events if e["event"] == "round")
+        self.assertEqual((first_round["answered"], first_round["bot"], first_round["timeout"]), (1, 1, 0))
+        self.call(code, "leave", host, status=204)
+        self.assertEqual([e["event"] for e in self.events()[len(events):]], ["leave", "end"])
+
     def test_the_host_stopping_early_is_a_result_of_its_own_kind(self):
         code, host, _, _ = self.started()
         self.clock.now += 3
