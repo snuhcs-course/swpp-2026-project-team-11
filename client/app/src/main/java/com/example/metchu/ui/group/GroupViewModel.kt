@@ -90,8 +90,11 @@ class GroupViewModel(private val repository: RoomRepository) : ViewModel() {
 
     fun recommendNow() = act { repository.recommendNow(it) }
 
-    /** Replaces the restaurants with ones the room has not been shown. */
-    fun another() = act { repository.another(it) }
+    /**
+     * Replaces the restaurants with ones the room has not been shown. A failed one is not sent
+     * again: the server may have replaced them already, so [retry] fetches the room instead.
+     */
+    fun another() = act(resend = false) { repository.another(it) }
 
     fun vote(pick: Int, agree: Boolean) = act(blocking = false) { repository.vote(it, pick, agree) }
 
@@ -145,7 +148,7 @@ class GroupViewModel(private val repository: RoomRepository) : ViewModel() {
         }
     }
 
-    private fun act(blocking: Boolean = true, request: suspend (Membership) -> RoomState) {
+    private fun act(blocking: Boolean = true, resend: Boolean = true, request: suspend (Membership) -> RoomState) {
         val room = membership ?: return
         if (blocking && _busy.value == true) return
         if (blocking) _busy.value = true
@@ -162,7 +165,11 @@ class GroupViewModel(private val repository: RoomRepository) : ViewModel() {
                 // The room moved on meanwhile (a deadline, another phone): the next poll redraws it.
                 val code = code(e)
                 if (code != RoomApi.STALE_STEP) {
-                    failed = { act(blocking, request) }
+                    failed = if (resend) {
+                        { act(blocking, resend, request) }
+                    } else {
+                        { act { repository.state(it) } }
+                    }
                     fail(e, code)
                 }
             } finally {
