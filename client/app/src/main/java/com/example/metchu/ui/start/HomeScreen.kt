@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -42,6 +43,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.example.metchu.R
+import com.example.metchu.data.location.hasLocationPermission
 import com.example.metchu.data.repository.AppContainer
 import com.example.metchu.data.repository.Area
 import com.example.metchu.data.repository.Price
@@ -65,6 +67,7 @@ import com.example.metchu.ui.common.screenSettled
 import com.example.metchu.ui.result.NaverMapView
 import com.example.metchu.ui.result.Point
 import com.example.metchu.ui.result.latLng
+import com.example.metchu.ui.result.phoneFix
 import com.example.metchu.ui.theme.Palette
 import com.example.metchu.ui.theme.Type
 import com.naver.maps.map.CameraPosition
@@ -80,8 +83,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** The SNU administration building (Building 60). */
 val CampusCenter = Point(37.4600, 126.9520)
 
-/** Where the home map centres: Seoul Nat'l Univ. station (backend/recommend/areas.py STATIONS, snu_station). */
-val HomeCenter = Point(37.481247, 126.952739)
+/** Where home's map centres: on the phone when location is [allowed] and gave a [fix], else on [CampusCenter]. */
+fun homeCenter(allowed: Boolean, fix: Point?): Point = if (allowed && fix != null) fix else CampusCenter
 
 /** What the start button reads instead of starting while no area or no price range is picked, or null. */
 @StringRes
@@ -92,8 +95,8 @@ fun startBlocker(areas: Set<Area>, prices: Set<Price>): Int? = when {
 }
 
 /**
- * Home: the name and what the app does, Churi on a round map around Seoul Nat'l Univ. station
- * ([HomeCenter]), and the three ways on: a meal for one ([onFind]), a new room ([onCreate]) or
+ * Home: the name and what the app does, Churi on a round map around the phone or the campus
+ * ([homeCenter]), and the three ways on: a meal for one ([onFind]), a new room ([onCreate]) or
  * someone else's ([onJoin]). The gear opens the settings; [onResume], when a session was left
  * for home, takes it up again from a link over the buttons. Each time home comes in, its map opens
  * out from its centre once the screen has come in and the map has drawn; [onMapLoaded] once it has drawn.
@@ -183,9 +186,10 @@ private fun Modifier.revealed(loaded: Boolean): Modifier {
 }
 
 /**
- * The map around [HomeCenter] in a circle, standing still, or a grey circle without maps
- * ([AppContainer.maps]); [onLoaded] once it has first drawn in full, labels and all (at once without maps).
- * NAVER's logo stays inside the circle.
+ * The map in a circle, standing still, or a grey circle without maps ([AppContainer.maps]);
+ * [onLoaded] once it has first drawn in full, labels and all (at once without maps). It is made
+ * once its centre is chosen ([homeCenter]; the phone's fix waits at most [FIX_WAIT_MS]), so it
+ * draws there first. NAVER's logo stays inside the circle; no location dot is drawn.
  */
 @Composable
 private fun HomeMap(modifier: Modifier, onLoaded: () -> Unit) {
@@ -195,9 +199,16 @@ private fun HomeMap(modifier: Modifier, onLoaded: () -> Unit) {
             return@BoxWithConstraints
         }
         val loaded by rememberUpdatedState(onLoaded)
+        val context = LocalContext.current
+        var center by remember { mutableStateOf<Point?>(null) }
+        LaunchedEffect(Unit) {
+            val allowed = context.hasLocationPermission()
+            center = homeCenter(allowed, if (allowed) context.phoneFix(FIX_WAIT_MS) else null)
+        }
+        val at = center ?: return@BoxWithConstraints
         val logo = with(LocalDensity.current) { intArrayOf((maxWidth * 0.22f).roundToPx(), (maxHeight * 0.12f).roundToPx()) }
         NaverMapView(
-            NaverMapOptions().camera(CameraPosition(HomeCenter.latLng, MAP_ZOOM)).allGesturesEnabled(false)
+            NaverMapOptions().camera(CameraPosition(at.latLng, MAP_ZOOM)).allGesturesEnabled(false)
                 .logoMargin(logo[0], 0, 0, logo[1]),
             Modifier.fillMaxSize()
         ) { map ->
@@ -218,6 +229,9 @@ fun HomeMapPreload(modifier: Modifier) {
 /** How long the map opens out, and the longest a reveal waits for the map to draw. */
 private const val REVEAL_MS = 600
 internal const val MAP_WAIT_MS = 2_500L
+
+/** The longest home's map waits for a new fix of the phone before it centres on the campus. */
+private const val FIX_WAIT_MS = 1_000L
 
 /** One step out from the street level, so the map shows the area around the centre. */
 private const val MAP_ZOOM = 15.0

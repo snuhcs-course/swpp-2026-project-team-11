@@ -6,8 +6,8 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 
 /*
- * The phone's location is only ever drawn on the result maps: it stays on the phone and no
- * request to the server carries it (sessions and rooms take a picked area instead).
+ * The phone's location is only ever drawn on the result maps and centres home's map: it stays on
+ * the phone and no request to the server carries it (sessions and rooms take a picked area instead).
  */
 
 val LOCATION_PERMISSIONS = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
