@@ -267,12 +267,13 @@ fun MetchuApp(
     else screenOf(session, room, room?.code == roomRevealed, room?.code == announced, setup, settingsPage != null, entry, revealed)
     // Home from a session's screen; Back from its first step goes to the filter it started from.
     val goHome = { entry = Entry.HOME; viewModel.startOver() }
-    // Back to the first launch, signed in as before.
     // Home's map opens out the first time home comes in, after the splash or the first launch's steps, once it has drawn.
     var revealHome by rememberSaveable { mutableStateOf(true) }
     var mapLoaded by remember { mutableStateOf(false) }
+    // Back to the first launch, signed in as before.
     val resetApp = {
         settings.clear()
+        viewModel.forgetParked()
         allergyStore.allergies = emptyList()
         followSystemLanguage()
         allergies = emptyList()
