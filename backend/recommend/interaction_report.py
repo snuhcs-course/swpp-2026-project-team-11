@@ -8,7 +8,8 @@ are still open and only counted as such. The default report has the key numbers:
 
 - solo: for each k, how many sessions showed question k+1 (k answered) and how many ended there,
   which questions most often ended a session, how many reached a proposal and after how many
-  questions and seconds, and how many were completed (directions or a bookmark from the app);
+  questions and seconds, and how many were completed (directions or a bookmark) among the sessions
+  an app that sends events started, marked at the start (`app_events`), whether or not it sent any;
 - rooms: how many started rooms decided and where the others ended, the share of timed-out answers
   in each round, and the minutes from start to result and from result to decision.
 
@@ -88,7 +89,8 @@ def sessions(events: list[dict], now: datetime.datetime) -> tuple[list[dict], in
         if now - items[-1]["_at"] < IDLE:
             open_ += 1
             continue
-        start = next(e["_at"] for e in items if e["event"] == "start")
+        started = next(e for e in items if e["event"] == "start")
+        start = started["_at"]
         steps = [(e, _shown(e)) for e in items if _shown(e)]
         questions = {(s["question_count"], s.get("question_id")) for _, s in steps if s["type"] == "question"}
         first_guess = next(((e, s) for e, s in steps if s["type"] == "guess"), None)
@@ -111,7 +113,8 @@ def sessions(events: list[dict], now: datetime.datetime) -> tuple[list[dict], in
             "answer_seconds": [(e["before"]["question_count"], (e["_at"] - prev["_at"]).total_seconds())
                                for prev, e in zip(items, items[1:])
                                if e["event"] == "answer" and e.get("outcome") == "ok" and e.get("before")],
-            "signals": bool(signals),
+            # Marked at the start by an app that sends events, so a session it never sent one for still counts.
+            "app_events": bool(started.get("app_events")),
         })
     return ended, open_
 
@@ -167,15 +170,15 @@ def _solo(ended: list[dict], open_: int, full: bool) -> list[str]:
             f"{_median(q for q, _ in (s['first_guess'] for s in guessed))} questions and "
             f"{_median(t for _, t in (s['first_guess'] for s in guessed))} s to the first", ""]
 
-    with_signals = [s for s in ended if s["signals"]]
-    if with_signals:
-        done = sum(s["accepted"] for s in with_signals)
-        out += ["4. Completed (directions or a bookmark), sessions from apps that report it",
-                f"   {done} of {len(with_signals)} ({_pct(done, len(with_signals))}); "
-                f"{_pct(sum(s['accepted'] for s in with_signals if s['first_guess']), sum(bool(s['first_guess']) for s in with_signals))}"
+    reporting = [s for s in ended if s["app_events"]]
+    if reporting:
+        done = sum(s["accepted"] for s in reporting)
+        out += ["4. Completed (directions or a bookmark), sessions started by an app that sends events",
+                f"   {done} of {len(reporting)} ({_pct(done, len(reporting))}); "
+                f"{_pct(sum(s['accepted'] for s in reporting if s['first_guess']), sum(bool(s['first_guess']) for s in reporting))}"
                 " of those that reached a proposal", ""]
     else:
-        out += ["4. Completed: no app reports these yet (needs the app's exit signals)", ""]
+        out += ["4. Completed: no session yet from an app that sends events", ""]
 
     if full:
         by_k = defaultdict(list)
@@ -192,8 +195,9 @@ def _solo(ended: list[dict], open_: int, full: bool) -> list[str]:
         out += [f"Ended on a proposal without accepting: {len(at_guess)} of {len(guessed)} "
                 f"({_pct(len(at_guess), len(guessed))}), median {_median(s['rejections'] for s in at_guess)} "
                 "'find another' before", ""]
-        ways = Counter(s["ended_by"] for s in ended)
-        out += ["How sessions ended: " + ", ".join(f"{way} {n}" for way, n in ways.most_common()), ""]
+        ways = Counter(s["ended_by"] for s in reporting)
+        out += ["How sessions ended (apps that send events): "
+                + (", ".join(f"{way} {n}" for way, n in ways.most_common()) or "-"), ""]
     return out
 
 
