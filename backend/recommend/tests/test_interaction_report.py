@@ -32,9 +32,9 @@ def solo(session, *events):
              "before": before, "after": after, **extra} for m, event, before, after, extra in events]
 
 
-def answers(session, upto, start=0.0, step=0.5):
-    """Start, then `upto` answers, each showing the next question."""
-    rows = [(start, "start", None, q(0, "q:first"), {"allergies": ["egg"]})]
+def answers(session, upto, start=0.0, step=0.5, app_events=False):
+    """Start, then `upto` answers, each showing the next question; `app_events` from an app that sends events."""
+    rows = [(start, "start", None, q(0, "q:first"), {"allergies": ["egg"], "app_events": app_events})]
     for k in range(upto):
         rows.append((start + step * (k + 1), "answer", q(k, "q:first" if k == 0 else None), q(k + 1), {"answer_id": "yes"}))
     return solo(session, *rows)
@@ -46,10 +46,11 @@ def room(room_id, *events):
 
 
 def log():
-    left_at_seven = answers("s1", 6)  # six answers, then gone on the seventh question
-    accepted = answers("s2", 1) + solo("s2", (1.5, "answer", q(1), guess(2), {}),
-                                       (2.0, "directions", guess(2), None, {"restaurant": "Hall"}))
-    home = answers("s3", 0) + solo("s3", (0.2, "home", q(0, "q:first"), None, {}))
+    left_at_seven = answers("s1", 6)  # six answers, then gone on the seventh question (an older app)
+    accepted = answers("s2", 1, app_events=True) + solo("s2", (1.5, "answer", q(1), guess(2), {}),
+                                                        (2.0, "directions", guess(2), None, {"restaurant": "Hall"}))
+    home = answers("s3", 0, app_events=True) + solo("s3", (0.2, "home", q(0, "q:first"), None, {}))
+    closed_silently = answers("s5", 0, app_events=True)  # the same app, closed with no event sent
     still_open = answers("s4", 1, start=110)
     decided = room("r1", (0, "create", {"status": "lobby", "round": 0}), (1, "join", {"status": "lobby", "round": 0}),
                    (2, "start", {"status": "asking", "round": 0, "waited_s": 120.0}),
@@ -69,7 +70,7 @@ def log():
     lobby = room("r3", (0, "create", {"status": "lobby", "round": 0}),
                  (1, "leave", {"status": "lobby", "round": 0, "was_host": True}),
                  (1, "end", {"status": "lobby", "round": 0, "reason": "all_left"}))
-    return left_at_seven + accepted + home + still_open + decided + gone_mid_round + lobby
+    return left_at_seven + accepted + home + closed_silently + still_open + decided + gone_mid_round + lobby
 
 
 class ReportTests(SimpleTestCase):
@@ -92,13 +93,16 @@ class ReportTests(SimpleTestCase):
 
     def test_where_solo_sessions_end(self):
         text = self.report()
-        self.assertIn("SOLO SESSIONS: 3 ended, 1 still open", text)
-        self.assertEqual(self.row(text, 0), ["0", "3", "1", "33%", "100%"])  # the one who went home
-        self.assertEqual(self.row(text, 1), ["1", "2", "0", "0%", "67%"])
-        self.assertEqual(self.row(text, 6), ["6", "1", "1", "100%", "33%"])  # six answers, gone on the seventh
-        self.assertEqual(self.row(text, "q:first"), ["q:first", "3", "1", "33%"])
-        self.assertIn("1 of 3 (33%); median 2.0 questions and 90.0 s to the first", text)
-        self.assertIn("1 of 2 (50%); 100% of those that reached a proposal", text)
+        self.assertIn("SOLO SESSIONS: 4 ended, 1 still open", text)
+        self.assertEqual(self.row(text, 0), ["0", "4", "2", "50%", "100%"])  # home, and closed silently
+        self.assertEqual(self.row(text, 1), ["1", "2", "0", "0%", "50%"])
+        self.assertEqual(self.row(text, 6), ["6", "1", "1", "100%", "25%"])  # six answers, gone on the seventh
+        self.assertEqual(self.row(text, "q:first"), ["q:first", "4", "2", "50%"])
+        self.assertIn("1 of 4 (25%); median 2.0 questions and 90.0 s to the first", text)
+
+    def test_completion_counts_every_session_the_app_started_even_without_an_event(self):
+        # The session closed with no event still counts: 1 of 3, not 1 of 2. The older app's is left out.
+        self.assertIn("1 of 3 (33%); 100% of those that reached a proposal", self.report())
 
     def test_how_rooms_end(self):
         text = self.report()
@@ -112,7 +116,7 @@ class ReportTests(SimpleTestCase):
     def test_the_full_report_adds_the_rest_and_nothing_personal(self):
         short, full = self.report(), self.report(full=True)
         self.assertNotIn("How sessions ended", short)
-        self.assertIn("How sessions ended: no signal 1, accepted 1, home 1", full)
+        self.assertIn("How sessions ended (apps that send events): accepted 1, home 1, no signal 1", full)
         self.assertIn("Lobby wait (create to start): 2.0 min", full)
         self.assertIn("Leaves by stage: asking 2, done 1, lobby 1; hosts who left: 2", full)
         self.assertIn("Finds before deciding: median 1.0", full)

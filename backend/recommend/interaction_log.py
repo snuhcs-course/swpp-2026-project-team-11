@@ -136,6 +136,7 @@ def record(session, event: str, *, before=None, after=None, answer_id=None,
         }
         if event == "start":
             data["allergies"] = session.logged_allergies
+            data["app_events"] = getattr(session, "app_events", False)
         if answer_id is not None:
             data["answer_id"] = answer_id
         if accepted is not None:
