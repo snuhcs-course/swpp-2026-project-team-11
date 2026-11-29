@@ -70,6 +70,17 @@ fun storedSetup(name: String?): Setup = when (name) {
     else -> Setup.entries.firstOrNull { it.name == name } ?: Setup.GREETING
 }
 
+/**
+ * The step to show on the way from [from] to [to]: while location is allowed there is nothing to
+ * ask, so the location ask is passed over, to Churi's yes going forward and to the step before
+ * it going back.
+ */
+fun setupStep(to: Setup, from: Setup, locationAllowed: Boolean): Setup = when {
+    to != Setup.MY_LOCATION || !locationAllowed -> to
+    from < to -> Setup.MY_LOCATION_SET
+    else -> Setup.MY_LOCATION.previous
+}
+
 /** RL unless the decision tree was picked: the LLM engine is switched off, so a stored choice of it falls back too. */
 fun usableEngine(stored: String?): String = if (stored == Engine.DECISION_TREE) stored else Engine.RL
 

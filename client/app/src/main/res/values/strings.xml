@@ -39,10 +39,10 @@
     <string name="intro_allergies">Any allergies, or anything you can’t eat?</string>
     <string name="intro_allergies_note">You can change these later in Settings.\nPlease double-check ingredients with the restaurant.</string>
     <string name="intro_ready">Great! Shall we find something to eat today?</string>
-    <string name="intro_location">I can show where you are on the map. May I use your location?</string>
+    <string name="intro_location">To show where you are on the map, I need your location!</string>
     <string name="intro_location_allow">Allow location</string>
     <string name="intro_location_later">Not now</string>
-    <string name="intro_location_granted">Thanks! Now you’ll see where you are on the map.</string>
+    <string name="intro_location_granted">Nice! Now you can see where you are on the map.</string>
     <string name="intro_location_denied">No problem! You can allow it later in Settings.</string>
     <string name="intro_location_dialog">Allow metchu! to access this device’s location?</string>
     <string name="intro_location_precise">Precise</string>

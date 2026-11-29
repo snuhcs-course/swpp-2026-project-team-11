@@ -46,6 +46,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.example.metchu.BuildConfig
 import com.example.metchu.R
 import com.example.metchu.data.auth.GoogleTokenSource
+import com.example.metchu.data.location.hasLocationPermission
 import com.example.metchu.data.model.Allergen
 import com.example.metchu.data.model.RoomState
 import com.example.metchu.data.model.SessionState
@@ -56,6 +57,7 @@ import com.example.metchu.data.repository.AppContainer
 import com.example.metchu.data.repository.Price
 import com.example.metchu.data.repository.SettingsStore
 import com.example.metchu.data.repository.Setup
+import com.example.metchu.data.repository.setupStep
 import com.example.metchu.data.repository.ids
 import com.example.metchu.data.repository.levels
 import com.example.metchu.ui.account.AccountScreen
@@ -216,9 +218,14 @@ fun MetchuApp(
     val roomBusy by group.busy.observeAsState(false)
     val roomError by group.error.observeAsState()
 
+    val context = LocalContext.current
     // Stored at once, so a launch picks up where the last one stopped.
-    var setup by remember { mutableStateOf(settings.setup) }
-    val advance = { next: Setup -> setup = next; settings.setup = next }
+    var setup by remember { mutableStateOf(setupStep(settings.setup, Setup.GREETING, context.hasLocationPermission())) }
+    val advance = { next: Setup ->
+        val step = setupStep(next, setup, context.hasLocationPermission())
+        setup = step
+        settings.setup = step
+    }
     // The settings' page while they are open.
     var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     var allergies by remember { mutableStateOf(allergyStore.allergies) }
@@ -275,7 +282,6 @@ fun MetchuApp(
     else screenOf(session, room, room?.code == roomRevealed, room?.code == announced, setup, settingsPage != null, entry, revealed)
     // Home from a session's screen; Back from its first step goes to the filter it started from.
     val goHome = { entry = Entry.HOME; viewModel.startOver() }
-    val context = LocalContext.current
     // Whether home's map has drawn, which the launch splash waits for.
     var mapLoaded by remember { mutableStateOf(false) }
     // Back to the first launch, signed in as before; where Android allows it, without location,

@@ -732,7 +732,7 @@ private fun PlaceMarker(map: NaverMap, place: MapPlace, on: Boolean, density: De
         val size = if (on) PinOn else PinOff
         marker.width = with(density) { (size * PIN_WIDTH).roundToPx() }
         marker.height = with(density) { size.roundToPx() }
-        marker.iconTintColor = (if (on) Palette.Accent else Palette.IconNav).toArgb()
+        marker.iconTintColor = pinColor(on).toArgb()
         marker.captionText = place.name
         marker.captionTextSize = if (on) PIN_NAME_ON_SP else PIN_NAME_SP
         marker.captionColor = (if (on) Palette.Text else Palette.TextSecondary).toArgb()

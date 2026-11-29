@@ -107,9 +107,10 @@ fun AllergyPickScreen(allergies: List<Allergen>, onAllergies: (List<Allergen>) -
 
 /**
  * intro4-location: Churi asks for location, which only puts the user on the result maps and never
- * leaves the phone, over a drawing of Android's dialog with the button to pick. Allow shows that
- * dialog (or goes straight on when location is allowed already, as after a reset on Android 12 or
- * older, or when Android will not ask again); Not now goes on without it. Either way [onNext] follows.
+ * leaves the phone, over a drawing of Android's dialog with the button to pick. With location
+ * allowed already the step is passed over (`setupStep`). Allow shows that dialog (or goes straight
+ * on when location was allowed meanwhile or Android will not ask again); Not now goes on without
+ * it. Either way [onNext] follows.
  */
 @Composable
 fun LocationAskScreen(onBack: () -> Unit, onNext: () -> Unit) {
