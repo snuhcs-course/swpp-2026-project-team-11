@@ -352,6 +352,7 @@ def ban(request, session_id: str):
 #                            "price_levels"?, "round_seconds"?}        -> 201 {"token", "state"}
 #   POST /api/rooms/join/   {"code", "name"?, "allergies"?, "language"?} -> 201 {"token", "state"}
 #   GET  /api/rooms/<code>/                                             -> state
+#   POST /api/rooms/<code>/bots/                          (host)        -> state (adds a test bot in the lobby)
 #   POST /api/rooms/<code>/start/                         (host)        -> state
 #   POST /api/rooms/<code>/answer/  {"question_id", "answer_id"}        -> state
 #   POST /api/rooms/<code>/recommend-now/                 (host)        -> state
@@ -466,6 +467,12 @@ def _room_request(request, code: str, apply=None):
 @require_GET
 def room_state(request, code: str):
     return _room_request(request, code)
+
+
+@csrf_exempt
+@require_POST
+def add_room_bot(request, code: str):
+    return _room_request(request, code, lambda room, member, body: room.add_bot(member))
 
 
 @csrf_exempt

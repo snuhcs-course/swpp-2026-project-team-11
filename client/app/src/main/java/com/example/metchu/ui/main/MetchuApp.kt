@@ -476,7 +476,7 @@ fun MetchuApp(
                 }
                 Screen.LOBBY -> shownRoom?.let {
                     BackHandler(onBack = group::leave)
-                    LobbyScreen(it, roomBusy, onStart = group::start, onLeave = group::leave)
+                    LobbyScreen(it, roomBusy, onStart = group::start, onLeave = group::leave, onAddBot = group::addBot.takeIf { BuildConfig.DEBUG })
                 }
                 Screen.GROUP_QUESTION -> shownRoom?.let {
                     BackHandler(onBack = askToLeave)

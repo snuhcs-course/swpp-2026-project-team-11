@@ -77,6 +77,8 @@ class GroupViewModel(private val repository: RoomRepository) : ViewModel() {
     fun join(account: String?, code: String, name: String?, allergies: List<Allergen>, language: String) =
         enter { repository.join(account, code, name, allergies, language) }
 
+    fun addBot() = act { repository.addBot(it) }
+
     fun start() = act { repository.start(it) }
 
     fun answer(answerId: String) {

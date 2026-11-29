@@ -38,10 +38,11 @@ import com.example.metchu.ui.theme.Type
  * The room's code and who is here: this phone's member in yellow, the host and everyone's
  * allergies on the right. At the bottom a round button sends the invite, beside the host's start,
  * which needs someone else in the room, or, for everyone else, a grey note that the host starts.
+ * With [onAddBot] (debug builds) the host also has a row that adds a test bot.
  * Back leaves the room.
  */
 @Composable
-fun LobbyScreen(room: RoomState, busy: Boolean, onStart: () -> Unit, onLeave: () -> Unit) {
+fun LobbyScreen(room: RoomState, busy: Boolean, onStart: () -> Unit, onLeave: () -> Unit, onAddBot: (() -> Unit)? = null) {
     val present = room.members.filterNot { it.left }
     val full = present.size >= MAX_MEMBERS
     val context = LocalContext.current
@@ -75,7 +76,14 @@ fun LobbyScreen(room: RoomState, busy: Boolean, onStart: () -> Unit, onLeave: ()
                                 }
                             }
                         }
-                        Unfolding(!full) { ListRow(stringResource(R.string.group_waiting_friends), labelColor = Palette.TextSecondary, divider = false) }
+                        val addBot = onAddBot.takeIf { room.isHost && !full }
+                        Unfolding(!full) { ListRow(stringResource(R.string.group_waiting_friends), labelColor = Palette.TextSecondary, divider = addBot != null) }
+                        if (addBot != null) {
+                            ListRow(
+                                stringResource(R.string.group_add_bot), Modifier.testTag("addBot"),
+                                divider = false, enabled = !busy, onClick = addBot
+                            )
+                        }
                     }
                 }
             }
