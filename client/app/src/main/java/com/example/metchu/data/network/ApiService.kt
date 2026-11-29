@@ -24,6 +24,8 @@ import retrofit2.http.Query
  * sends no location. Without them the server falls back to the single `area` of older apps, which is
  * campus when missing, so the app always sends them.
  * [CreateSessionRequest.priceLevels] are the numbers of ₩ signs picked (1 to 3), or null for any price.
+ * [CreateSessionRequest.appEvents] tells the server's log that this app sends [EventRequest]s, so a
+ * session it never sends one for still counts; the repository always sets it.
  * Gson leaves a null field out of the body. The menu date is the server's decision, so
  * the phone does not send one.
  * A signed-in phone sends its "Token <token>" with the request, so the server records the
@@ -35,7 +37,8 @@ data class CreateSessionRequest(
     val allergies: List<String>?,
     val language: String? = null,
     val areas: List<String>? = null,
-    @SerializedName("price_levels") val priceLevels: List<Int>? = null
+    @SerializedName("price_levels") val priceLevels: List<Int>? = null,
+    @SerializedName("app_events") val appEvents: Boolean? = null
 )
 
 /** What a session with these fields reads, so the server builds it before Start. */
@@ -50,6 +53,26 @@ data class FeedbackRequest(
     @SerializedName("guess_id") val guessId: String,
     val accepted: Boolean
 )
+
+/**
+ * What the user did in the app with the session's step on screen, for the server's interaction
+ * log (backend/recommend/views.py, `event`): one of the names below, with the [restaurant] for
+ * directions and a bookmark. It changes nothing in the session.
+ */
+data class EventRequest(val event: String, val restaurant: String? = null) {
+    companion object {
+        /** Back to the start screen. */
+        const val HOME = "home"
+        /** Back to the session left that way. */
+        const val RESUME = "resume"
+        /** Walking directions to a restaurant opened in a map app. */
+        const val DIRECTIONS = "directions"
+        /** A restaurant bookmarked. */
+        const val BOOKMARK = "bookmark"
+        /** The app went to the background. */
+        const val BACKGROUND = "background"
+    }
+}
 
 /** Body of a non-2xx response. `state` is only sent with a 409 stale_step. */
 data class ApiErrorResponse(val error: ApiError?, val state: SessionState?)
@@ -93,4 +116,8 @@ interface ApiService {
 
     @GET("api/sessions/{id}/menu/")
     suspend fun menu(@Path("id") sessionId: String, @Query("restaurant") restaurant: String): RestaurantMenu
+
+    /** 204; a server from before i5-A10 answers 404, which the caller ignores like any failure. */
+    @POST("api/sessions/{id}/event/")
+    suspend fun event(@Path("id") sessionId: String, @Body request: EventRequest): Response<Unit>
 }
