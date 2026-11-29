@@ -180,7 +180,7 @@ private fun PlaceRow(
         PlaceHeader(name, on, listOfNotNull(dishLine(cafeteria, dish), offer.address), onSelect, Modifier.padding(top = 16.dp)) {
             Fading(bookmarked != null) { BookmarkStar(bookmarked == true, onBookmark) }
         }
-        PlaceActions(name, cafeteria.point, menuOpen, onMenu, Modifier.padding(top = 12.dp), onDirections)
+        PlaceActions(name, cafeteria.point, menuOpen, onMenu, "solo", Modifier.padding(top = 12.dp), onDirections)
         val dishes = menu?.filter { it.meal == offer.meal }
         // A menu on its way shows nothing for a moment, then grey rows.
         val slow = rememberSlow(menuOpen && dishes == null && menuLoading)

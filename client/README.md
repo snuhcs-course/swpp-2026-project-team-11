@@ -243,6 +243,68 @@ before the APK). The home map centres on the phone or the campus (see above), wh
 no distances or walking times. Walking directions pass only the destination, and the map app
 picks the start itself.
 
+
+### Telemetry (Firebase)
+
+The beta's telemetry (i5-A22) goes to the team's Firebase project. Two things must both be true
+for a build to report:
+
+- **It has the project's config.** `client/app/google-services.json` is shared privately and never
+  committed (`client/.gitignore`). Without it the Firebase plugins are not applied, Firebase does
+  not start, and the app reports nothing (`Telemetry.None`), so tests, CI and builds without it work
+  as before.
+- **Telemetry is on for the build.** It is always on in a release build. A debug build is off unless
+  it is one for testers: `metchu.telemetry=on` in `client/local.properties`, or
+  `./gradlew assembleDebug -Pmetchu.telemetry=on`. That keeps developers' runs and the UI tests
+  out of the beta's numbers. Off, the manifest turns Firebase's own collection off too
+  (`firebase_*_collection_enabled`, from `BuildConfig.TELEMETRY`).
+
+| Metric | Where it comes from | Where to read it |
+| --- | --- | --- |
+| Crashes | Crashlytics, by itself | Crashlytics > Issues |
+| ANRs (Android 11+) | Crashlytics, by itself, from the system's exit reasons on the next launch | Crashlytics > Issues, filtered to ANRs; ANR rate = users with an ANR / users (goal < 1%) |
+| Feature usage | `Telemetry.feature`: one Analytics event per action, named in `data/telemetry/Telemetry.kt` (`Feature`): `solo_*`, `room_*`, `account_*`, `menu_open`, `directions_open`, `map_open` (these three with `from`: `solo`, `group` or `saved`), `bookmark_add`, `saved_clear`. An action counts when its request goes out: not a retry, not a second tap while one is on its way, not a closed Google picker | Analytics > Events (counts), DebugView (live) |
+| Response time | `TimingInterceptor` on every Retrofit client: one Performance network trace per request, with its code and the sizes that are known, under a URL with `:id`, `:code` and `:n` in place of session IDs, room codes and bookmark IDs. Performance drops a request that got no reply (a timeout, no network), so that one is the Analytics event `request_failed` (`method`, `path`, `waited_ms`). A request the app cancelled itself (a poll it no longer needs, a room it left) is not reported | Performance > Network requests; Analytics > Events for `request_failed` |
+| Logs | Each feature is also a line in the Crashlytics log (`FirebaseCrashlytics.log`), so a crash or ANR report shows the steps before it. A reply the app could not use (cut short, malformed or with unexpected fields), and an unexpected room error, are non-fatal reports. They keep only the exception types and the stack (`ReportedError`): messages can hold a reply's raw values | Crashlytics > the issue's Logs tab |
+
+Analytics also counts sessions and active users by itself (`session_start`, `user_engagement`),
+the denominator for the ANR and crash rates. Performance traces the app's start by itself.
+
+**What is sent.** Feature parameters are choices the app offers:
+- the engine, meal, areas and price ranges;
+- the answer ID;
+- whether the user is signed in;
+- the screen a map was opened from.
+
+Restaurant names, typed text, allergies, positions and tokens are never sent. The advertising
+ID and ad personalisation are off, and the advertising permissions Analytics would merge in
+(`AD_ID`, `ACCESS_ADSERVICES_AD_ID`, `ACCESS_ADSERVICES_ATTRIBUTION`) are removed
+(`AndroidManifest.xml`). Firebase itself still collects:
+- an installation ID;
+- the device model and OS;
+- an approximate region from the IP address.
+
+The privacy policy and the store's data forms must list these.
+
+**Setting it up.** In the Firebase console, add an Android app `com.example.metchu` to the team
+project, with Analytics, Crashlytics and Performance Monitoring turned on. Download its
+`google-services.json` into `client/app/`. Rebuild with telemetry on (see above) for a build that
+reports.
+
+To watch events live while testing:
+
+```bash
+adb shell setprop debug.firebase.analytics.app com.example.metchu   # Analytics > DebugView
+adb shell setprop debug.firebase.analytics.app .none.                # afterwards
+```
+
+Crashlytics sends a crash or ANR report when the app next starts, and shows it under Issues within
+a few minutes.
+
+**Telemetry is separate from the server's interaction log.** That log records the server's
+side of sessions and rooms (backend/README.md, "Interaction logs"). It also records the app
+events, which `RecommendViewModel.track` sends with the session.
+
 ## Screens
 
 The app stays in portrait: it does not turn with the phone.
@@ -362,6 +424,7 @@ data/model/SessionState.kt          JSON shapes returned by the server, and the 
 data/model/Allergen.kt              the allergens the server accepts (backend/menus/allergens.py)
 data/network/ApiService.kt          Retrofit endpoints and request bodies
 data/network/RetrofitInstance.kt    server address and HTTP client
+data/telemetry/                     crash, ANR, feature and response-time telemetry: Firebase when configured, else nothing (see "Telemetry")
 data/model/RoomState.kt             a group room as one member sees it
 data/network/RoomApi.kt             Retrofit endpoints of the group rooms
 data/repository/RecommendRepository.kt   the session requests; with RoomRepository the only classes that call Retrofit

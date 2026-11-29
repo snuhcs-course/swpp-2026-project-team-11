@@ -1,6 +1,7 @@
 package com.example.metchu.data.network
 
 import com.example.metchu.BuildConfig
+import com.example.metchu.data.telemetry.TimingInterceptor
 import com.google.gson.Gson
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -12,6 +13,7 @@ import java.util.concurrent.TimeUnit
  * The server address comes from BuildConfig.BASE_URL (see app/build.gradle.kts).
  * The default is the team server; local.properties can point a developer build
  * at an emulator, a phone via adb reverse, or another development server.
+ * Every client times its requests for the telemetry ([TimingInterceptor]).
  */
 object RetrofitInstance {
 
@@ -25,6 +27,7 @@ object RetrofitInstance {
     }
 
     private val client = OkHttpClient.Builder()
+        .addInterceptor(TimingInterceptor())
         .addInterceptor(logging)
         .connectTimeout(5, TimeUnit.SECONDS)
         // An LLM engine step makes up to two Gemini calls of 10 s each before the
@@ -34,6 +37,7 @@ object RetrofitInstance {
 
     // Sign-in requests carry passwords and tokens, so only their headers are logged, with the token hidden.
     private val authClient = OkHttpClient.Builder()
+        .addInterceptor(TimingInterceptor())
         .addInterceptor(HttpLoggingInterceptor().apply {
             level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.HEADERS
             else HttpLoggingInterceptor.Level.NONE
@@ -46,6 +50,7 @@ object RetrofitInstance {
 
     // Room requests carry the account token and the member token; neither reaches the debug log.
     private val roomClient = OkHttpClient.Builder()
+        .addInterceptor(TimingInterceptor())
         .addInterceptor(HttpLoggingInterceptor().apply {
             level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BODY
             else HttpLoggingInterceptor.Level.NONE

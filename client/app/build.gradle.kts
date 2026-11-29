@@ -6,6 +6,13 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Firebase (client/README.md, "Telemetry") only with the team project's app/google-services.json,
+// which stays out of Git: without it the app builds as before and reports nothing.
+if (file("google-services.json").isFile) {
+    apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
+}
+
 // Per-developer settings live in the untracked client/local.properties.
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
@@ -43,8 +50,19 @@ android {
         buildConfigField("boolean", "HAS_GOOGLE_SIGN_IN", googleWebClientId.isNotBlank().toString())
     }
 
+    // Telemetry (client/README.md, "Telemetry") is on in release builds. A debug build reports
+    // nothing unless it is one for testers: metchu.telemetry=on in local.properties or
+    // -Pmetchu.telemetry=on. So developers' runs and UI tests stay out of the beta's numbers.
+    val debugTelemetry = (localProperties.getProperty("metchu.telemetry")
+        ?: findProperty("metchu.telemetry")?.toString()) == "on"
     buildTypes {
+        debug {
+            buildConfigField("boolean", "TELEMETRY", debugTelemetry.toString())
+            manifestPlaceholders["telemetry"] = debugTelemetry.toString()
+        }
         release {
+            buildConfigField("boolean", "TELEMETRY", "true")
+            manifestPlaceholders["telemetry"] = "true"
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -83,6 +101,12 @@ android {
 }
 
 dependencies {
+
+    // Telemetry: crashes and ANRs, feature use, response times (data/telemetry).
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.analytics)
+    implementation(libs.firebase.crashlytics)
+    implementation(libs.firebase.perf)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
