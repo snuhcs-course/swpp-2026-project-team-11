@@ -172,10 +172,11 @@ private fun Modifier.revealed(loaded: Boolean): Modifier {
         withTimeoutOrNull(MAP_WAIT_MS) { snapshotFlow { isLoaded }.first { it } }
         radius.animateTo(1f, tween(REVEAL_MS, easing = FastOutSlowInEasing))
     }
+    // Drawn even while fully clipped: a TextureView map that is not drawn stops rendering.
     return drawWithContent {
         val share = radius.value
         if (share >= 1f) drawContent()
-        else if (share > 0f) clipPath(Path().apply { addOval(Rect(center, size.minDimension / 2 * share)) }) { this@drawWithContent.drawContent() }
+        else clipPath(Path().apply { addOval(Rect(center, size.minDimension / 2 * share)) }) { this@drawWithContent.drawContent() }
     }
 }
 
