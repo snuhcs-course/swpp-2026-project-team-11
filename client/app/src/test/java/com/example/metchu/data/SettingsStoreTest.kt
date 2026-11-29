@@ -39,18 +39,33 @@ class SettingsStoreTest {
     }
 
     @Test
-    fun theStepsOfOlderVersionsGoOnToTheAllergies() {
-        assertEquals(Setup.ALLERGIES, storedSetup("ACCOUNT"))
-        assertEquals(Setup.ALLERGIES, storedSetup("LOCATION"))
+    fun theStepsOfOlderVersionsAfterTheLanguageGoOnToTheLocationStep() {
+        assertEquals(Setup.MY_LOCATION, storedSetup("ACCOUNT"))
+        assertEquals(Setup.MY_LOCATION, storedSetup("LOCATION"))
         for (step in Setup.entries) assertEquals(step, storedSetup(step.name))
     }
 
     @Test
-    fun churiConfirmsTheLanguageBetweenTheLanguageAndTheAllergies() {
+    fun churiConfirmsTheLanguageThenAsksForLocation() {
         assertEquals(Setup.LANGUAGE_SET, Setup.LANGUAGE.next)
-        assertEquals(Setup.ALLERGIES, Setup.LANGUAGE_SET.next)
+        assertEquals(Setup.MY_LOCATION, Setup.LANGUAGE_SET.next)
         assertEquals(Setup.LANGUAGE, Setup.LANGUAGE_SET.previous)
-        assertEquals(Setup.LANGUAGE_SET, Setup.ALLERGIES.previous)
+        assertEquals(Setup.LANGUAGE_SET, Setup.MY_LOCATION.previous)
+    }
+
+    @Test
+    fun churiAnswersTheLocationStepBeforeTheAllergies() {
+        assertEquals(Setup.MY_LOCATION_SET, Setup.MY_LOCATION.next)
+        assertEquals(Setup.ALLERGIES, Setup.MY_LOCATION_SET.next)
+        assertEquals(Setup.MY_LOCATION_SET, Setup.ALLERGIES.previous)
+        assertEquals(Setup.READY, Setup.ALLERGIES.next)
+    }
+
+    @Test
+    fun anInstallAtTheAllergiesOrPastThemSkipsTheNewLocationStep() {
+        assertEquals(Setup.ALLERGIES, storedSetup("ALLERGIES"))
+        assertEquals(Setup.READY, storedSetup("READY"))
+        assertEquals(Setup.DONE, storedSetup("DONE"))
     }
 
     @Test

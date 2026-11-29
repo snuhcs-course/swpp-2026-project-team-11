@@ -37,6 +37,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.example.metchu.data.location.LOCATION_PERMISSIONS
 import com.example.metchu.data.model.Allergen
 import com.example.metchu.data.model.Engine
 import com.example.metchu.data.model.Reason
@@ -275,9 +276,12 @@ class MainActivityTest {
         compose.onNodeWithText("Let’s talk in English!").assertIsDisplayed()
     }
 
-    /** On to the allergies, the step after the language's confirmation. */
+    /** On to the allergies: past the language's confirmation and the location step (Not now, then Churi's answer). */
     private fun pickEnglishFirst() {
         pickEnglish()
+        next()
+        compose.onNodeWithTag("allowLocation").assertExists()
+        next()
         next()
     }
 
@@ -291,6 +295,31 @@ class MainActivityTest {
         authApi.reply(Fixtures.signedIn())
         tap("accountSubmit")
         compose.onNodeWithText("metchu_user").assertIsDisplayed()
+    }
+
+    /** Allows location as Android's dialog would, so no dialog covers the screen (it stays allowed for the run). */
+    private fun allowLocation() {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        for (permission in LOCATION_PERMISSIONS) automation.grantRuntimePermission(context.packageName, permission)
+    }
+
+    @Test
+    fun withLocationAllowedTheLocationStepGoesOnToChurisYes() {
+        allowLocation()
+        pickEnglish()
+        next()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("allowLocation") and isEnabled()).fetchSemanticsNodes().size == 1 }
+        tap("allowLocation")
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(text(R.string.intro_location_granted)).fetchSemanticsNodes().isNotEmpty() }
+        next()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(text(R.string.intro_allergies)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun theSettingsShowWhetherLocationIsAllowed() {
+        allowLocation()
+        tap("settings")
+        compose.onNodeWithTag("settingsLocation").assert(hasText(text(R.string.settings_location_on), substring = true))
     }
 
     @Test
@@ -326,7 +355,8 @@ class MainActivityTest {
     @Test
     fun backOnTheFirstLaunchKeepsTheLanguagePicked() {
         pickEnglishFirst()
-        tap("back")
+        // From the allergies back past Churi's answer and the location step.
+        repeat(3) { tap("back") }
         compose.onNodeWithText("Let’s talk in English!").assertIsDisplayed()
         tap("back")
         compose.onNodeWithTag("language_en").assertIsSelected()
