@@ -23,11 +23,13 @@
 
         <!-- configChanges: a language switch redraws the screen in place, so it keeps its
              transitions instead of the activity restarting. adjustResize: a screen with a field
-             moves itself above the keyboard (imePadding) instead of the window panning away. -->
+             moves itself above the keyboard (imePadding) instead of the window panning away.
+             screenOrientation: every screen is laid out for a portrait phone. -->
         <activity
             android:name=".ui.main.MainActivity"
             android:configChanges="locale|layoutDirection|screenLayout"
             android:exported="true"
+            android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
