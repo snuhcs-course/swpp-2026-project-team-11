@@ -165,10 +165,12 @@ menu of its own, so Settings has a box with "NAVER Map legal notice" (네이버 
 
 The result maps (a solo result, a room's restaurants, one saved restaurant) stand still
 whatever the sheet does: their content padding keeps the bar and the sheet clear and follows the
-sheet down to its folded stop, but no higher than its half stop, without moving the camera
+sheet down to its folded stop, but no higher than its half stop, moving the camera with it
 (`setContentPadding(..., false)`), so NAVER's logo and the my-location button ride just above the
-sheet (the sheet covers them when pulled up) while nothing on the map moves. The camera fits the
-restaurants above the sheet, and a chosen restaurant glides to the middle of what shows: the
+sheet (the sheet covers them when pulled up) while nothing on the map moves. While the map follows
+the phone the camera stays put instead (`fixed`), since the SDK stops following on any camera
+move but its own; the dot then keeps to the middle of what shows. The camera fits the
+restaurants above the sheet once it has first reached half, and a chosen restaurant glides to the middle of what shows: the
 camera sets off at once and slows into it over 450 ms (`glide`, frame by frame; the SDK's own
 easing starts slowly), and stops if the map is moved by hand.
 Each restaurant is an SDK `Marker`: a pin drawn once per screen (`Pins`) with a round white hole,
@@ -225,8 +227,10 @@ my-location button (a white 40 dp circle at the bottom right, just above the she
 its first tap, or opens the app's system settings once Android will not ask any more; allowed,
 taps go round (`nextTracking`): the first moves the map to the phone and follows it (the icon
 turns blue, `Palette.Location`), the second also turns the map the way the phone faces (`Face`,
-a blue arrow; the heading comes from the rotation vector sensor while this lasts), and the third
-stops and glides back, upright, to the restaurants (moving the map also stops following). The position comes from Android's own `LocationManager` (`ui/result/PhoneLocation.kt`),
+a blue arrow; the heading comes from the rotation vector sensor while this lasts, and again when
+the app comes back to the screen, `CompassSwitch`), and the third stops and glides back to the
+restaurants; the map turns upright at once whenever it stops turning with the phone (moving the
+map also stops following). The position comes from Android's own `LocationManager` (`ui/result/PhoneLocation.kt`),
 so the app needs no Google Play location library. Home's map only centres on it, with no dot:
 it opens at once on the last known fix, of any age (`lastFix`), or without location or a fix on
 the point of the SNU Gwanak campus's address (서울특별시 관악구 관악로 1, 37.459882,
