@@ -154,8 +154,8 @@ the package registered, the SDK shows a toast with the error code (401 the ID or
 Dynamic Map not selected or over quota) and the maps stay grey. The ID ends up inside the APK;
 the package registered in the console is what restricts it. Never commit it. NAVER's terms
 require its logo to stay uncovered and as provided (the SDK has no other colours of it): home
-keeps it inside the circle with a logo margin, and the result maps keep it just above the sheet's
-half stop. The logo takes no tap on any map (`logoClickEnabled(false)`, `plainOptions` in
+keeps it inside the circle with a logo margin, and the result maps keep it just above the sheet
+(no higher than its half stop). The logo takes no tap on any map (`logoClickEnabled(false)`, `plainOptions` in
 `ui/result/NaverMapView.kt`): a tap would open the SDK's dialog with its legend, legal notice
 and open source licences. NAVER's guide
 asks an app that turns the tap off to offer the legal notice and the open source licences in a
@@ -164,19 +164,21 @@ menu of its own, so Settings has a box with "NAVER Map legal notice" (네이버 
 `com.naver.maps.map.app.LegalNoticeActivity` and `OpenSourceLicenseActivity` (`MapNotices`).
 
 The result maps (a solo result, a room's restaurants, one saved restaurant) stand still
-whatever the sheet does: their content padding keeps the bar and the sheet at its half stop
-clear, set once, so dragging or snapping the sheet moves nothing on the map. The camera fits the
-restaurants above the half stop, a chosen restaurant glides to the middle of that area, and the
-logo and the my-location button stay just above it (the sheet covers them when pulled up).
-Each restaurant is an SDK `Marker`: a small pin (`MarkerIcons.BLACK` tinted `LineStrong` grey, or a
-larger `Accent` yellow one for the chosen restaurant: `pinColor`, the same colours as the pins
-beside the names in the sheet) with the name as the SDK's caption (12 sp grey, or 14 sp
-dark for the chosen one, which also has "dish · price", "Agree n" or the saved place's first line
-as its sub-caption) on a white halo. The SDK places a caption under the pin, else beside or
-above it, and hides the captions that would still collide (`isHideCollidedCaptions`), keeping
-every pin, and hides its own map symbols under the pins (`isHideCollidedSymbols`); the chosen
-marker is on top and always shows its pin and caption. Two restaurants at one spot (자하연 2층
-and 3층, 3식당 and 두레미담) share one pin, the chosen one's. A tap on a pin chooses it.
+whatever the sheet does: their content padding keeps the bar and the sheet clear and follows the
+sheet down to its folded stop, but no higher than its half stop, without moving the camera
+(`setContentPadding(..., false)`), so NAVER's logo and the my-location button ride just above the
+sheet (the sheet covers them when pulled up) while nothing on the map moves. The camera fits the
+restaurants above the sheet, and a chosen restaurant glides to the middle of what shows.
+Each restaurant is an SDK `Marker`: a pin drawn once per screen (`Pins`) with a round white hole,
+as beside the names in the sheet, 22 dp `LineStrong` grey, or 30 dp `Accent` yellow for the
+chosen restaurant (`pinColor`), with the name as the SDK's caption under it (12 sp grey, or 13 sp
+dark for the chosen one) on a white halo; the dish, price or votes stay in the sheet. The SDK
+places a caption under the pin, else beside or above it, and hides the captions that would still
+collide (`isHideCollidedCaptions`), keeping every pin, and hides its own map symbols under the
+pins (`isHideCollidedSymbols`); the chosen marker is on top and always shows its pin and caption.
+A marker changes only when it is chosen or unchosen, so moving the sheet or the camera redraws no
+marker. Two restaurants at one spot (자하연 2층 and 3층, 3식당 and 두레미담) share one pin, the
+chosen one's. A tap on a pin chooses it and scrolls the sheet's list to its row (`revealing`).
 
 ### Google sign-in (optional)
 
@@ -213,12 +215,14 @@ it changes nothing.
 
 The phone's position stays on the phone (i5-A19): it is only drawn as NAVER's blue dot on the
 result maps, and no request carries it (`NoLocationSentTest` checks the session, prewarm and room
-bodies). The first launch asks for location once (allowing it is optional), and the result maps'
-my-location button (a white 40 dp circle at the bottom right, above the half stop) asks again on
-its first tap, or opens the app's system settings once Android will not ask any more; allowed, a
-tap moves the map to the phone and follows it (the icon turns blue, `Palette.Location`), and a
-tap while following stops and glides back to the restaurants (moving the map also stops
-following). The position comes from Android's own `LocationManager` (`ui/result/PhoneLocation.kt`),
+bodies). With location allowed the dot shows as soon as a result map opens, without moving the
+map (`NoFollow`). The first launch asks for location once (allowing it is optional), and the result maps'
+my-location button (a white 40 dp circle at the bottom right, just above the sheet) asks again on
+its first tap, or opens the app's system settings once Android will not ask any more; allowed,
+taps go round (`nextTracking`): the first moves the map to the phone and follows it (the icon
+turns blue, `Palette.Location`), the second also turns the map the way the phone faces (`Face`,
+a blue arrow; the heading comes from the rotation vector sensor while this lasts), and the third
+stops and glides back, upright, to the restaurants (moving the map also stops following). The position comes from Android's own `LocationManager` (`ui/result/PhoneLocation.kt`),
 so the app needs no Google Play location library. Home's map only centres on it, with no dot:
 it opens at once on the last known fix, of any age (`lastFix`), or without location or a fix on
 the point of the SNU Gwanak campus's address (서울특별시 관악구 관악로 1, 37.459882,
@@ -322,7 +326,7 @@ The app stays in portrait: it does not turn with the phone.
 | Account | Log in or Create an account: username, password (twice to create one), the rules, "Continue with Google" in a build with a Google client ID | "No account yet? Sign up" / "Already have an account? Log in" under the buttons switches between the two (only the underlined word is a link); a problem shows in yellow under the line below the fields (the rules, when signing up), which stays; the token is kept in its own preferences file, which backup leaves out |
 | `question` | Churi in the middle asks the question in its bubble (typed in); the progress bar across the top between ‹ and home, on the line of their icons, with the phase right under it and "Recommend now" once there is an answer; the answer picked in words under Churi; the five-circle slider (✕ … ✓) under "No", "Doesn't matter" and "Yes"; Continue | a tap or a finger drawn along the slider picks an answer (letting go well off the row keeps the earlier pick) and the yellow fill glides to it; Continue waits for an answer and for Churi to finish typing, then sends it while Churi nods, and stays grey until the reply; ‹ or Back undoes (on the first question, leaves for the filter); home leaves |
 | `guess`, `recommendation`, before the map | The reveal (Figma result · 째릿, 안내 1, 안내 2): the question fades, Churi hops with a "!" and glares, then says "For lunch today… how about **dish**?" and, after Continue, why: the server's reason, "Working out why this suits you…" while it is written, or a short line when there is none | Continue is grey while Churi types; on the session's first dish (a `guess`) Churi adds "Fancy something else? Tap + on the map."; Continue on the reason fades the map in over Churi and slides its sheet up; ‹ goes from the reason to the dish and from the dish back to the last question |
-| `guess`, `recommendation`, map | The dish in the bar (with a chevron that lists the dishes found so far when there are several), a 1 dp line under it, a NAVER map with a grey pin and name for each restaurant (the chosen one a larger yellow pin with "dish · price" under its name; names that would collide are hidden by the SDK, the pins stay; see "Maps") and the my-location button, and a sheet listing the restaurants: the name (always dark) with a 16 dp pin 2 dp after it (yellow for the chosen restaurant, grey `LineStrong` for the others, fading over 150 ms; Figma 04-result, C2), "dish · price", the address when the server knows one (none for the campus cafeterias), a star when signed in, and All menus / Directions / Open in maps; the folded sheet keeps the chosen name with its yellow pin | the sheet rests at half, up under the bar (no grabber, no corners) or down to the chosen restaurant's line; its grabber drags it or a tap moves it one stop, and its list scrolls at every stop but the lowest; a row or pin chooses the restaurant and glides the map to it; the star saves or removes the restaurant (A4); All menus is outlined in yellow and opens the restaurant's dishes at this meal under it, the dish found in yellow (pulsing grey rows while they take more than a moment); Directions opens a walking route in Naver Map, else Kakao Map's web link, with only the destination; Open in maps shows the place in Naver Map, any map app (`geo:`) or Kakao Map's web link; the yellow + opens into "Find another" and a tap on that turns the dish down and asks on, a tap elsewhere closes it; leaving (‹, which undoes, Find another or home) drops the sheet and fades the map out blurring (API 31+) |
+| `guess`, `recommendation`, map | The dish in the bar (with a chevron that lists the dishes found so far when there are several), a 1 dp line under it, a NAVER map with a grey pin and name for each restaurant (the chosen one a larger yellow pin; names that would collide are hidden by the SDK, the pins stay; see "Maps") and the my-location button, and a sheet listing the restaurants, one item each however many menus it sells the dish as: the name (always dark) with a 16 dp pin 2 dp after it (yellow for the chosen restaurant, grey `LineStrong` for the others, fading over 150 ms; Figma 04-result, C2), a "dish · price" line for each of its menus and meals (the folded sheet joins them on one line), the address when the server knows one (none for the campus cafeterias), a star when signed in, and All menus / Directions / Open in maps; the folded sheet keeps the chosen name with its yellow pin | the sheet rests at half, up under the bar (no grabber, no corners) or down to the chosen restaurant's line; its grabber drags it or a tap moves it one stop, and its list scrolls at every stop but the lowest; a row or pin chooses the restaurant and glides the map to it, and a pin also scrolls the list to its row; once the list is scrolled its top fades out under white; the star saves or removes the restaurant (A4); All menus is outlined in yellow and opens the restaurant's dishes at its meals under it, the dish found in yellow (pulsing grey rows while they take more than a moment); Directions opens a walking route in Naver Map, else Kakao Map's web link, with only the destination; Open in maps shows the place in Naver Map, any map app (`geo:`) or Kakao Map's web link; the yellow + opens into "Find another" and a tap on that turns the dish down and asks on, a tap elsewhere closes it; leaving (‹, which undoes, Find another or home) drops the sheet and fades the map out blurring (API 31+) |
 | room `lobby` | Churi asks the host to share the code (others: it waits for the host; a full room: "The room is full! Shall we start?"), the code in four round places, "n here · up to 8" ("8 here" once full) over a list of who is here (this phone's row in yellow with "(you)", "Host" and allergies on the right, then "Waiting for friends to join" until the room is full; the host also has "+ Add a test bot" in every build while the room has space, i5-A25), a note on the time limit and private answers, and at the bottom a round share button (Android's share sheet; always there) left of the main button | the host's "Start · N" is grey while the host is alone or the room is starting (TalkBack then reads it as loading); others have a grey "We'll start when the host does" in its place; a full list scrolls inside its box; ‹ or Back leaves the room and goes home |
 | room `asking` | The progress bar across the top on the line of the home icon (no ‹), with "Question n / max · phase" under it; the members' initials over Churi's bubble, this phone's first, four to a row with a second row above (yellow ring and check once answered, never what); the shared question in the bubble; "Answer within N s" under Churi (`round_seconds`, the host's pick) until an answer is picked; the slider and Continue as on a solo question | Continue sends the answer picked, which is final; the button then reads "Waiting for the others"; a press still held when the round moves on picks nothing; in the last 5 s without an answer the phone ticks once; at 0 the server answers "not sure" for the silent; home or Back asks before leaving on a full screen (Churi: "Leave the room? You can't come back in.", "Leave" / "Stay"), since nobody can come back |
 | room `done`, before the list | The reveal as on a solo result, without ‹: "For lunch today… how about A or B?" (A이나/A나 B by A's last sound), then why (the engine's reason kind: balanced, or no one unhappy) | Continue on the reason opens the restaurants |
@@ -408,7 +412,10 @@ bar's list of dishes or restaurants (its chevron turns up with it; a tap outside
 folds it), All menus, an open group restaurant, a login or account problem, the sign-up's second
 password field, and a member joining or leaving the lobby. Grey placeholder rows crossfade into
 what they wait for. A result sheet's first line stands as far below its top at half as folded
-(24 dp; 18 in a room), so folding it only hides what is under that line. A typed room code digit pops in, and an answered member's check pops onto
+(24 dp; 18 in a room), so folding it only hides what is under that line. The sheet keeps its
+full size and slides (its shadow is drawn once), and only its list fits to what shows. Every top
+bar puts its icons and title halfway down the bar (`TopBar`, 65 dp; 57 dp on the maps), with as
+much room above them as below. A typed room code digit pops in, and an answered member's check pops onto
 their chip. With the system's animations off all of this is instant.
 
 An LLM step waits for the LLM, usually a few seconds and at most about 20 (two
