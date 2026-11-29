@@ -219,6 +219,18 @@ class RoundTests(RoomTestCase):
             self.assertEqual(later["seconds_left"], 15)
             self.assertEqual([m["answered"] for m in later["members"]], [False, False])
 
+    def test_manual_unsure_is_any_but_room_timeout_is_unknown(self):
+        code, host, (guest,), state = self.started()
+        engine = rooms.get(code).engine
+        with mock.patch.object(engine, "answer", wraps=engine.answer) as given:
+            reply = self.call(code, "answer", host,
+                              {"question_id": state["question"]["question_id"], "answer_id": "unknown"})
+            self.assertEqual(reply["my_answer"], "any")
+            self.clock.now += state["round_seconds"]
+            self.state(code, guest)
+            self.assertEqual([(c.args[0], c.args[2]) for c in given.call_args_list[:2]],
+                             [(0, "any"), (1, "unknown")])
+
     def test_the_host_picks_how_long_a_round_waits(self):
         code, host, created = self.create(round_seconds=30)
         self.assertEqual(created["round_seconds"], 30)

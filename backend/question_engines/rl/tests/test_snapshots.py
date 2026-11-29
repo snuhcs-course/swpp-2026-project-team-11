@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from menus.personal.catalog import canonical_foods
 from question_engines.rl import RLEngine
-from question_engines.rl.policy import FEATURE_KEYS, MANIFEST
+from question_engines.rl.policy import FEATURE_KEYS, MANIFEST, model
 
 
 def menu():
@@ -15,12 +15,26 @@ def menu():
 
 
 def test_model_manifest_and_dynamic_candidates():
-    assert MANIFEST['parameters']==562123
+    network, _ = model()
+    assert MANIFEST['parameters'] == sum(p.numel() for p in network.parameters()) == 561813
+    assert network.predictor.answer_embedding.num_embeddings == 6
+    assert network.predictor.response_head[-1].out_features == 5
     for count in [1,12,267]:
         rows=copy.deepcopy(list(canonical_foods().values())[:count])
         e=RLEngine(rows)
         assert e.start()['type']==('guess' if count==1 else 'question')
         e.recommend_now();assert e.next_step()['type']=='guess'
+
+
+def test_legacy_unsure_matches_neutral_with_identical_rng():
+    rows = menu()
+    engine = RLEngine(rows, language="ko")
+    question = engine.start()
+    assert [option["id"] for option in question["options"]][-2:] == ["no", "unknown"]
+    restored = RLEngine.from_snapshot(rows, engine.snapshot())
+    assert engine.answer(question["question_id"], "unknown") == restored.answer(question["question_id"], "any")
+    assert engine.snapshot() == restored.snapshot()
+    assert engine.answered()[0]["answer_id"] == "any"
 
 
 def test_restore_and_undo_preserve_pending_choices_and_rng():

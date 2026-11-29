@@ -43,6 +43,18 @@ class SessionApiTests(TestCase):
         self.assertEqual(undone["step"], state["step"])
         self.assertFalse(undone["can_undo"])
 
+    def test_manual_unsure_reaches_the_engine_as_any(self):
+        from recommend.sessions import get
+
+        for engine in ("decision_tree", "rl"):
+            with self.subTest(engine=engine):
+                state = self.start(engine=engine)
+                session_id = state["session_id"]
+                route = f"/api/sessions/{session_id}/answer/"
+                response = self.post(route, {"question_id": state["step"]["question_id"], "answer_id": "unknown"})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(get(session_id).engine.answered()[0]["answer_id"], "any")
+
     def test_repeated_answer_is_stale_and_returns_current_state(self):
         state = self.start()
         url = f"/api/sessions/{state['session_id']}/"
