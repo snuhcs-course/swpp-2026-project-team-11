@@ -99,7 +99,10 @@ data class Food(
     val offers: List<Offer>
 )
 
-/** [lat] and [lng] locate the cafeteria; both are null when the menu source has no location. */
+/**
+ * [lat] and [lng] locate the cafeteria; both are null when the menu source has no location.
+ * [address] is a restaurant's near a station, null for a cafeteria and from servers before i5-A16.
+ */
 data class Offer(
     val restaurant: String,
     val meal: String,
@@ -107,7 +110,8 @@ data class Offer(
     val lat: Double?,
     val lng: Double?,
     @SerializedName("menu_name") val menuName: String? = null,
-    @SerializedName("restaurant_code") val restaurantCode: String? = null
+    @SerializedName("restaurant_code") val restaurantCode: String? = null,
+    val address: String? = null
 )
 
 /** Present when a guess names a whole group; [Step.food] is then one example from it. */

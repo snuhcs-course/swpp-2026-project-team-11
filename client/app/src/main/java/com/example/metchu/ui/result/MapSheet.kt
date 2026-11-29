@@ -56,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -421,21 +422,46 @@ private fun Sheet(
     }
 }
 
-/** The folded sheet: the chosen restaurant and one line about it, fading into the next one chosen. */
+/** The folded sheet: the chosen restaurant, its yellow pin and one line about it, fading into the next one chosen. */
 @Composable
 internal fun PeekRow(name: String, line: String?) {
     Crossfade(name to line, animationSpec = tween(COLOR_FADE_MS), label = "peek") { (name, line) ->
         Column(Modifier.testTag("peek")) {
-            Text(name, style = NameStyle.copy(fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            NameLine(name, on = true, bold = true)
             if (line != null) Text(line, style = Type.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
+/** The colour of a restaurant's pin, in the sheet and on the map: yellow when chosen, else grey. */
+internal fun pinColor(on: Boolean): Color = if (on) Palette.Accent else Palette.LineStrong
+
 /**
- * The top of a restaurant in a sheet: its name (yellow and bold when [on]) with grey [lines]
- * under it, and [trailing] (a star, a vote) on the right. With [expanded] a chevron follows the
- * name, turned up while the row is open. A tap anywhere but [trailing] runs [onClick], if any.
+ * A restaurant's name, always dark, with a 16 dp pin 2 dp after it that fades to yellow while
+ * [on]; a [chevron] (turned up while true) follows the pin.
+ */
+@Composable
+private fun NameLine(name: String, on: Boolean, bold: Boolean, chevron: Boolean? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            name, Modifier.weight(1f, fill = false).testTag("placeName"),
+            style = NameStyle.copy(fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal),
+            color = Palette.Text,
+            maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
+        Image(
+            ThinIcons.Pin, null,
+            Modifier.padding(start = 2.dp).size(16.dp).testTag(if (on) "pinOn" else "pinOff"),
+            colorFilter = ColorFilter.tint(fadingColor(pinColor(on), "pin"))
+        )
+        if (chevron != null) Chevron(chevron, Modifier.padding(start = 4.dp).size(16.dp))
+    }
+}
+
+/**
+ * The top of a restaurant in a sheet: its name (bold when [on]) and pin with grey [lines] under
+ * it, and [trailing] (a star, a vote) on the right. With [expanded] a chevron follows the pin,
+ * turned up while the row is open. A tap anywhere but [trailing] runs [onClick], if any.
  */
 @Composable
 internal fun PlaceHeader(
@@ -457,15 +483,7 @@ internal fun PlaceHeader(
         verticalAlignment = Alignment.Top
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    name, Modifier.weight(1f, fill = false).testTag("placeName"),
-                    style = NameStyle.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Normal),
-                    color = fadingColor(if (on) Palette.Accent else Palette.Text),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-                if (expanded != null) Chevron(expanded, Modifier.size(16.dp))
-            }
+            NameLine(name, on, bold = on, chevron = expanded)
             lines.forEach { Text(it, style = Type.Caption) }
         }
         trailing()
@@ -474,16 +492,24 @@ internal fun PlaceHeader(
 
 /**
  * A restaurant's buttons: All menus when [onMenu] is given (yellow while [menuOpen]), then
- * Directions and Open in maps when its [point] is known.
+ * Directions and Open in maps when its [point] is known. [onDirections] hears when an app opened
+ * the directions.
  */
 @Composable
-internal fun PlaceActions(name: String, point: Point?, menuOpen: Boolean, onMenu: (() -> Unit)?, modifier: Modifier = Modifier) {
+internal fun PlaceActions(
+    name: String,
+    point: Point?,
+    menuOpen: Boolean,
+    onMenu: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    onDirections: () -> Unit = {}
+) {
     if (onMenu == null && point == null) return
     val context = LocalContext.current
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (onMenu != null) SmallButton(stringResource(R.string.result_menu), onMenu, Modifier.testTag("menuButton"), on = menuOpen)
         if (point != null) {
-            SmallButton(stringResource(R.string.result_directions), { context.openDirections(name, point) }, Modifier.testTag("directionsButton"))
+            SmallButton(stringResource(R.string.result_directions), { if (context.openDirections(name, point)) onDirections() }, Modifier.testTag("directionsButton"))
             SmallButton(stringResource(R.string.result_open_map), { context.openInMaps(name, point) }, Modifier.testTag("openMapButton"))
         }
     }

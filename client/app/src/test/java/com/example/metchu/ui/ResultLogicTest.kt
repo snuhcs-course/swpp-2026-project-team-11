@@ -16,6 +16,8 @@ import com.example.metchu.ui.result.Framing
 import com.example.metchu.ui.result.Point
 import com.example.metchu.ui.result.framing
 import com.example.metchu.ui.result.mapLinks
+import com.example.metchu.ui.result.pinColor
+import com.example.metchu.ui.theme.Palette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -96,6 +98,12 @@ class MapTest {
         assertNull(framing(emptyList()))
         assertEquals(Framing.Around(a), framing(listOf(a, a)))
         assertEquals(Framing.Span(Point(37.46, 126.94), Point(37.48, 126.95)), framing(listOf(a, b, a)))
+    }
+
+    @Test
+    fun theChosenRestaurantsPinIsYellowAndTheOthersGrey() {
+        assertEquals(Palette.Accent, pinColor(true))
+        assertEquals(Palette.LineStrong, pinColor(false))
     }
 
     @Test

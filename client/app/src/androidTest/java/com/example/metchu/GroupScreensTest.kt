@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -102,6 +104,22 @@ class GroupScreensTest {
         compose.onNode(hasTestTag("placeName") and hasAnyAncestor(hasTestTag("pick_1")), useUnmergedTree = true).performClick()
         compose.onNode(hasTestTag("dishes") and hasAnyAncestor(hasTestTag("pick_1"))).assertDoesNotExist()
         title().assertTextEquals("식당 1")
+    }
+
+    @Test
+    fun theShownRestaurantHasTheYellowPinAndItsAddressWhenKnown() {
+        val room = found(0, 0)
+        showResult(room.copy(picks = room.picks!!.mapIndexed { i, pick -> pick.copy(address = "서울 관악구 낙성대역길 8".takeIf { i == 1 }) }))
+
+        fun pin(on: Boolean, index: Int) =
+            compose.onNode(hasTestTag(if (on) "pinOn" else "pinOff") and hasAnyAncestor(hasTestTag("pick_$index")), useUnmergedTree = true)
+        pin(true, 0).assertExists()
+        pin(false, 1).assertExists()
+        compose.onNode(hasText("서울 관악구 낙성대역길 8") and hasAnyAncestor(hasTestTag("pick_1")), useUnmergedTree = true).assertIsDisplayed()
+        compose.onAllNodesWithText("서울", substring = true, useUnmergedTree = true).assertCountEquals(1)
+        compose.onNode(hasTestTag("placeName") and hasAnyAncestor(hasTestTag("pick_1")), useUnmergedTree = true).performClick()
+        pin(false, 0).assertExists()
+        pin(true, 1).assertExists()
     }
 
     @Test

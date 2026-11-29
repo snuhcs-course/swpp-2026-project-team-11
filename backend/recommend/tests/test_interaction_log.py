@@ -8,7 +8,7 @@ from unittest import mock
 
 from django.test import TestCase, override_settings
 
-from recommend import interaction_log
+from recommend import interaction_log, sessions
 from .helpers import post
 
 DAY = "2026-11-02"
@@ -94,8 +94,62 @@ class InteractionLogTests(TestCase):
 
     def test_disabled_does_not_create_a_log(self):
         with override_settings(INTERACTION_LOG_DIR=""):
-            self.start()
+            state = self.start()
+            response = post(self.client, f"/api/sessions/{state['session_id']}/event/", {"event": "home"})
+        self.assertEqual(response.status_code, 204)
         self.assertFalse(self.root.exists())
+
+    def served(self, state):
+        """A restaurant the session serves from."""
+        return next(iter(sessions.get(state["session_id"]).menus))
+
+    def test_app_events_are_logged_on_the_step_on_screen_and_change_nothing(self):
+        state = self.start(engine="decision_tree")
+        url = f"/api/sessions/{state['session_id']}/"
+        place = self.served(state)
+        for body in ({"event": "home"}, {"event": "resume"}, {"event": "directions", "restaurant": place},
+                     {"event": "bookmark", "restaurant": place}, {"event": "background"}):
+            self.assertEqual(post(self.client, url + "event/", body).status_code, 204, body)
+        self.assertEqual(self.client.get(url).json(), state)
+        events = self.events()[1:]
+        self.assertEqual([e["event"] for e in events], ["home", "resume", "directions", "bookmark", "background"])
+        self.assertTrue(all(e["before"]["question_id"] == state["step"]["question_id"] and e["after"] is None
+                            for e in events))
+        self.assertEqual([e.get("restaurant") for e in events], [None, None, place, place, None])
+
+    def test_an_unknown_app_event_or_restaurant_is_refused_and_not_logged(self):
+        state = self.start(engine="decision_tree")
+        url = f"/api/sessions/{state['session_id']}/event/"
+        for body in ({}, {"event": "quit"}, {"event": "directions", "restaurant": ""},
+                     {"event": "home", "restaurant": "010-1234-5678 lat37.45"},
+                     {"event": "bookmark", "restaurant": 3}, {"event": "bookmark", "restaurant": ["a"]}):
+            response = post(self.client, url, body)
+            self.assertEqual(response.status_code, 400, body)
+            self.assertEqual(response.json()["error"]["code"], "invalid_request")
+        self.assertEqual(post(self.client, "/api/sessions/no-such-session/event/", {"event": "home"}).status_code, 404)
+        self.assertEqual([e["event"] for e in self.events()], ["start"])
+        self.assertNotIn("010-1234-5678", next(self.root.glob("*.jsonl")).read_text(encoding="utf8"))
+
+    def test_opening_a_menu_is_logged_with_its_restaurant_only_if_the_session_serves_there(self):
+        state = self.start(engine="decision_tree")
+        url = f"/api/sessions/{state['session_id']}/menu/"
+        place = self.served(state)
+        self.assertEqual(self.client.get(url, {"restaurant": place}).status_code, 200)
+        self.assertEqual(self.client.get(url, {"restaurant": "010-1234-5678"}).status_code, 200)
+        served, unknown = self.events()[-2:]
+        self.assertEqual((served["event"], served["restaurant"]), ("menu", place))
+        self.assertEqual(served["before"]["question_id"], state["step"]["question_id"])
+        self.assertEqual(unknown["event"], "menu")
+        self.assertNotIn("restaurant", unknown)
+        self.assertNotIn("010-1234-5678", next(self.root.glob("*.jsonl")).read_text(encoding="utf8"))
+
+    def test_the_start_says_whether_the_app_sends_events(self):
+        self.start(engine="decision_tree", app_events=True)
+        self.start(engine="decision_tree")
+        self.assertEqual([e["app_events"] for e in self.events()], [True, False])
+        for value in ("yes", 1, None):
+            response = post(self.client, "/api/sessions/", {"date": DAY, "meal": "LU", "app_events": value})
+            self.assertEqual(response.status_code, 400, value)
 
     def test_retention_deletes_only_expired_log_files(self):
         self.root.mkdir()

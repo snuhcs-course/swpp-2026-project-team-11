@@ -124,6 +124,9 @@ def restaurant_menus(candidates: list, key=lambda offer: offer["restaurant"]) ->
 
 
 class RecommendSession:
+    # Whether the app that created the session sends app events (views.session_event), for the log.
+    app_events = False
+
     def __init__(self, date: datetime.date, meal: str | None, engine: str,
                  allergies: frozenset[str], areas: tuple[str, ...] = ("campus",), language: str = "en",
                  price_levels: tuple[int, ...] = tuple(PRICE_BANDS), user_id: int | None = None):

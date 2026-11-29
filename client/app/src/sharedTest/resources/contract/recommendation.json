@@ -23,7 +23,8 @@
           "lat": 37.47692,
           "lng": 126.96361,
           "menu_name": "짜장면",
-          "restaurant_code": "1001"
+          "restaurant_code": "1001",
+          "address": "서울특별시 관악구 남부순환로 1900"
         },
         {
           "restaurant": "홍콩반점 낙성대점",
@@ -32,7 +33,8 @@
           "lat": 37.47692,
           "lng": 126.96361,
           "menu_name": "간짜장",
-          "restaurant_code": "1001"
+          "restaurant_code": "1001",
+          "address": "서울특별시 관악구 남부순환로 1900"
         }
       ]
     },

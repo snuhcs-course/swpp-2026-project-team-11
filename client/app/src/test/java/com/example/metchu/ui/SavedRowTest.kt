@@ -9,7 +9,9 @@ import com.example.metchu.ui.account.bookmarkPlace
 import com.example.metchu.ui.account.bookmarkRow
 import com.example.metchu.ui.account.historyPlace
 import com.example.metchu.ui.account.historyRow
+import com.example.metchu.ui.result.Point
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.ZoneId
 
@@ -43,18 +45,25 @@ class SavedRowTest {
     }
 
     @Test
-    fun aBookmarkOpensUnderItsNameWithItsAddress() {
+    fun aBookmarkOpensUnderItsNameWithItsAddressAtTheServersPlace() {
         assertEquals(
-            SavedPlace(SavedList.BOOKMARKS, "자하연식당>2층", "자하연식당 2층", listOf("서울 관악구 관악로 1")),
-            bookmarkPlace(Bookmark("자하연식당>2층", "서울 관악구 관악로 1"))
+            SavedPlace(SavedList.BOOKMARKS, "자하연식당>2층", "자하연식당 2층", listOf("서울 관악구 관악로 1"), Point(37.46, 126.95)),
+            bookmarkPlace(Bookmark("자하연식당>2층", "서울 관악구 관악로 1", lat = 37.46, lng = 126.95))
         )
-        assertEquals(emptyList<String>(), bookmarkPlace(Bookmark("학생회관 식당")).lines)
+        val bare = bookmarkPlace(Bookmark("학생회관 식당"))
+        assertEquals(emptyList<String>(), bare.lines)
+        assertNull(bare.point)
     }
 
     @Test
-    fun aHistoryEntryOpensUnderItsDish() {
-        val entry = entry("2026-11-07T04:23:10.391Z")
-        assertEquals(SavedPlace(SavedList.HISTORY, "학생회관 식당", "제육볶음", listOf("제육볶음")), historyPlace(entry, null))
-        assertEquals(listOf("제육볶음", "서울 관악구 관악로 1"), historyPlace(entry, "서울 관악구 관악로 1").lines)
+    fun aHistoryEntryOpensUnderItsDishWithTheServersAddressAndPlace() {
+        assertEquals(
+            SavedPlace(SavedList.HISTORY, "학생회관 식당", "제육볶음", listOf("제육볶음"), null),
+            historyPlace(entry("2026-11-07T04:23:10.391Z"))
+        )
+        val located = entry("2026-11-07T04:23:10.391Z").copy(address = "서울 관악구 관악로 1", lat = 37.46, lng = 126.95)
+        assertEquals(listOf("제육볶음", "서울 관악구 관악로 1"), historyPlace(located).lines)
+        assertEquals(Point(37.46, 126.95), historyPlace(located).point)
+        assertNull(historyPlace(located.copy(lng = null)).point)
     }
 }

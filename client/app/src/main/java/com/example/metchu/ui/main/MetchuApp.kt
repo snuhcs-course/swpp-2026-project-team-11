@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
@@ -39,6 +40,9 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ProcessLifecycleOwner
 import com.example.metchu.BuildConfig
 import com.example.metchu.R
 import com.example.metchu.data.auth.GoogleTokenSource
@@ -46,9 +50,9 @@ import com.example.metchu.data.model.Allergen
 import com.example.metchu.data.model.RoomState
 import com.example.metchu.data.model.SessionState
 import com.example.metchu.data.model.Step
+import com.example.metchu.data.network.EventRequest
 import com.example.metchu.data.repository.AllergyStore
 import com.example.metchu.data.repository.AppContainer
-import com.example.metchu.data.repository.PlaceStore
 import com.example.metchu.data.repository.Price
 import com.example.metchu.data.repository.SettingsStore
 import com.example.metchu.data.repository.Setup
@@ -87,7 +91,6 @@ import com.example.metchu.ui.group.LobbyScreen
 import com.example.metchu.ui.group.NameScreen
 import com.example.metchu.ui.question.QuestionScreen
 import com.example.metchu.ui.result.PlaceScreen
-import com.example.metchu.ui.result.Point
 import com.example.metchu.ui.result.ResultScreen
 import com.example.metchu.ui.settings.AllergySettingsScreen
 import com.example.metchu.ui.settings.DeveloperScreen
@@ -188,8 +191,7 @@ fun MetchuApp(
     accounts: AccountViewModel,
     google: GoogleTokenSource,
     allergyStore: AllergyStore,
-    settings: SettingsStore,
-    places: PlaceStore
+    settings: SettingsStore
 ) {
     val session by viewModel.session.observeAsState()
     val loading by viewModel.loading.observeAsState(false)
@@ -200,6 +202,16 @@ fun MetchuApp(
     val menus by viewModel.menus.observeAsState(emptyMap())
     val account by accounts.account.observeAsState()
     val bookmarks by accounts.bookmarks.observeAsState()
+    // The whole app going to the background tells the log, with any session on screen. The process's
+    // lifecycle, unlike the activity's, does not stop for a rotation or for one of the app's own screens.
+    DisposableEffect(viewModel) {
+        val lifecycle = ProcessLifecycleOwner.get().lifecycle
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) viewModel.track(EventRequest.BACKGROUND)
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     val room by group.room.observeAsState()
     val roomBusy by group.busy.observeAsState(false)
     val roomError by group.error.observeAsState()
@@ -241,13 +253,6 @@ fun MetchuApp(
         if (room != null) entry = Entry.HOME else confirmLeave = false
     }
     LaunchedEffect(room?.decided, room == null) { if (room?.decided != null || room == null) deciding = null }
-    // Bookmarks and history name only the restaurant, so where each shown one stands is kept.
-    LaunchedEffect(session?.step?.food) {
-        session?.step?.food?.offers?.forEach { if (it.lat != null && it.lng != null) places.remember(it.restaurant, it.lat, it.lng) }
-    }
-    LaunchedEffect(room?.picks?.map { it.restaurant }) {
-        room?.picks?.forEach { if (it.lat != null && it.lng != null) places.remember(it.restaurant, it.lat, it.lng) }
-    }
 
     // The filter searches for a moment even when the first question comes back at once, so
     // Churi gets to say so. Timed as an animation, so it runs on the frame clock that UI tests drive.
@@ -408,8 +413,7 @@ fun MetchuApp(
                         onAllergies = { allergies = it; allergyStore.allergies = it },
                         engine = engine,
                         onEngine = { engine = it; settings.engine = it },
-                        onReset = resetApp,
-                        places = places
+                        onReset = resetApp
                     )
                 }
                 Screen.QUESTION -> if (current != null) {
@@ -440,7 +444,13 @@ fun MetchuApp(
                         onMore = { viewModel.feedback(accepted = false) },
                         onMenu = viewModel::menu,
                         bookmarked = bookmarks?.takeIf { account != null },
-                        onBookmark = accounts::toggleBookmark
+                        onBookmark = { restaurant ->
+                            // Only a save the server kept tells the log, for the session on screen at the tap;
+                            // removing a bookmark is not choosing a place.
+                            val sessionId = current.sessionId
+                            accounts.toggleBookmark(restaurant) { viewModel.track(EventRequest.BOOKMARK, restaurant, sessionId) }
+                        },
+                        onDirections = { viewModel.track(EventRequest.DIRECTIONS, it) }
                     )
                 }
                 Screen.LOBBY -> shownRoom?.let {
@@ -534,7 +544,7 @@ fun MetchuApp(
 /**
  * The settings' [page] and the pages it opens with [onPage], each fading into the next. A guest
  * who opens a saved list logs in first and then sees it; signing out leaves the account's pages.
- * A saved restaurant opens on its own map, where [places] knows it.
+ * A saved restaurant opens on its own map, at the place the server gives (campus with no pin when none).
  */
 @Composable
 private fun Settings(
@@ -546,8 +556,7 @@ private fun Settings(
     onAllergies: (List<Allergen>) -> Unit,
     engine: String,
     onEngine: (String) -> Unit,
-    onReset: () -> Unit,
-    places: PlaceStore
+    onReset: () -> Unit
 ) {
     val account by accounts.account.observeAsState()
     val busy by accounts.busy.observeAsState(false)
@@ -637,7 +646,7 @@ private fun Settings(
             )
             SettingsPage.HISTORY -> SavedScreen(
                 SavedList.HISTORY, history, { historyRow(it, korean) }, failed, accounts::loadHistory,
-                onOpen = { entry -> openPlace(historyPlace(entry, bookmarks?.firstOrNull { it.restaurant == entry.restaurant }?.address)) },
+                onOpen = { openPlace(historyPlace(it)) },
                 onBack = back
             )
             SettingsPage.PLACE -> place?.let {
@@ -645,7 +654,7 @@ private fun Settings(
                     restaurant = it.restaurant,
                     title = it.title,
                     lines = it.lines,
-                    point = places.find(it.restaurant)?.let { (lat, lng) -> Point(lat, lng) },
+                    point = it.point,
                     bookmarked = bookmarks?.any { saved -> saved.restaurant == it.restaurant },
                     onBookmark = { accounts.toggleBookmark(it.restaurant) },
                     onBack = back

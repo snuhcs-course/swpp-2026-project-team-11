@@ -26,6 +26,7 @@ import com.example.metchu.ui.common.Page
 import com.example.metchu.ui.common.LoadingRows
 import com.example.metchu.ui.common.rememberSlow
 import com.example.metchu.ui.common.ThinIcons
+import com.example.metchu.ui.result.Point
 import com.example.metchu.ui.result.placeName
 import com.example.metchu.ui.theme.Palette
 import com.example.metchu.ui.theme.Type
@@ -47,15 +48,23 @@ fun bookmarkRow(bookmark: Bookmark) = SavedRow(bookmark.restaurant, bookmark.add
 fun historyRow(entry: HistoryEntry, korean: Boolean, zone: ZoneId = ZoneId.systemDefault()) =
     SavedRow(entry.displayName, "${entry.restaurant} · ${recommendedAt(entry.createdAt, korean, zone) ?: entry.date}")
 
-/** A saved restaurant on its own map: the bar's [title] and the grey [lines] under its name, from [list]. */
-data class SavedPlace(val list: SavedList, val restaurant: String, val title: String, val lines: List<String>)
+/**
+ * A saved restaurant on its own map: the bar's [title], the grey [lines] under its name and its
+ * [point] (null when the server knows none), from [list].
+ */
+data class SavedPlace(val list: SavedList, val restaurant: String, val title: String, val lines: List<String>, val point: Point?)
 
 /** A bookmark's restaurant, named in the bar, with its address when the server knows one. */
-fun bookmarkPlace(bookmark: Bookmark) = SavedPlace(SavedList.BOOKMARKS, bookmark.restaurant, placeName(bookmark.restaurant), listOfNotNull(bookmark.address))
+fun bookmarkPlace(bookmark: Bookmark) = SavedPlace(
+    SavedList.BOOKMARKS, bookmark.restaurant, placeName(bookmark.restaurant), listOfNotNull(bookmark.address), point(bookmark.lat, bookmark.lng)
+)
 
-/** A history entry's restaurant under the dish it was recommended for, with its [address] if a bookmark gives one. */
-fun historyPlace(entry: HistoryEntry, address: String?) =
-    SavedPlace(SavedList.HISTORY, entry.restaurant, entry.displayName, listOfNotNull(entry.displayName, address))
+/** A history entry's restaurant under the dish it was recommended for, with its address when the server knows one. */
+fun historyPlace(entry: HistoryEntry) = SavedPlace(
+    SavedList.HISTORY, entry.restaurant, entry.displayName, listOfNotNull(entry.displayName, entry.address), point(entry.lat, entry.lng)
+)
+
+private fun point(lat: Double?, lng: Double?) = if (lat != null && lng != null) Point(lat, lng) else null
 
 /** [createdAt] (the server's ISO time) in [zone], as "26/11/07 오후 1:23" or "11/07/26 1:23 PM"; null if unreadable. */
 fun recommendedAt(createdAt: String, korean: Boolean, zone: ZoneId): String? {

@@ -47,11 +47,12 @@ import com.example.metchu.ui.theme.Type
 /**
  * The dish found, over a map of the restaurants serving it (Figma 04-result). The bar names the
  * dish; with more than one dish found so far its chevron opens the list of them to look back at.
- * The sheet lists the restaurants, the chosen one in yellow and on the map: what it sells the dish
- * as and for how much, its star (signed in: [bookmarked], toggled with [onBookmark]), all its
+ * The sheet lists the restaurants, the chosen one with a yellow pin and on the map: what it sells
+ * the dish as and for how much, its address when known, its star (signed in: [bookmarked], toggled with [onBookmark]), all its
  * dishes ([menus], loaded with [onMenu]; null while loading), directions and the place in a map
  * app. The yellow + opens "Find another", which turns the dish down and asks on ([onMore]); back
- * returns to the last question ([onBack]). [leaving]: see [MapSheetScreen].
+ * returns to the last question ([onBack]). [leaving]: see [MapSheetScreen]. [onDirections] hears
+ * of each restaurant whose walking directions a map app or the browser opened; nothing when no app could.
  */
 @Composable
 fun ResultScreen(
@@ -65,7 +66,8 @@ fun ResultScreen(
     onMore: () -> Unit,
     onMenu: (restaurant: String) -> Unit,
     bookmarked: List<Bookmark>?,
-    onBookmark: (restaurant: String) -> Unit
+    onBookmark: (restaurant: String) -> Unit,
+    onDirections: (restaurant: String) -> Unit = {}
 ) {
     val current = session.step
     var viewing by remember(shown.size, current.guessId) { mutableIntStateOf(shown.indexOfFirst { it.guessId == current.guessId }) }
@@ -134,6 +136,7 @@ fun ResultScreen(
                     divider = index < cafeterias.lastIndex,
                     onSelect = { select(restaurant) },
                     onBookmark = { onBookmark(restaurant) },
+                    onDirections = { onDirections(restaurant) },
                     onMenu = {
                         menuOpen = if (menuOpen == restaurant) null else restaurant
                         if (menuOpen != null) onMenu(restaurant)
@@ -150,10 +153,10 @@ private fun dishLine(cafeteria: Cafeteria, dish: String) =
     stringResource(R.string.offer_line, cafeteria.offer.menuName ?: dish, priceText(cafeteria.offer.price))
 
 /**
- * A restaurant in the sheet: its name (yellow and bold when chosen), the dish's line and, signed
- * in, a star; then All menus, Directions and Open in maps. All menus turns yellow and opens the
- * restaurant's dishes at this meal under it, the dish found in yellow. A tap on the row chooses
- * the restaurant. Rows are parted by a line, but not after the last.
+ * A restaurant in the sheet: its name and pin (yellow when chosen), the dish's line, its address
+ * when known and, signed in, a star; then All menus, Directions and Open in maps. All menus turns
+ * yellow and opens the restaurant's dishes at this meal under it, the dish found in yellow. A tap
+ * on the row chooses the restaurant. Rows are parted by a line, but not after the last.
  */
 @Composable
 private fun PlaceRow(
@@ -168,15 +171,16 @@ private fun PlaceRow(
     divider: Boolean,
     onSelect: () -> Unit,
     onBookmark: () -> Unit,
+    onDirections: () -> Unit,
     onMenu: () -> Unit
 ) {
     val offer = cafeteria.offer
     val name = placeName(offer.restaurant)
     Column(Modifier.fillMaxWidth().testTag("place")) {
-        PlaceHeader(name, on, listOf(dishLine(cafeteria, dish)), onSelect, Modifier.padding(top = 16.dp)) {
+        PlaceHeader(name, on, listOfNotNull(dishLine(cafeteria, dish), offer.address), onSelect, Modifier.padding(top = 16.dp)) {
             Fading(bookmarked != null) { BookmarkStar(bookmarked == true, onBookmark) }
         }
-        PlaceActions(name, cafeteria.point, menuOpen, onMenu, Modifier.padding(top = 12.dp))
+        PlaceActions(name, cafeteria.point, menuOpen, onMenu, Modifier.padding(top = 12.dp), onDirections)
         val dishes = menu?.filter { it.meal == offer.meal }
         // A menu on its way shows nothing for a moment, then grey rows.
         val slow = rememberSlow(menuOpen && dishes == null && menuLoading)

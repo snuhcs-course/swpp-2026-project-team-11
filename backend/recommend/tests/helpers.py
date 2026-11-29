@@ -56,8 +56,10 @@ def check_state(test, state):
         test.assertTrue(food["display_name"])
         test.assertTrue(food["offers"])
         for offer in food["offers"]:
-            test.assertTrue({"restaurant", "meal", "price", "lat", "lng"} <= set(offer))
-            test.assertTrue(set(offer) <= {"restaurant", "meal", "price", "lat", "lng", "menu_name", "restaurant_code"})
+            test.assertTrue({"restaurant", "meal", "price", "lat", "lng", "address"} <= set(offer))
+            test.assertTrue(set(offer) <= {"restaurant", "meal", "price", "lat", "lng", "address", "menu_name",
+                                           "restaurant_code"})
+            test.assertTrue(offer["address"] is None or isinstance(offer["address"], str) and offer["address"])
             test.assertIn(offer["meal"], ("BR", "LU", "DN"))
             test.assertTrue(offer["price"] is None or isinstance(offer["price"], int))
             test.assertEqual(offer["lat"] is None, offer["lng"] is None)

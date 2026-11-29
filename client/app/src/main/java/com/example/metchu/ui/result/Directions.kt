@@ -35,18 +35,23 @@ fun mapLinks(name: String, at: Point, appName: String): List<String> {
 
 private fun encode(text: String) = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
 
-/** Opens the first of [directionsLinks] that an installed app handles. */
-fun Context.openDirections(name: String, to: Point) = openFirst(directionsLinks(name, to, packageName))
+/** Opens the first of [directionsLinks] that an installed app handles; false when none does. */
+fun Context.openDirections(name: String, to: Point): Boolean = openFirst(directionsLinks(name, to, packageName)) { view(it) }
 
-/** Opens the first of [mapLinks] that an installed app handles. */
-fun Context.openInMaps(name: String, at: Point) = openFirst(mapLinks(name, at, packageName))
+/** Opens the first of [mapLinks] that an installed app handles; false when none does. */
+fun Context.openInMaps(name: String, at: Point): Boolean = openFirst(mapLinks(name, at, packageName)) { view(it) }
 
-private fun Context.openFirst(links: List<String>) {
+private fun Context.view(link: String) =
+    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
+/** Tries [open] on each link in turn until one does not throw [ActivityNotFoundException]; false if none. */
+internal fun openFirst(links: List<String>, open: (String) -> Unit): Boolean {
     for (link in links) {
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return
+            open(link)
+            return true
         } catch (_: ActivityNotFoundException) {
         }
     }
+    return false
 }

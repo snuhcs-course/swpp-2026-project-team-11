@@ -282,8 +282,9 @@ class ResultTests(RoomTestCase):
         picks = done["picks"]
         self.assertTrue(1 <= len(picks) <= 2)
         for pick in picks:
-            self.assertEqual(set(pick), {"restaurant", "kind", "batch", "lat", "lng", "menus", "others", "votes", "voted"})
-            self.assertEqual((pick["batch"], pick["votes"], pick["voted"]), (0, 0, False))
+            self.assertEqual(set(pick), {"restaurant", "kind", "batch", "lat", "lng", "address", "menus", "others",
+                                         "votes", "voted"})
+            self.assertEqual((pick["batch"], pick["votes"], pick["voted"], pick["address"]), (0, 0, False, None))
             suggested = {menu["food"]["food_id"] for menu in pick["menus"]}
             served = {name for name, restaurant, _, _ in MENUS if restaurant == pick["restaurant"]}
             self.assertEqual({dish["display_name"] for dish in pick["others"]} | {menu["food"]["name"] for menu in pick["menus"]},
@@ -503,7 +504,8 @@ class MergedOfferTests(TestCase):
         stew = Food.objects.create(name="김치찌개", is_food=True, features=features,
                                    feature_std={key: 0.1 for key in FEATURE_KEYS},
                                    feature_version=FEATURE_VERSION, allergen_version=ALLERGEN_VERSION)
-        places = [Restaurant.objects.create(code=f"MA000{i}", name=name, source="naver", lat=37.48 + i / 1000, lng=126.95)
+        places = [Restaurant.objects.create(code=f"MA000{i}", name=name, source="naver", lat=37.48 + i / 1000, lng=126.95,
+                                            address=f"서울특별시 관악구 관악로 {i}")
                   for i, name in enumerate(("가게 A", "가게 B"))]
         # Different descriptions give the lines different IDs; the same components still merge them.
         # The line with pork comes first, so the merged menu takes its ID.
@@ -521,6 +523,18 @@ class MergedOfferTests(TestCase):
         done = started.json()  # one menu: nothing to ask
         self.assertEqual(done["status"], "done")
         self.assertEqual([pick["restaurant"] for pick in done["picks"]], ["가게 B"])
+
+    def test_a_pick_comes_with_its_restaurant_address(self):
+        response = post(self.client, "/api/rooms/", {"name": "Jimin", "area": "snu_station"})
+        code, host = response.json()["state"]["code"], response.json()["token"]
+        post(self.client, "/api/rooms/join/", {"code": code, "name": "Seoyeon"})
+        done = self.client.post(f"/api/rooms/{code}/start/", content_type="application/json",
+                                HTTP_X_MEMBER_TOKEN=host).json()
+        self.assertEqual(sorted((pick["restaurant"], pick["address"]) for pick in done["picks"]),
+                         [("가게 A", "서울특별시 관악구 관악로 0"), ("가게 B", "서울특별시 관악구 관악로 1")])
+        for pick in done["picks"]:
+            self.assertEqual({offer["address"] for menu in pick["menus"] for offer in menu["food"]["offers"]},
+                             {pick["address"]})
 
     def test_the_host_areas_reach_both_stations(self):
         response = post(self.client, "/api/rooms/", {"name": "Jimin", "areas": ["snu_station", "nakseongdae"]})

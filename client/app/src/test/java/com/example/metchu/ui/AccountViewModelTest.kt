@@ -293,6 +293,25 @@ class AccountViewModelTest {
     }
 
     @Test
+    fun onlyABookmarkTheServerKeptReportsBack() {
+        launchWithBookmarks()
+        var saves = 0
+        api.fail(IOException("offline"))
+        viewModel.toggleBookmark("홍콩반점 낙성대점") { saves++ }
+        assertEquals(0, saves)
+        assertEquals(emptyList<Bookmark>(), viewModel.bookmarks.value)
+
+        api.reply(BookmarkReply(saved))
+        viewModel.toggleBookmark("홍콩반점 낙성대점") { saves++ }
+        assertEquals(1, saves)
+
+        api.reply(Response.success(Unit))
+        viewModel.toggleBookmark("홍콩반점 낙성대점") { saves++ }
+        assertEquals(1, saves)
+        assertEquals(emptyList<Bookmark>(), viewModel.bookmarks.value)
+    }
+
+    @Test
     fun anotherRestaurantIsAnotherBookmark() {
         launchWithBookmarks(saved)
         val elsewhere = Bookmark("버거운버거", null, "2026-11-25T03:25:00.000Z", id = 2)
