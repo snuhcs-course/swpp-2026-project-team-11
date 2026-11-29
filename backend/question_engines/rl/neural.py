@@ -53,7 +53,7 @@ class PreferencePredictor(nn.Module):
   user=self.history_fusion(torch.cat([q.mean(1),feedback_pool(1),feedback_pool(2),counts],-1))
   return q,user,observed
 
- def forward(self,mean,std,mask,food_prior,answers,feedback,food_embedding=None):
+ def forward(self,mean,std,mask,food_prior,answers,feedback,food_embedding=None, *, acceptance_only=False):
   if mean.ndim!=2 or mean.shape[0]<1 or mean.shape[1]!=self.features:raise ValueError('catalogue shape')
   b,f=answers.shape;n=mean.shape[0]
   if std.shape!=mean.shape or mask.shape!=mean.shape or food_prior.shape!=(n,) or feedback.shape!=(b,n) or f!=self.features:raise ValueError('state shape')
@@ -71,23 +71,24 @@ class PreferencePredictor(nn.Module):
   evidence=strengths@((2*fm-1)*reliability).T/strengths.abs().sum(-1,keepdim=True).clamp_min(1.)
   logits=logits+torch.logit(food_prior.clamp(1e-6,1-1e-6))[None]+F.softplus(self.evidence_gain)*evidence
   available=feedback==0;probability=logits.sigmoid()*available
+  if acceptance_only:return probability
   response=self.response_baseline[None]+self.response_head(torch.cat([q,user[:,None,:].expand(-1,f,-1)],-1))
   return {'acceptance_logits':logits,'acceptance_probability':probability,'response_logits':response,'response_probability':response.softmax(-1),'question_context':q,'user_context':user,'food_available':available}
 
 class DialoguePolicy(nn.Module):
  def __init__(self,hidden=128):
-  super().__init__();self.question_value_temperature=.01;self.expected_question_value=True;self.question_head=nn.Sequential(nn.Linear(hidden*2+2,64),nn.GELU(),nn.Linear(64,1));self.action_head=nn.Sequential(nn.Linear(hidden+8,hidden),nn.GELU(),nn.Linear(hidden,2));self.value_head=nn.Sequential(nn.Linear(hidden+8,hidden),nn.GELU(),nn.Linear(hidden,1));self.dt_action_strength=nn.Parameter(torch.tensor(math.log(9.)))
+  super().__init__();self.question_value_temperature=.01;self.question_head=nn.Sequential(nn.Linear(hidden*2+2,64),nn.GELU(),nn.Linear(64,1));self.action_head=nn.Sequential(nn.Linear(hidden+8,hidden),nn.GELU(),nn.Linear(hidden,2));self.value_head=nn.Sequential(nn.Linear(hidden+8,hidden),nn.GELU(),nn.Linear(hidden,1));self.dt_action_strength=nn.Parameter(torch.tensor(math.log(9.)))
   for head in [self.question_head,self.action_head,self.value_head]:nn.init.zeros_(head[-1].weight);nn.init.zeros_(head[-1].bias)
- def forward(self,prediction,question_gain,question_available,requests,offer_count,dt_recommends,temperature=1.):
+ def forward(self,prediction,question_gain,question_available,requests,offer_count,temperature=1.):
   if temperature<=0:raise ValueError('temperature must be positive')
   user=prediction['user_context'];q=prediction['question_context'];p=prediction['acceptance_probability'].detach();food_available=prediction['food_available'];gain=question_gain.detach();valid=question_available.bool();b,f=valid.shape
   residual=self.question_head(torch.cat([q,user[:,None].expand(-1,f,-1),gain[:,:,None],valid.to(q.dtype)[:,:,None]],-1)).squeeze(-1)
   base=gain/self.question_value_temperature;qlogits=((base+residual)/temperature).masked_fill(~valid,-1e9);qprob=qlogits.softmax(-1)*valid;qprob=qprob/qprob.sum(-1,keepdim=True).clamp_min(1e-9)
   best=p.max(-1).values;ordered=p.topk(min(2,p.shape[1]),-1).values;gap=best-(ordered[:,1] if ordered.shape[1]>1 else torch.zeros_like(best));normalized=p/p.sum(-1,keepdim=True).clamp_min(1e-9);entropy=-(normalized*normalized.clamp_min(1e-9).log()).sum(-1)
   stats=torch.stack([best,gap,p.mean(-1),gain.masked_fill(~valid,0).max(-1).values,valid.float().mean(-1),requests/20,offer_count/20,entropy],-1);context=torch.cat([user,stats],-1)
-  best_question=(qprob*gain).sum(-1) if self.expected_question_value else gain.masked_fill(~valid,-torch.inf).max(-1).values
+  best_question=(qprob*gain).sum(-1)
   planning_logits=torch.stack([best_question/.05,torch.zeros_like(best_question)],-1)
-  actual_dt=(best_question<=0) if self.expected_question_value else dt_recommends
+  actual_dt=best_question<=0
   raw=self.action_head(context)+planning_logits+F.one_hot(actual_dt.long(),2)*self.dt_action_strength
   has_food=food_available.any(-1);has_question=valid.any(-1);within_cap=requests<20
   allowed=torch.stack([has_question&has_food,has_food&(requests>0)],-1)&within_cap[:,None]

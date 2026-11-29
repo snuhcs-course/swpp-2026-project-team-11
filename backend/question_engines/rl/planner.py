@@ -29,7 +29,7 @@ def question_gains(answers, feedback, prediction, predict):
     for q, a in zip(indices.split(32), labels.split(32)):
         histories = answers.expand(len(q), -1).clone()
         histories[torch.arange(len(q), device=q.device), q] = a
-        branch_scores.append(predict(histories, feedback.expand(len(q), -1))["acceptance_probability"])
+        branch_scores.append(predict(histories, feedback.expand(len(q), -1), acceptance_only=True))
     current = prediction["acceptance_probability"]
     raw = torch.cat(branch_scores).reshape(len(questions), options, current.shape[1])
     probability = prediction["response_probability"][0, questions]

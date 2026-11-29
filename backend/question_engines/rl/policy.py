@@ -85,16 +85,18 @@ class PreparedCatalog:
         with torch.inference_mode():
             self.food_embedding = self.network.predictor.encode_food(self.mean, self.std, self.mask)
 
-    def _predict(self, answers, feedback):
-        return self.network.predictor(self.mean, self.std, self.mask, self.prior, answers, feedback,
-                                      food_embedding=self.food_embedding)
+    def _predict(self, answers, feedback, *, acceptance_only=False):
+        return self.network.predictor(
+            self.mean, self.std, self.mask, self.prior, answers, feedback,
+            food_embedding=self.food_embedding, acceptance_only=acceptance_only,
+        )
 
     def probabilities(self, answers, rejected):
         import torch
         with torch.inference_mode():
             a = torch.from_numpy(np.asarray(answers, dtype=np.int64) + 1)[None]
             feedback = torch.from_numpy(np.asarray(rejected, dtype=np.int64))[None]
-            return self._predict(a, feedback), a
+            return self._predict(a, feedback), a, feedback
 
     def decide(self, answers, rejected, *, requests=0, offers=0, force=False, rng=None):
         import torch
@@ -102,18 +104,15 @@ class PreparedCatalog:
 
         rng = rng if rng is not None else np.random.default_rng()
         with torch.inference_mode():
-            prediction, a = self.probabilities(answers, rejected)
+            prediction, a, feedback = self.probabilities(answers, rejected)
             acceptance = prediction["acceptance_probability"][0]
             best = int(acceptance.argmax())
             scores = acceptance.numpy().copy()
             if force or requests >= 20 or (a != 0).all() or acceptance.numel() == 1:
                 return -1, best, scores
-            feedback = torch.as_tensor(rejected, dtype=torch.long)[None]
             gain = question_gains(a, feedback, prediction, self._predict)
-            dt_recommends = gain.masked_fill(a != 0, -torch.inf).amax(-1) <= 0
             out = self.network.policy(prediction, gain, a == 0,
-                                      torch.tensor([float(requests)]), torch.tensor([float(offers)]),
-                                      dt_recommends)
+                                      torch.tensor([float(requests)]), torch.tensor([float(offers)]))
             modes = out["action_probabilities"][0].numpy().astype(float)
             if rng.choice(2, p=modes / modes.sum()):
                 return -1, best, scores

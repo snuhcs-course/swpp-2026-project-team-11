@@ -73,7 +73,6 @@ from recommend import reasons
 from recommend.areas import AREAS, STATIONS, near_stations
 from recommend.prices import PRICE_BANDS, within_price
 from question_engines.decision_tree import DecisionTreeEngine
-from question_engines.decision_tree.contracts import normalize_user_answer
 from question_engines.llm import LLMConfigError, LLMEngine
 from question_engines.rl import RLEngine
 
@@ -177,7 +176,7 @@ class RecommendSession:
             raise StaleStep("That question is no longer the current step.")
         if answer_id not in [option["id"] for option in step["options"]]:
             raise ValueError(f"Unknown answer_id: {answer_id!r}")
-        self.engine.answer(question_id, normalize_user_answer(answer_id))
+        self.engine.answer(question_id, answer_id)
         self._skip_banned()
 
     def feedback(self, guess_id: str, accepted: bool) -> None:

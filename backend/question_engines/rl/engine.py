@@ -7,8 +7,8 @@ from functools import cached_property
 import numpy as np
 
 from question_engines.decision_tree.contracts import (
-    FEATURE_PRESENTATION, GUESS_TEXT, LANGUAGES, PERSONAL_ANSWER_IDS, RECOMMENDATION_TEXT,
-    UNAVAILABLE_TEXT, answer_options, normalize_user_answer, translate,
+    Answer, FEATURE_PRESENTATION, GUESS_TEXT, LANGUAGES, PERSONAL_ANSWER_IDS, RECOMMENDATION_TEXT,
+    UNAVAILABLE_TEXT, answer_options, translate,
 )
 from .policy import CHECKPOINT_SHA256, FEATURE_KEYS, MODEL_VERSION, prepare
 
@@ -45,8 +45,9 @@ class RLEngine:
             return "unavailable", None
         if len(self._foods)==1:
             return "guess", 0
-        q, m, _ = self.world.decide(self._answers, self._rejected, requests=self.requests, offers=sum(e[0] == "feedback" for _,e in self._events), force=force, rng=self._rng)
-        if q >= 0 and not force and (self._max_questions is None or self.question_count < self._max_questions):
+        reached_limit = self._max_questions is not None and self.question_count >= self._max_questions
+        q, m, _ = self.world.decide(self._answers, self._rejected, requests=self.requests, offers=sum(e[0] == "feedback" for _,e in self._events), force=force or reached_limit, rng=self._rng)
+        if q >= 0:
             return "question", q
         return "guess", m
 
@@ -93,7 +94,9 @@ class RLEngine:
         return {**step, "text": translate(RECOMMENDATION_TEXT, self.language)}
 
     def answer(self, question_id, answer_id):
-        answer_id = normalize_user_answer(answer_id)
+        # Legacy clients still offer this button. The RL learner uses five levels.
+        if answer_id == Answer.UNKNOWN.value:
+            answer_id = Answer.ANY.value
         step = self.next_step()
         if step["type"] != "question" or question_id != step["question_id"] or answer_id not in PERSONAL_ANSWER_IDS:
             raise ValueError("Invalid answer for the current question")
