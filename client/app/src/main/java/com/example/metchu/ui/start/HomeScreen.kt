@@ -148,7 +148,7 @@ fun HomeScreen(
         ) {
             val resume = lastNonNull(onResume)
             Fading(onResume != null, Modifier.align(Alignment.CenterHorizontally)) {
-                if (resume != null) TextLink(stringResource(R.string.resume), resume, Modifier.testTag("resume"), Palette.Text)
+                if (resume != null) TextLink(stringResource(R.string.resume), resume, Modifier.testTag("resume"))
             }
             MetchuButton(stringResource(R.string.home_find), onFind, Modifier.testTag("findMenu"))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
