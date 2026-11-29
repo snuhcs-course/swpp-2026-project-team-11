@@ -15,6 +15,9 @@ import com.example.metchu.data.model.Step
 import com.example.metchu.data.network.ApiError
 import com.example.metchu.data.network.EventRequest
 import com.example.metchu.data.repository.RecommendRepository
+import com.example.metchu.data.telemetry.AppTelemetry
+import com.example.metchu.data.telemetry.Feature
+import com.example.metchu.data.telemetry.Telemetry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
@@ -45,8 +48,13 @@ data class AnsweredQuestion(val text: String, val answerId: String)
  * [resume]; starting a new session or [forgetParked] forgets it.
  * [menus] holds the dishes of each restaurant asked for in this session, null while
  * they load; a failed request leaves no entry, so asking again retries it.
+ * Each action the user takes is counted for [telemetry] as a [Feature] (a retry is not), and a
+ * reply the app cannot use is reported as a non-fatal error.
  */
-class RecommendViewModel(private val repository: RecommendRepository) : ViewModel() {
+class RecommendViewModel(
+    private val repository: RecommendRepository,
+    private val telemetry: Telemetry = AppTelemetry.current
+) : ViewModel() {
 
     private val _session = MutableLiveData<SessionState?>(null)
     val session: LiveData<SessionState?> = _session
@@ -106,7 +114,14 @@ class RecommendViewModel(private val repository: RecommendRepository) : ViewMode
         if (_loading.value == true) return
         forgetSession()
         park(null)
-        request { repository.createSession(meal, engine, allergies, language, areas, priceLevels, token) }
+        val used = mapOf(
+            "engine" to (engine ?: "default"), "meal" to (meal ?: "day"),
+            "areas" to areas.orEmpty().sorted().joinToString(","),
+            "prices" to (priceLevels?.sorted()?.joinToString(",") ?: "any"), "signed_in" to (token != null).toString()
+        )
+        request(used = Feature.SOLO_START to used) {
+            repository.createSession(meal, engine, allergies, language, areas, priceLevels, token)
+        }
     }
 
     /**
@@ -133,7 +148,8 @@ class RecommendViewModel(private val repository: RecommendRepository) : ViewMode
         val current = _session.value ?: return
         if (current.step != asked) return
         val questionId = current.step.questionId ?: return
-        request(answered = AnsweredQuestion(current.step.text, answerId)) {
+        val used = Feature.SOLO_ANSWER to mapOf("answer" to answerId, "answered" to current.step.questionCount.toString())
+        request(answered = AnsweredQuestion(current.step.text, answerId), used = used) {
             repository.answer(current.sessionId, questionId, answerId)
         }
     }
@@ -141,12 +157,16 @@ class RecommendViewModel(private val repository: RecommendRepository) : ViewMode
     fun feedback(accepted: Boolean) {
         val current = _session.value ?: return
         val guessId = current.step.guessId ?: return
-        request { repository.feedback(current.sessionId, guessId, accepted) }
+        request(used = if (accepted) null else Feature.SOLO_FIND_ANOTHER to emptyMap()) {
+            repository.feedback(current.sessionId, guessId, accepted)
+        }
     }
 
     fun recommendNow() {
         val current = _session.value ?: return
-        request { repository.recommendNow(current.sessionId) }
+        request(used = Feature.SOLO_RECOMMEND_NOW to mapOf("answered" to current.step.questionCount.toString())) {
+            repository.recommendNow(current.sessionId)
+        }
     }
 
     /**
@@ -160,7 +180,7 @@ class RecommendViewModel(private val repository: RecommendRepository) : ViewMode
         request(retry = {
             val now = repository.state(current.sessionId)
             if (now != current) now else repository.undo(current.sessionId)
-        }) { repository.undo(current.sessionId) }
+        }, used = Feature.SOLO_UNDO to emptyMap()) { repository.undo(current.sessionId) }
     }
 
     /**
@@ -176,7 +196,9 @@ class RecommendViewModel(private val repository: RecommendRepository) : ViewMode
             }
             state
         }
-        request(retry = { walkBack(repository.state(current.sessionId)) }) { walkBack(current) }
+        request(retry = { walkBack(repository.state(current.sessionId)) }, used = Feature.SOLO_REVISIT to emptyMap()) {
+            walkBack(current)
+        }
     }
 
     /**
@@ -186,7 +208,10 @@ class RecommendViewModel(private val repository: RecommendRepository) : ViewMode
     fun startOver() {
         if (_loading.value == true) return
         val left = _session.value
-        left?.let { send(it.sessionId, EventRequest.HOME) }
+        left?.let {
+            send(it.sessionId, EventRequest.HOME)
+            telemetry.feature(Feature.SOLO_HOME, mapOf("step" to it.step.type))
+        }
         park(left?.takeIf { it.step.type == Step.GUESS || it.step.type == Step.RECOMMENDATION || it.step.type == Step.QUESTION && it.step.questionCount > 0 }?.let {
             Parked(it, _history.value.orEmpty(), _shown.value.orEmpty(), _reasons.value.orEmpty(), reasonContexts.toMap())
         })
@@ -207,6 +232,7 @@ class RecommendViewModel(private val repository: RecommendRepository) : ViewMode
         reasonContexts.putAll(left.contexts)
         _session.value = left.session
         send(left.session.sessionId, EventRequest.RESUME)
+        telemetry.feature(Feature.SOLO_RESUME)
     }
 
     /**
@@ -218,6 +244,8 @@ class RecommendViewModel(private val repository: RecommendRepository) : ViewMode
      */
     fun track(event: String, restaurant: String? = null, sessionId: String? = _session.value?.sessionId) {
         send(sessionId ?: return, event, restaurant)
+        // Opened directions are counted where they open (PlaceActions), on every screen.
+        if (event == EventRequest.BOOKMARK) telemetry.feature(Feature.BOOKMARK_ADD)
     }
 
     private fun send(sessionId: String, event: String, restaurant: String? = null) {
@@ -256,9 +284,11 @@ class RecommendViewModel(private val repository: RecommendRepository) : ViewMode
     private fun request(
         retry: (suspend () -> SessionState)? = null,
         answered: AnsweredQuestion? = null,
+        used: Pair<String, Map<String, String>>? = null,
         call: suspend () -> SessionState
     ) {
         if (_loading.value == true) return
+        used?.let { (feature, params) -> telemetry.feature(feature, params) }
         lastRequest = retry ?: call
         lastAnswered = answered
         viewModelScope.launch {
@@ -277,6 +307,7 @@ class RecommendViewModel(private val repository: RecommendRepository) : ViewMode
             } catch (e: Exception) {
                 // For example a reply that is not the JSON this app expects.
                 Log.e(TAG, "unusable reply", e)
+                telemetry.error(e)
                 _error.value = UiError(R.string.error_server, canRetry = true)
             } finally {
                 _loading.value = false
@@ -354,6 +385,7 @@ class RecommendViewModel(private val repository: RecommendRepository) : ViewMode
     /** Loads what [restaurant] serves, unless it is loaded or loading. Runs beside other requests. */
     fun menu(restaurant: String) {
         val sessionId = _session.value?.sessionId ?: return
+        telemetry.feature(Feature.MENU_OPEN)
         if (restaurant in _menus.value.orEmpty()) return
         _menus.value = _menus.value.orEmpty() + (restaurant to null)
         viewModelScope.launch {

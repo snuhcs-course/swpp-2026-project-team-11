@@ -6,6 +6,13 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Firebase (client/README.md, "Telemetry") only with the team project's app/google-services.json,
+// which stays out of Git: without it the app builds as before and reports nothing.
+if (file("google-services.json").isFile) {
+    apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
+}
+
 // Per-developer settings live in the untracked client/local.properties.
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
@@ -83,6 +90,12 @@ android {
 }
 
 dependencies {
+
+    // Telemetry: crashes and ANRs, feature use, response times (data/telemetry).
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.analytics)
+    implementation(libs.firebase.crashlytics)
+    implementation(libs.firebase.perf)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

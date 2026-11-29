@@ -15,6 +15,9 @@ import com.example.metchu.data.network.RetrofitInstance
 import com.example.metchu.data.network.RoomApi
 import com.example.metchu.data.repository.Membership
 import com.example.metchu.data.repository.RoomRepository
+import com.example.metchu.data.telemetry.AppTelemetry
+import com.example.metchu.data.telemetry.Feature
+import com.example.metchu.data.telemetry.Telemetry
 import com.example.metchu.ui.main.AnsweredQuestion
 import com.example.metchu.ui.main.UiError
 import kotlinx.coroutines.CancellationException
@@ -38,7 +41,10 @@ import java.io.IOException
  * once a newer request has gone out: either may hold the room as it was before.
  * When the host leaves and this member takes over, [error] says so until the next request.
  */
-class GroupViewModel(private val repository: RoomRepository) : ViewModel() {
+class GroupViewModel(
+    private val repository: RoomRepository,
+    private val telemetry: Telemetry = AppTelemetry.current
+) : ViewModel() {
 
     private val _room = MutableLiveData<RoomState?>(null)
     val room: LiveData<RoomState?> = _room
@@ -72,37 +78,43 @@ class GroupViewModel(private val repository: RoomRepository) : ViewModel() {
         areas: List<String>,
         priceLevels: List<Int>? = null,
         roundSeconds: Int = RoomApi.DEFAULT_ROUND_SECONDS
-    ) = enter { repository.create(account, name, allergies, language, meal, areas, priceLevels, roundSeconds) }
+    ) = enter(Feature.ROOM_CREATE to mapOf("round_seconds" to roundSeconds.toString(), "signed_in" to (account != null).toString())) {
+        repository.create(account, name, allergies, language, meal, areas, priceLevels, roundSeconds)
+    }
 
     fun join(account: String?, code: String, name: String?, allergies: List<Allergen>, language: String) =
-        enter { repository.join(account, code, name, allergies, language) }
+        enter(Feature.ROOM_JOIN to mapOf("signed_in" to (account != null).toString())) {
+            repository.join(account, code, name, allergies, language)
+        }
 
-    fun start() = act { repository.start(it) }
+    fun start() = act(used = Feature.ROOM_START) { repository.start(it) }
 
     fun answer(answerId: String) {
         val question = _room.value?.question ?: return
-        act {
+        act(used = Feature.ROOM_ANSWER, params = mapOf("answer" to answerId)) {
             // Kept for the history: when this answer ends the round, the reply already holds the next question.
             sent = question.questionId to answerId
             repository.answer(it, question.questionId, answerId)
         }
     }
 
-    fun recommendNow() = act { repository.recommendNow(it) }
+    fun recommendNow() = act(used = Feature.ROOM_RECOMMEND_NOW) { repository.recommendNow(it) }
 
     /**
      * Replaces the restaurants with ones the room has not been shown. A failed one is not sent
      * again: the server may have replaced them already, so [retry] fetches the room instead.
      */
-    fun another() = act(resend = false) { repository.another(it) }
+    fun another() = act(resend = false, used = Feature.ROOM_FIND_ANOTHER) { repository.another(it) }
 
-    fun vote(pick: Int, agree: Boolean) = act(blocking = false) { repository.vote(it, pick, agree) }
+    fun vote(pick: Int, agree: Boolean) =
+        act(blocking = false, used = Feature.ROOM_VOTE, params = mapOf("agree" to agree.toString())) { repository.vote(it, pick, agree) }
 
-    fun decide(pick: Int) = act { repository.decide(it, pick) }
+    fun decide(pick: Int) = act(used = Feature.ROOM_DECIDE) { repository.decide(it, pick) }
 
     /** Leaves at once on this phone; the server is told on the side. */
     fun leave() {
         val left = membership ?: return
+        telemetry.feature(Feature.ROOM_LEAVE, mapOf("status" to (_room.value?.status ?: "unknown")))
         reset()
         viewModelScope.launch {
             try {
@@ -126,8 +138,10 @@ class GroupViewModel(private val repository: RoomRepository) : ViewModel() {
         again()
     }
 
-    private fun enter(request: suspend () -> Pair<Membership, RoomState>) {
+    /** [used] is the feature to count, null for a retry. */
+    private fun enter(used: Pair<String, Map<String, String>>?, request: suspend () -> Pair<Membership, RoomState>) {
         if (_busy.value == true) return
+        used?.let { (feature, params) -> telemetry.feature(feature, params) }
         _busy.value = true
         _error.value = null
         viewModelScope.launch {
@@ -140,7 +154,7 @@ class GroupViewModel(private val repository: RoomRepository) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                failed = { enter(request) }
+                failed = { enter(null, request) }
                 fail(e, code(e))
             } finally {
                 _busy.value = false
@@ -148,9 +162,17 @@ class GroupViewModel(private val repository: RoomRepository) : ViewModel() {
         }
     }
 
-    private fun act(blocking: Boolean = true, resend: Boolean = true, request: suspend (Membership) -> RoomState) {
+    /** [used] is the feature to count, with [params]; null for a retry or a refresh. */
+    private fun act(
+        blocking: Boolean = true,
+        resend: Boolean = true,
+        used: String? = null,
+        params: Map<String, String> = emptyMap(),
+        request: suspend (Membership) -> RoomState
+    ) {
         val room = membership ?: return
         if (blocking && _busy.value == true) return
+        used?.let { telemetry.feature(it, params) }
         if (blocking) _busy.value = true
         _error.value = null
         val mine = ++actions
@@ -166,7 +188,7 @@ class GroupViewModel(private val repository: RoomRepository) : ViewModel() {
                 val code = code(e)
                 if (code != RoomApi.STALE_STEP) {
                     failed = if (resend) {
-                        { act(blocking, resend, request) }
+                        { act(blocking, resend, request = request) }
                     } else {
                         { act { repository.state(it) } }
                     }
@@ -239,7 +261,10 @@ class GroupViewModel(private val repository: RoomRepository) : ViewModel() {
                 else -> UiError(R.string.error_server, canRetry = true)
             }
         }
-        if (e !is HttpException && e !is IOException) Log.w(TAG, "room request failed", e)
+        if (e !is HttpException && e !is IOException) {
+            Log.w(TAG, "room request failed", e)
+            telemetry.error(e)
+        }
     }
 
     private fun code(e: Exception): String? = (e as? HttpException)?.response()?.errorBody()?.let { body ->

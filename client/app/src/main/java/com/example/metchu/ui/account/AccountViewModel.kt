@@ -13,6 +13,9 @@ import com.example.metchu.data.network.Bookmark
 import com.example.metchu.data.network.HistoryEntry
 import com.example.metchu.data.repository.Account
 import com.example.metchu.data.repository.AuthRepository
+import com.example.metchu.data.telemetry.AppTelemetry
+import com.example.metchu.data.telemetry.Feature
+import com.example.metchu.data.telemetry.Telemetry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
@@ -34,7 +37,10 @@ import java.io.IOException
  * [clear] removes a whole list on the server; [cleared] says how each request went, and a list
  * loaded while one ran is dropped, so it cannot bring the removed entries back.
  */
-class AccountViewModel(private val repository: AuthRepository) : ViewModel() {
+class AccountViewModel(
+    private val repository: AuthRepository,
+    private val telemetry: Telemetry = AppTelemetry.current
+) : ViewModel() {
 
     private val _account = MutableLiveData(repository.account)
     val account: LiveData<Account?> = _account
@@ -80,22 +86,28 @@ class AccountViewModel(private val repository: AuthRepository) : ViewModel() {
 
     fun logIn(username: String, password: String) {
         if (username.isBlank() || password.isEmpty()) return fail(R.string.account_error_empty)
+        telemetry.feature(Feature.ACCOUNT_LOG_IN)
         request { repository.logIn(username.trim(), password) }
     }
 
     fun signUp(username: String, password: String, confirmation: String) {
         if (username.isBlank() || password.isEmpty()) return fail(R.string.account_error_empty)
         if (password != confirmation) return fail(R.string.account_error_mismatch)
+        telemetry.feature(Feature.ACCOUNT_SIGN_UP)
         request { repository.signUp(username.trim(), password) }
     }
 
     /** [idToken] asks Google for a token; null means the user closed the picker. */
-    fun google(idToken: suspend () -> String?) = request { idToken()?.let { repository.google(it) } }
+    fun google(idToken: suspend () -> String?) {
+        telemetry.feature(Feature.ACCOUNT_GOOGLE)
+        request { idToken()?.let { repository.google(it) } }
+    }
 
     fun linkGoogle(idToken: suspend () -> String?) = request { idToken()?.let { repository.linkGoogle(it) } }
 
     fun logOut() {
         if (_busy.value == true) return
+        telemetry.feature(Feature.ACCOUNT_LOG_OUT)
         viewModelScope.launch {
             _busy.value = true
             _error.value = null
@@ -177,6 +189,7 @@ class AccountViewModel(private val repository: AuthRepository) : ViewModel() {
     fun clear(list: SavedList) {
         val token = _account.value?.token ?: return
         if (_cleared.value?.get(list) == Clearing.WORKING) return
+        telemetry.feature(Feature.SAVED_CLEAR, mapOf("list" to list.name.lowercase()))
         setCleared(list, Clearing.WORKING)
         viewModelScope.launch {
             val result = try {

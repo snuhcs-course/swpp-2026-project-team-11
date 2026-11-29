@@ -21,6 +21,14 @@
         android:theme="@style/Theme.Metchu"
         android:usesCleartextTraffic="true">
 
+        <!-- Firebase Analytics counts feature use only: no advertising ID, no ad personalisation. -->
+        <meta-data
+            android:name="google_analytics_adid_collection_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_default_allow_ad_personalization_signals"
+            android:value="false" />
+
         <meta-data
             android:name="com.naver.maps.map.NCP_KEY_ID"
             android:value="${naverMapClientId}" />
