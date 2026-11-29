@@ -759,12 +759,6 @@ internal val NameStyle = Type.Body.copy(lineHeight = 22.sp)
 /** "자하연식당>2층" reads "자하연식당 2층"; two floors of one building stay apart. */
 internal fun placeName(restaurant: String): String = restaurant.replace('>', ' ')
 
-/** Where the campus cafeterias stand; the server gives them no address. */
-internal const val CAMPUS_ADDRESS = "서울 관악구 관악로 1"
-
-/** A restaurant's [address], or the campus's when the server has none (a campus cafeteria). */
-internal fun placeAddress(address: String?): String = address ?: CAMPUS_ADDRESS
-
 @Composable
 internal fun priceText(price: Int?): String =
     price?.let { stringResource(R.string.price_won, NumberFormat.getIntegerInstance(Locale.US).format(it)) }

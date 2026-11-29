@@ -16,7 +16,6 @@ import com.example.metchu.ui.result.Framing
 import com.example.metchu.ui.result.Point
 import com.example.metchu.ui.result.framing
 import com.example.metchu.ui.result.mapLinks
-import com.example.metchu.ui.result.placeAddress
 import com.example.metchu.ui.result.pinColor
 import com.example.metchu.ui.theme.Palette
 import org.junit.Assert.assertEquals
@@ -105,12 +104,6 @@ class MapTest {
     fun theChosenRestaurantsPinIsYellowAndTheOthersGrey() {
         assertEquals(Palette.Accent, pinColor(true))
         assertEquals(Palette.LineStrong, pinColor(false))
-    }
-
-    @Test
-    fun aCafeteriaWithoutAnAddressStandsOnCampus() {
-        assertEquals("서울 관악구 관악로 1", placeAddress(null))
-        assertEquals("서울 관악구 낙성대역길 8", placeAddress("서울 관악구 낙성대역길 8"))
     }
 
     @Test
