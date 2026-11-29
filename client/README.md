@@ -400,7 +400,10 @@ but Churi does not fade between two screens that both show it: there is one Chur
 flies there from the last screen's spot (420 ms) above both screens, keeping its breath, blinks,
 nods and glare, and settles into the new screen once the old one has gone. A screen with
 Churi's bubble then fades in as the bubble pops in, and only then does the bubble type (and the
-continue button wait for it); a leaving screen keeps what it showed. Picks (capsules) are grey,
+continue button wait for it); a leaving screen keeps what it showed (a result keeps its dishes,
+so the bar's chevron does not appear on the way out). Home stays, unseen, until the next screen
+is in, so its map goes once Churi has landed, and a map that leaves shuts down 600 ms later
+(`NaverMapView`) so its teardown does not stall a screen change. Picks (capsules) are grey,
 or white with a yellow outline and dark text once picked; the small buttons (All menus,
 Directions, Open in maps) look like unpicked capsules. The reveal's timings (`Motion`, `ChuriTiming`)
 come from client/tools/churi-result-sim.html and churi-tuner.html.
