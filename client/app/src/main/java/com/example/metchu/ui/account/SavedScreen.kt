@@ -27,7 +27,6 @@ import com.example.metchu.ui.common.LoadingRows
 import com.example.metchu.ui.common.rememberSlow
 import com.example.metchu.ui.common.ThinIcons
 import com.example.metchu.ui.result.Point
-import com.example.metchu.ui.result.placeAddress
 import com.example.metchu.ui.result.placeName
 import com.example.metchu.ui.theme.Palette
 import com.example.metchu.ui.theme.Type
@@ -42,8 +41,8 @@ enum class SavedList { BOOKMARKS, HISTORY }
 /** What a row of a saved list shows: a title and, if there is one, a grey line under it. */
 data class SavedRow(val title: String, val detail: String?)
 
-/** A bookmark's row: the restaurant, then its address. */
-fun bookmarkRow(bookmark: Bookmark) = SavedRow(bookmark.restaurant, placeAddress(bookmark.address))
+/** A bookmark's row: the restaurant, then its address; the campus cafeterias have none. */
+fun bookmarkRow(bookmark: Bookmark) = SavedRow(bookmark.restaurant, bookmark.address)
 
 /** A history entry's row: the dish, then where and when it was recommended. */
 fun historyRow(entry: HistoryEntry, korean: Boolean, zone: ZoneId = ZoneId.systemDefault()) =
@@ -55,14 +54,14 @@ fun historyRow(entry: HistoryEntry, korean: Boolean, zone: ZoneId = ZoneId.syste
  */
 data class SavedPlace(val list: SavedList, val restaurant: String, val title: String, val lines: List<String>, val point: Point?)
 
-/** A bookmark's restaurant, named in the bar, with its address. */
+/** A bookmark's restaurant, named in the bar, with its address when the server knows one. */
 fun bookmarkPlace(bookmark: Bookmark) = SavedPlace(
-    SavedList.BOOKMARKS, bookmark.restaurant, placeName(bookmark.restaurant), listOf(placeAddress(bookmark.address)), point(bookmark.lat, bookmark.lng)
+    SavedList.BOOKMARKS, bookmark.restaurant, placeName(bookmark.restaurant), listOfNotNull(bookmark.address), point(bookmark.lat, bookmark.lng)
 )
 
-/** A history entry's restaurant under the dish it was recommended for, with its address. */
+/** A history entry's restaurant under the dish it was recommended for, with its address when the server knows one. */
 fun historyPlace(entry: HistoryEntry) = SavedPlace(
-    SavedList.HISTORY, entry.restaurant, entry.displayName, listOf(entry.displayName, placeAddress(entry.address)), point(entry.lat, entry.lng)
+    SavedList.HISTORY, entry.restaurant, entry.displayName, listOfNotNull(entry.displayName, entry.address), point(entry.lat, entry.lng)
 )
 
 private fun point(lat: Double?, lng: Double?) = if (lat != null && lng != null) Point(lat, lng) else null
