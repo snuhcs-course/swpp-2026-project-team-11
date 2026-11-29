@@ -39,7 +39,7 @@ fun PlaceScreen(
             PlaceHeader(name, on = true, lines = lines, onClick = null) {
                 Fading(bookmarked != null) { BookmarkStar(bookmarked == true, onBookmark) }
             }
-            PlaceActions(name, point, menuOpen = false, onMenu = null, modifier = Modifier.padding(top = 12.dp))
+            PlaceActions(name, point, menuOpen = false, onMenu = null, from = "saved", modifier = Modifier.padding(top = 12.dp))
         }
     }
 }

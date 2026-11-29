@@ -13,6 +13,7 @@ import com.example.metchu.data.repository.AppContainer
 import com.example.metchu.data.repository.AuthRepository
 import com.example.metchu.data.repository.DeviceAccountStore
 import com.example.metchu.data.repository.SettingsStore
+import com.example.metchu.data.telemetry.AppTelemetry
 import com.example.metchu.ui.account.AccountViewModel
 import com.example.metchu.ui.account.AccountViewModelFactory
 import com.example.metchu.ui.group.GroupViewModel
@@ -21,8 +22,8 @@ import com.example.metchu.ui.theme.MetchuTheme
 
 /**
  * The only activity. [MetchuApp] draws home, the filter and the settings before a
- * session, and the engine's current step during one. The app never reads the phone's
- * location: the user picks an area instead. The activity is an
+ * session, and the engine's current step during one. The app never sends the phone's
+ * location: the user picks an area instead. It starts the telemetry ([AppTelemetry]) first. The activity is an
  * AppCompatActivity so the language picker can switch the app's locale.
  */
 class MainActivity : AppCompatActivity() {
@@ -40,6 +41,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Before any view model is made: they report to the telemetry they are made with.
+        AppTelemetry.current = AppContainer.telemetry(applicationContext)
         // A transparent navigation bar, also with the three buttons: screens keep their content
         // above it, and the ones that scroll under it draw their own white fade.
         enableEdgeToEdge(navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT))

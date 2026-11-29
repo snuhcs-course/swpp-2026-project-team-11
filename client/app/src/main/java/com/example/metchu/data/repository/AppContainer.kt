@@ -4,6 +4,8 @@ import android.content.Context
 import com.example.metchu.BuildConfig
 import com.example.metchu.data.auth.CredentialManagerGoogle
 import com.example.metchu.data.auth.GoogleTokenSource
+import com.example.metchu.data.telemetry.FirebaseTelemetry
+import com.example.metchu.data.telemetry.Telemetry
 import com.example.metchu.ui.common.openAppSettings
 
 /** Where the app gets its repository. UI tests replace it with one backed by a fake server. */
@@ -22,4 +24,10 @@ object AppContainer {
 
     /** Opens the app's page in the system settings, where a reset with location allowed sends the user first. UI tests replace it. */
     var openAppSettings: (Context) -> Unit = { it.openAppSettings() }
+
+    /**
+     * Where the app reports crashes, ANRs, feature use and response times: Firebase when the build
+     * has the project's google-services.json, else nowhere. UI tests may replace it.
+     */
+    var telemetry: (Context) -> Telemetry = { FirebaseTelemetry.from(it) ?: Telemetry.None }
 }

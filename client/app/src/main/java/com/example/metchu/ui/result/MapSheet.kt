@@ -85,6 +85,8 @@ import androidx.compose.ui.unit.sp
 import com.example.metchu.R
 import com.example.metchu.data.location.LocationAnswer
 import com.example.metchu.data.repository.AppContainer
+import com.example.metchu.data.telemetry.AppTelemetry
+import com.example.metchu.data.telemetry.Feature
 import com.example.metchu.ui.common.COLOR_FADE_MS
 import com.example.metchu.ui.common.Divider
 import com.example.metchu.ui.common.ListBox
@@ -493,7 +495,8 @@ internal fun PlaceHeader(
 /**
  * A restaurant's buttons: All menus when [onMenu] is given (yellow while [menuOpen]), then
  * Directions and Open in maps when its [point] is known. [onDirections] hears when an app opened
- * the directions.
+ * the directions. Each opened directions or map counts for the telemetry, with the screen it came
+ * [from] (`solo`, `group` or `saved`).
  */
 @Composable
 internal fun PlaceActions(
@@ -501,6 +504,7 @@ internal fun PlaceActions(
     point: Point?,
     menuOpen: Boolean,
     onMenu: (() -> Unit)?,
+    from: String,
     modifier: Modifier = Modifier,
     onDirections: () -> Unit = {}
 ) {
@@ -509,8 +513,16 @@ internal fun PlaceActions(
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (onMenu != null) SmallButton(stringResource(R.string.result_menu), onMenu, Modifier.testTag("menuButton"), on = menuOpen)
         if (point != null) {
-            SmallButton(stringResource(R.string.result_directions), { if (context.openDirections(name, point)) onDirections() }, Modifier.testTag("directionsButton"))
-            SmallButton(stringResource(R.string.result_open_map), { context.openInMaps(name, point) }, Modifier.testTag("openMapButton"))
+            val opened = { feature: String -> AppTelemetry.current.feature(feature, mapOf("from" to from)) }
+            SmallButton(stringResource(R.string.result_directions), {
+                if (context.openDirections(name, point)) {
+                    opened(Feature.DIRECTIONS_OPEN)
+                    onDirections()
+                }
+            }, Modifier.testTag("directionsButton"))
+            SmallButton(stringResource(R.string.result_open_map), {
+                if (context.openInMaps(name, point)) opened(Feature.MAP_OPEN)
+            }, Modifier.testTag("openMapButton"))
         }
     }
 }

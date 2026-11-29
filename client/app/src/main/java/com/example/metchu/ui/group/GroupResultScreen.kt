@@ -198,7 +198,7 @@ private fun PickRow(
                         )
                     }
                 }
-                PlaceActions(name, pick.point(), menuOpen, onMenu, Modifier.padding(top = 12.dp))
+                PlaceActions(name, pick.point(), menuOpen, onMenu, "group", Modifier.padding(top = 12.dp))
                 Unfolding(menuOpen) {
                     val suggested = pick.menus.map { it.food.foodId }.toSet()
                     val menu = restaurantMenu(pick)

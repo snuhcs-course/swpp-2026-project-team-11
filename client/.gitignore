@@ -13,3 +13,5 @@
 .externalNativeBuild
 .cxx
 local.properties
+# The team's Firebase project config (client/README.md, "Telemetry"): shared privately, never committed.
+google-services.json
