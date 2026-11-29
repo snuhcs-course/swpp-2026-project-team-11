@@ -101,6 +101,8 @@ class MainActivityTest {
         AppContainer.authRepository = AuthRepository(MemoryAccountStore(), authApi)
         // The app draws no NAVER map, so nothing waits for one to load.
         AppContainer.maps = false
+        // Location may be allowed by an earlier test; giving it up would restart the app under the test.
+        AppContainer.resetGivesUpLocation = false
         clearPrefs()
         SettingsStore(context).setup = Setup.DONE
         scenario = ActivityScenario.launch(MainActivity::class.java)
