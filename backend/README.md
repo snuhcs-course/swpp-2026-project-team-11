@@ -167,10 +167,14 @@ The preprocessing prompt and `PREPROCESS_VERSION` are unchanged.
 Set `METCHU_INTERACTION_LOG_DIR` to a private directory to collect server-side
 interaction events. It is disabled when unset. The server appends one JSON line
 for each session start, answer, recommendation request, feedback, undo or ban, each opened
-menu (`menu`, with its `restaurant`), and each app event sent to `POST /api/sessions/<id>/event/`
-(i5-A10): `home` (back to the start screen), `resume` (back to that session), `directions` or
-`bookmark` (with the `restaurant`), and `background` (the app went to the background). An app
-event records the step it happened on as `before` and changes nothing in the session.
+menu (`menu`, with its `restaurant` when the session serves from it), and each app event sent to
+`POST /api/sessions/<id>/event/` (i5-A10): `home` (back to the start screen), `resume` (back to
+that session), `directions` or `bookmark` (with the `restaurant`), and `background` (the app went
+to the background). An app event records the step it happened on as `before` and changes nothing
+in the session. A restaurant is only recorded when the session serves from it; an app event naming
+another one is a 400, so no text the app made up reaches the log. An app that sends app events says
+so with `"app_events": true` when it creates the session, and the `start` line keeps it
+(`app_events`, false for older apps).
 Events include a random session-specific logging ID, UTC time, engine, meal,
 menu date, the picked areas and price levels (`areas`, `price_levels`, every level for any price),
 candidate counts before the area and price filters (`candidates_before_area`) and after every filter,
@@ -219,7 +223,8 @@ has been quiet for 30 minutes, or a room has ended; younger ones are only counte
     (the drop at k), and the share that reached k answers;
   - the questions that most often ended a session (shown in at least 3);
   - the share that reached a proposal, with the median questions and seconds to the first;
-  - the share completed with directions or a bookmark, among sessions whose app sends app events.
+  - the share completed with directions or a bookmark, among sessions started with `app_events`,
+    including those that ended without sending any event.
 - Rooms:
   - the share of started rooms the host decided, and where the others ended (lobby, a round
     or the result);
