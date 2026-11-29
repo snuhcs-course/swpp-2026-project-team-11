@@ -11,6 +11,7 @@ import com.example.metchu.data.network.HistoryReply
 import com.example.metchu.data.network.SignedIn
 import com.example.metchu.data.repository.Account
 import com.example.metchu.data.repository.AccountStore
+import kotlinx.coroutines.CompletableDeferred
 import retrofit2.Response
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
@@ -21,7 +22,7 @@ import java.util.concurrent.CopyOnWriteArrayList
  */
 class FakeAuthApi : AuthApi {
     val calls = CopyOnWriteArrayList<String>()
-    private val replies = ArrayDeque<() -> Any>()
+    private val replies = ArrayDeque<suspend () -> Any>()
 
     fun reply(value: Any) { replies.add { value } }
     fun fail(error: Throwable) { replies.add { throw error } }
@@ -29,8 +30,11 @@ class FakeAuthApi : AuthApi {
     /** Answers with [block]'s value, running it as the call is made. */
     fun answer(block: () -> Any) { replies.add(block) }
 
+    /** The next call waits until the returned gate is completed with its reply. */
+    fun hold(): CompletableDeferred<Any> = CompletableDeferred<Any>().also { gate -> replies.add { gate.await() } }
+
     @Suppress("UNCHECKED_CAST")
-    private fun <T> next(call: String): T {
+    private suspend fun <T> next(call: String): T {
         calls.add(call)
         val reply = replies.removeFirstOrNull() ?: throw IOException("No reply queued for $call")
         return reply() as T

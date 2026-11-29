@@ -458,4 +458,18 @@ class AccountViewModelTest {
         viewModel.loadBookmarks()
         assertEquals(emptyList<Bookmark>(), viewModel.bookmarks.value)
     }
+
+    @Test
+    fun aListThatStartedLoadingDuringAClearIsDroppedWhenItArrivesAfter() {
+        launchWithBookmarks(saved)
+        val clearing = api.hold()
+        val loading = api.hold()
+        viewModel.clear(SavedList.BOOKMARKS)
+        viewModel.loadBookmarks()
+        clearing.complete(Response.success(Unit))
+        assertEquals(emptyList<Bookmark>(), viewModel.bookmarks.value)
+        loading.complete(BookmarksReply(listOf(saved)))
+        assertEquals(emptyList<Bookmark>(), viewModel.bookmarks.value)
+        assertEquals(mapOf(SavedList.BOOKMARKS to Clearing.DONE), viewModel.cleared.value)
+    }
 }
