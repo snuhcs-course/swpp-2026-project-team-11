@@ -152,9 +152,9 @@ private fun dishLine(cafeteria: Cafeteria, dish: String) =
 
 /**
  * A restaurant in the sheet: its name and pin (yellow when chosen), the dish's line, its address
- * when known and, signed in, a star; then All menus, Directions and Open in maps. All menus turns
- * yellow and opens the restaurant's dishes at this meal under it, the dish found in yellow. A tap
- * on the row chooses the restaurant. Rows are parted by a line, but not after the last.
+ * (the campus's for a cafeteria) and, signed in, a star; then All menus, Directions and Open in
+ * maps. All menus turns yellow and opens the restaurant's dishes at this meal under it, the dish
+ * found in yellow. A tap on the row chooses the restaurant. Rows are parted by a line, but not after the last.
  */
 @Composable
 private fun PlaceRow(
@@ -175,7 +175,7 @@ private fun PlaceRow(
     val offer = cafeteria.offer
     val name = placeName(offer.restaurant)
     Column(Modifier.fillMaxWidth().testTag("place")) {
-        PlaceHeader(name, on, listOfNotNull(dishLine(cafeteria, dish), offer.address), onSelect, Modifier.padding(top = 16.dp)) {
+        PlaceHeader(name, on, listOf(dishLine(cafeteria, dish), placeAddress(offer.address)), onSelect, Modifier.padding(top = 16.dp)) {
             Fading(bookmarked != null) { BookmarkStar(bookmarked == true, onBookmark) }
         }
         PlaceActions(name, cafeteria.point, menuOpen, onMenu, Modifier.padding(top = 12.dp), onDirections)
