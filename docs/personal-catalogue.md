@@ -64,9 +64,9 @@ schema and translated question definitions; **group mode remains DT-only**.
   predictors and the PPO policy train together through a shared dialogue representation.
 - Checkpoint: PPO iteration 37,733. It scored 30.91 on the fixed 1,024-profile
   synthetic validation panel and passed all three directional regression cases.
-- The learner uses five answers. Until the client removes “Not sure,” explicitly
-  choosing it is equivalent to “Doesn't matter.” Group timeouts still supply a
-  missing answer to the group engine.
+- The RL learner uses five answers. With existing clients, personal RL treats
+  “Not sure” as “Doesn't matter.” The other engines keep their existing answer
+  semantics, including group timeouts.
 - The checked-in NPZ contains only weights and the canonical acceptance priors;
   `assets/manifest.json` identifies the source checkpoint and SHA-256 checksums.
 - The model runs in PyTorch on **CPU**. A shared encoder handles variable candidate

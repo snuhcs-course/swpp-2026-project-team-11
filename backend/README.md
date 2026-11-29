@@ -610,10 +610,11 @@ to `POST /api/sessions/`. The model compares 267 mapped canonical types with
 whole-campus menus using the single v3 53-feature schema. English and Korean
 questions are shared with DT/group mode. Group inference remains DT-only.
 
-The frozen 562,123-parameter predictor and policy run on CPU through the locked uv
-environment. Food choice is acceptance argmax, questions are sampled by value, and
-after 20 interactions the service proposes remaining candidates without asking
-again. See [the model/candidate contract](../docs/personal-catalogue.md) and the
+The 561,813-parameter predictor and policy were jointly trained and run on CPU
+through the locked uv environment. Personal RL uses five answer levels. With
+older clients, RL interprets “Not sure” as “Doesn't matter.” Food choice is
+acceptance argmax, questions are sampled by value, and after 20 interactions the
+service proposes remaining candidates without asking again. See [the model/candidate contract](../docs/personal-catalogue.md) and the
 [checkpoint manifest](question_engines/rl/assets/manifest.json).
 
 ### Allergens (i3-A1)
