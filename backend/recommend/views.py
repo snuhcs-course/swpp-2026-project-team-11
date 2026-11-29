@@ -1,7 +1,7 @@
 """HTTP glue between the Android client and the question engine.
 
     POST /api/sessions/  {"date"?, "meal"?, "engine"?, "allergies"?, "areas"?, "price_levels"?,
-                          "language"?}                                     -> 201 state
+                          "language"?, "app_events"?}                      -> 201 state
     GET  /api/sessions/<id>/                                               -> state
     POST /api/sessions/prewarm/  {"meal"?, "areas"?, "allergies"?}             -> 204
     POST /api/sessions/<id>/answer/          {"question_id", "answer_id"}  -> state
@@ -11,6 +11,7 @@
     POST /api/sessions/<id>/ban/  {"food_id" | "food_group", "banned"}     -> state
     GET  /api/sessions/<id>/reason/              -> {"food_id", "reason", "source"}
     GET  /api/sessions/<id>/menu/?restaurant=<name>  -> {"restaurant", "dishes"}
+    POST /api/sessions/<id>/event/  {"event", "restaurant"?}               -> 204
     GET  /api/health/                                                      -> {"status": "ok"}
 
 Every success returns the same session state (see `RecommendSession.public_state`),
@@ -28,6 +29,14 @@ it is a 409 `stale_step` with the state.
 screen: each dish is {"food_id", "display_name", "meal", "price"}, breakfast first and
 by name within a meal. A restaurant the session does not know has no dishes; a
 missing `restaurant` is a 400.
+
+`event` tells the interaction log what the user did in the app with the step on screen,
+which no other request shows: one of SESSION_EVENTS, such as leaving for the start screen
+(`home`) or opening directions to a `restaurant`. It changes nothing in the session and is a
+204 even when the log is off; an unknown event, or a restaurant the session does not serve
+from, is a 400, so the log holds no text the app made up. An app that sends events says so
+with `"app_events": true` when it creates the session, which the log keeps at the start; the
+report counts completion among those sessions only, including the ones that never sent an event.
 
 `ban` keeps one dish (`food_id`) or every dish of a `food_group` out of the rest of the
 session (`banned` true), or lets it back (false). The step on screen does not change;
@@ -177,6 +186,9 @@ def create_session(request):
         language = payload.get("language", "en")
         if language not in LANGUAGES:
             raise ValueError(f"language must be one of {', '.join(LANGUAGES)}.")
+        app_events = payload.get("app_events", False)
+        if type(app_events) is not bool:
+            raise ValueError("app_events must be true or false.")
     except ValueError as error:  # includes json.JSONDecodeError
         return _error(400, "invalid_request", str(error))
     if areas != ("campus",) and engine == "llm":
@@ -187,6 +199,7 @@ def create_session(request):
                                   user.pk if user else None)
     except sessions.EngineUnavailable as error:
         return _error(503, "engine_unavailable", str(error))
+    session.app_events = app_events
     state = session.public_state()
     interaction_log.record(session, "start", after=state["step"])
     history.record(session, state["step"])
@@ -263,7 +276,37 @@ def menu(request, session_id: str):
     restaurant = request.GET.get("restaurant")
     if not restaurant:
         return _error(400, "invalid_request", "Missing parameter: restaurant")
+    with session.lock:
+        # Only a restaurant the session serves from is named in the log, never text the app sent.
+        interaction_log.record(session, "menu", before=session.engine.next_step(),
+                               restaurant=restaurant if restaurant in session.menus else None)
     return JsonResponse(session.menu(restaurant))
+
+
+# What the app reports with POST /api/sessions/<id>/event/: back to the start screen, back to a
+# session left that way, directions or a bookmark for a restaurant, the app going to the background.
+SESSION_EVENTS = ("home", "resume", "directions", "bookmark", "background")
+
+
+@csrf_exempt
+@require_POST
+def session_event(request, session_id: str):
+    session = sessions.get(session_id)
+    if session is None:
+        return _error(404, "session_not_found", "No such session. Start a new one.")
+    try:
+        body = _body(request)
+        event = body.get("event")
+        if event not in SESSION_EVENTS:
+            raise ValueError(f"event must be one of {', '.join(SESSION_EVENTS)}.")
+        restaurant = body.get("restaurant")
+        if restaurant is not None and not (isinstance(restaurant, str) and restaurant in session.menus):
+            raise ValueError("restaurant must be one the session serves from.")
+    except ValueError as error:  # includes json.JSONDecodeError
+        return _error(400, "invalid_request", str(error))
+    with session.lock:
+        interaction_log.record(session, event, before=session.engine.next_step(), restaurant=restaurant)
+    return HttpResponse(status=204)
 
 
 @csrf_exempt

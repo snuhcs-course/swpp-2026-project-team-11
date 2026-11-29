@@ -131,8 +131,11 @@ class AccountViewModel(private val repository: AuthRepository) : ViewModel() {
         changed[restaurant] = now to ++changes
     }
 
-    /** Saves [restaurant] as a result shows it, or removes it if saved. */
-    fun toggleBookmark(restaurant: String) {
+    /**
+     * Saves [restaurant] as a result shows it, or removes it if saved. [onSaved] runs once the
+     * server has kept a new bookmark: never for a removal or a save that failed and was undone.
+     */
+    fun toggleBookmark(restaurant: String, onSaved: () -> Unit = {}) {
         val token = _account.value?.token ?: return
         val saved = _bookmarks.value ?: return
         if (!pending.add(restaurant)) return
@@ -144,6 +147,7 @@ class AccountViewModel(private val repository: AuthRepository) : ViewModel() {
             try {
                 if (old == null) {
                     val kept = repository.bookmark(added)
+                    onSaved()
                     if (_account.value?.token == token) {
                         _bookmarks.value = _bookmarks.value?.map { if (it.restaurant == restaurant) kept else it }
                         change(restaurant, kept)

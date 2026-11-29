@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
@@ -39,6 +40,9 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ProcessLifecycleOwner
 import com.example.metchu.BuildConfig
 import com.example.metchu.R
 import com.example.metchu.data.auth.GoogleTokenSource
@@ -46,6 +50,7 @@ import com.example.metchu.data.model.Allergen
 import com.example.metchu.data.model.RoomState
 import com.example.metchu.data.model.SessionState
 import com.example.metchu.data.model.Step
+import com.example.metchu.data.network.EventRequest
 import com.example.metchu.data.repository.AllergyStore
 import com.example.metchu.data.repository.PlaceStore
 import com.example.metchu.data.repository.Price
@@ -192,6 +197,16 @@ fun MetchuApp(
     val menus by viewModel.menus.observeAsState(emptyMap())
     val account by accounts.account.observeAsState()
     val bookmarks by accounts.bookmarks.observeAsState()
+    // The whole app going to the background tells the log, with any session on screen. The process's
+    // lifecycle, unlike the activity's, does not stop for a rotation or for one of the app's own screens.
+    DisposableEffect(viewModel) {
+        val lifecycle = ProcessLifecycleOwner.get().lifecycle
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) viewModel.track(EventRequest.BACKGROUND)
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     val room by group.room.observeAsState()
     val roomBusy by group.busy.observeAsState(false)
     val roomError by group.error.observeAsState()
@@ -429,7 +444,13 @@ fun MetchuApp(
                         onMore = { viewModel.feedback(accepted = false) },
                         onMenu = viewModel::menu,
                         bookmarked = bookmarks?.takeIf { account != null },
-                        onBookmark = accounts::toggleBookmark
+                        onBookmark = { restaurant ->
+                            // Only a save the server kept tells the log, for the session on screen at the tap;
+                            // removing a bookmark is not choosing a place.
+                            val sessionId = current.sessionId
+                            accounts.toggleBookmark(restaurant) { viewModel.track(EventRequest.BOOKMARK, restaurant, sessionId) }
+                        },
+                        onDirections = { viewModel.track(EventRequest.DIRECTIONS, it) }
                     )
                 }
                 Screen.LOBBY -> shownRoom?.let {

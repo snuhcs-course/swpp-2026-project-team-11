@@ -42,8 +42,9 @@ class BookmarkTests(SignedInTestCase):
         saved = self.save(token)
         self.assertEqual(saved.status_code, 201)
         bookmark = saved.json()["bookmark"]
-        self.assertEqual(set(bookmark), {"id", "restaurant", "address", "created_at"})
-        self.assertEqual((bookmark["restaurant"], bookmark["address"]), ("홍콩반점 낙성대점", None))
+        self.assertEqual(set(bookmark), {"id", "restaurant", "address", "lat", "lng", "created_at"})
+        self.assertEqual((bookmark["restaurant"], bookmark["address"], bookmark["lat"], bookmark["lng"]),
+                         ("홍콩반점 낙성대점", None, None, None))
         self.assertEqual(self.listed(token), [bookmark])
         self.assertEqual(delete(self.client, f"/api/auth/bookmarks/{bookmark['id']}/", token).status_code, 204)
         self.assertEqual(self.listed(token), [])
@@ -69,22 +70,45 @@ class BookmarkTests(SignedInTestCase):
         self.assertNotEqual(other.json()["bookmark"]["id"], first["id"])
         self.assertEqual(Bookmark.objects.count(), 2)
 
-    def test_a_restaurant_the_menus_know_comes_with_its_address(self):
-        Restaurant.objects.create(code="MA0001", name="홍콩반점 낙성대점", source="naver",
+    def test_a_restaurant_the_menus_know_comes_with_its_address_and_location(self):
+        Restaurant.objects.create(code="MA0001", name="홍콩반점 낙성대점", source="naver", lat=37.47692, lng=126.96361,
                                   address="서울특별시 관악구 남부순환로 1900")
-        Restaurant.objects.create(code="학생회관식당", name="학생회관식당")
+        Restaurant.objects.create(code="학생회관식당", name="학생회관식당", lat=37.45943, lng=126.95054)
         token = self.sign_up()
-        self.assertEqual(self.save(token).json()["bookmark"]["address"], "서울특별시 관악구 남부순환로 1900")
+        saved = self.save(token).json()["bookmark"]
+        self.assertEqual((saved["address"], saved["lat"], saved["lng"]),
+                         ("서울특별시 관악구 남부순환로 1900", 37.47692, 126.96361))
         self.save(token, {"restaurant": "학생회관식당"})
         self.save(token, {"restaurant": "없는 곳"})
-        self.assertEqual([(b["restaurant"], b["address"]) for b in self.listed(token)],
-                         [("없는 곳", None), ("학생회관식당", None), ("홍콩반점 낙성대점", "서울특별시 관악구 남부순환로 1900")])
+        self.assertEqual([(b["restaurant"], b["address"], b["lat"], b["lng"]) for b in self.listed(token)],
+                         [("없는 곳", None, None, None), ("학생회관식당", None, 37.45943, 126.95054),
+                          ("홍콩반점 낙성대점", "서울특별시 관악구 남부순환로 1900", 37.47692, 126.96361)])
 
-    def test_a_name_shared_by_two_addresses_has_none(self):
-        for code, address in (("MA0001", "서울특별시 관악구 관악로 1"), ("MA0002", "서울특별시 관악구 관악로 2")):
-            Restaurant.objects.create(code=code, name="김밥천국", source="naver", address=address)
+    def test_a_name_shared_by_two_places_has_neither_address_nor_location(self):
+        for code, address, lng in (("MA0001", "서울특별시 관악구 관악로 1", 126.95), ("MA0002", "서울특별시 관악구 관악로 2", 126.96)):
+            Restaurant.objects.create(code=code, name="김밥천국", source="naver", address=address, lat=37.48, lng=lng)
         token = self.sign_up()
-        self.assertIsNone(self.save(token, {"restaurant": "김밥천국"}).json()["bookmark"]["address"])
+        saved = self.save(token, {"restaurant": "김밥천국"}).json()["bookmark"]
+        self.assertEqual((saved["address"], saved["lat"], saved["lng"]), (None, None, None))
+
+    def test_each_field_is_kept_while_every_restaurant_of_the_name_agrees_on_it(self):
+        for code, lng in (("MA0001", 126.95), ("MA0002", 126.96)):
+            Restaurant.objects.create(code=code, name="김밥천국", source="naver", address="서울특별시 관악구 관악로 1",
+                                      lat=37.48, lng=lng)
+        for code in ("MA0003", "MA0004"):
+            Restaurant.objects.create(code=code, name="버거집", source="naver", lat=37.47, lng=126.94)
+        token = self.sign_up()
+        self.save(token, {"restaurant": "김밥천국"})
+        self.save(token, {"restaurant": "버거집"})
+        self.assertEqual([(b["address"], b["lat"], b["lng"]) for b in self.listed(token)],
+                         [(None, 37.47, 126.94), ("서울특별시 관악구 관악로 1", None, None)])
+
+    def test_a_restaurant_without_coordinates_has_no_location(self):
+        Restaurant.objects.create(code="MA0001", name="홍콩반점 낙성대점", source="naver", lat=37.47692,
+                                  address="서울특별시 관악구 남부순환로 1900")
+        token = self.sign_up()
+        saved = self.save(token).json()["bookmark"]
+        self.assertEqual((saved["address"], saved["lat"], saved["lng"]), ("서울특별시 관악구 남부순환로 1900", None, None))
 
     def test_clearing_removes_only_my_bookmarks(self):
         mine, theirs = self.sign_up("first_user"), self.sign_up("second_user")
@@ -210,10 +234,15 @@ class HistoryApiTests(SignedInTestCase):
         entries = self.history(token)
         self.assertEqual(len(entries), 1)
         food = guess["food"]
-        self.assertEqual(set(entries[0]), {"date", "meal", "food_id", "display_name", "restaurant", "created_at"})
+        self.assertEqual(set(entries[0]), {"date", "meal", "food_id", "display_name", "restaurant", "created_at",
+                                           "address", "lat", "lng"})
         self.assertEqual((entries[0]["date"], entries[0]["meal"], entries[0]["food_id"], entries[0]["display_name"]),
                          (DAY, "LU", food["food_id"], food["display_name"]))
-        self.assertEqual(entries[0]["restaurant"], food["offers"][0]["restaurant"])
+        offer = food["offers"][0]
+        self.assertEqual((entries[0]["restaurant"], entries[0]["lat"], entries[0]["lng"]),
+                         (offer["restaurant"], offer["lat"], offer["lng"]))
+        self.assertIsNotNone(entries[0]["lat"])
+        self.assertIsNone(entries[0]["address"])  # a cafeteria
 
         another = post(self.client, url + "feedback/", {"guess_id": guess["guess_id"], "accepted": False}).json()["step"]
         if another["type"] == "question":
@@ -250,6 +279,19 @@ class HistoryApiTests(SignedInTestCase):
             response = post(self.client, url + "recommend-now/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["step"]["type"], "guess")
+
+    def test_entries_come_with_the_address_and_location_of_their_restaurant(self):
+        token = self.sign_up()
+        Restaurant.objects.create(code="MA0001", name="홍콩반점 낙성대점", source="naver", lat=37.47692, lng=126.96361,
+                                  address="서울특별시 관악구 남부순환로 1900")
+        user = get_user_model().objects.get()
+        for food_id, restaurant in ((1, "없는 곳"), (2, "홍콩반점 낙성대점"), (3, "")):
+            HistoryEntry.objects.create(user=user, session_id="s1", date=DAY, food_id=food_id, display_name="짜장면",
+                                        restaurant=restaurant)
+        self.assertEqual([(e["restaurant"], e["address"], e["lat"], e["lng"]) for e in self.history(token)],
+                         [("", None, None, None),
+                          ("홍콩반점 낙성대점", "서울특별시 관악구 남부순환로 1900", 37.47692, 126.96361),
+                          ("없는 곳", None, None, None)])
 
     def test_the_session_belongs_to_whoever_started_it(self):
         token = self.sign_up()

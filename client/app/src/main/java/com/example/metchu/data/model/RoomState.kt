@@ -68,7 +68,9 @@ data class RoomPick(
     val votes: Int,
     val voted: Boolean,
     /** How many finds came before this pick: 0 for the first result. Older servers send none. */
-    val batch: Int = 0
+    val batch: Int = 0,
+    /** A restaurant's near a station; null for a cafeteria and from servers before i5-A16. */
+    val address: String? = null
 )
 
 /** [fit] is "great" when the place is among the member's best for them, otherwise "good". */

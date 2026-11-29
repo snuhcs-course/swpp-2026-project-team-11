@@ -83,6 +83,7 @@ class ContractJsonTest {
         assertNotNull(offer.price)
         assertEquals(37.46451, offer.lat!!, 0.0)
         assertEquals(126.95424, offer.lng!!, 0.0)
+        assertNull(offer.address) // a cafeteria
     }
 
     @Test
@@ -106,6 +107,16 @@ class ContractJsonTest {
         val offers = step.food!!.offers
         assertEquals(listOf("짜장면", "간짜장"), offers.map { it.menuName })
         assertTrue(offers.all { it.restaurantCode == "1001" })
+        assertTrue(offers.all { it.address == "서울특별시 관악구 남부순환로 1900" })
+    }
+
+    @Test
+    fun offersFromAServerWithoutAddressesHaveNone() {
+        val older = Fixtures.jsonWithout("recommendation", "address")
+        assertFalse(older.contains("address"))
+        val offers = parse(older).checked().step.food!!.offers
+        assertTrue(offers.all { it.address == null })
+        assertEquals(Fixtures.state("recommendation").step.food!!.offers.map { it.copy(address = null) }, offers)
     }
 
     @Test

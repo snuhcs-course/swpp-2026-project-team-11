@@ -77,7 +77,8 @@ class CachedMappingTests(TestCase):
         candidates = {c["name"]: c for c in services.get_catalog(DAY, "LU")[0]}
         self.assertEqual(set(candidates), {"돈가스 카레우동", "마라탕"})
         self.assertEqual(candidates["돈가스 카레우동"]["offers"],
-                         [{"restaurant": "220동식당", "meal": "LU", "price": 6500, "lat": None, "lng": None}])
+                         [{"restaurant": "220동식당", "meal": "LU", "price": 6500, "lat": None, "lng": None,
+                           "address": None}])
         self.assertEqual(candidates["돈가스 카레우동"]["menu_profile"], "rms-v1")
 
     def test_a_merged_dish_lists_every_cafeteria(self):

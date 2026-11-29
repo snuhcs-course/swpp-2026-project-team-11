@@ -71,6 +71,8 @@ class RoomContractJsonTest {
         assertEquals(listOf(true, true), picks.map { it.voted })
         // Both come from the first result: nobody asked for other places.
         assertEquals(listOf(0, 0), picks.map { it.batch })
+        // Campus cafeterias have no address.
+        assertEquals(listOf(null, null), picks.map { it.address })
         assertTrue(picks.first().others.isNotEmpty())
         for (pick in picks) {
             assertEquals(listOf(0, 1), pick.menus.map { it.memberId })
@@ -87,6 +89,19 @@ class RoomContractJsonTest {
         val room = RetrofitInstance.gson.fromJson(older, RoomState::class.java)
         assertEquals(listOf(0, 0), room.picks!!.map { it.batch })
         assertEquals(Fixtures.room("room_done").picks!!.map { it.restaurant }, room.picks!!.map { it.restaurant })
+    }
+
+    @Test
+    fun aPickWithAnAddressAndAServerWithoutAddresses() {
+        val located = Fixtures.json("room_done").replaceFirst("\"address\": null", "\"address\": \"서울특별시 관악구 관악로 1\"")
+        val room = RetrofitInstance.gson.fromJson(located, RoomState::class.java)
+        assertEquals(listOf("서울특별시 관악구 관악로 1", null), room.picks!!.map { it.address })
+
+        val older = Fixtures.jsonWithout("room_done", "address")
+        assertFalse(older.contains("address"))
+        val picks = RetrofitInstance.gson.fromJson(older, RoomState::class.java).picks!!
+        assertEquals(listOf(null, null), picks.map { it.address })
+        assertEquals(Fixtures.room("room_done").picks!!.map { it.restaurant }, picks.map { it.restaurant })
     }
 
     @Test

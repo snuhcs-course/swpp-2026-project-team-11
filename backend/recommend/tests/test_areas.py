@@ -60,6 +60,7 @@ class SessionAreaTests(TestCase):
         offers = self.client.post(url, content_type="application/json").json()["step"]["food"]["offers"]
         self.assertTrue(offers)
         self.assertTrue(all("distance_m" not in offer for offer in offers))
+        self.assertEqual({offer["address"] for offer in offers}, {None})  # the cafeterias have none
 
     def test_a_location_from_an_old_phone_changes_nothing(self):
         state = self.start(area="campus", location={"lat": 37.0, "lng": 127.0}).json()
@@ -106,7 +107,8 @@ class AreaUnionTests(TestCase):
         self.addCleanup(patch.stop)
         for code, name, lat, lng in (("A7S", "가게 S", *SNU_STATION), ("A7N", "가게 N", *NAKSEONGDAE),
                                      ("A7X", "가게 X", None, None)):
-            place = Restaurant.objects.create(code=code, name=name, source="naver", lat=lat, lng=lng)
+            place = Restaurant.objects.create(code=code, name=name, source="naver", lat=lat, lng=lng,
+                                              address=f"{name} 주소" if lat else "")
             StoreMenu.objects.create(restaurant=place, raw_name="김치찌개", description=f"{name} 김치찌개",
                                      price=9000, allergen_version=ALLERGEN_VERSION)
 
@@ -122,6 +124,14 @@ class AreaUnionTests(TestCase):
         self.assertEqual(self.restaurants(areas=["snu_station"]), {"가게 S"})
         self.assertEqual(self.restaurants(areas=["campus", "nakseongdae"]), {"campus", "가게 N"})
         self.assertEqual(self.restaurants(areas=["snu_station", "nakseongdae"]), {"가게 S", "가게 N"})
+
+    def test_a_restaurant_offer_carries_its_address(self):
+        for area, address in (("snu_station", "가게 S 주소"), ("nakseongdae", "가게 N 주소")):
+            response = self.client.post("/api/sessions/", content_type="application/json",
+                                        data=json.dumps({"date": DAY, "meal": "LU", "areas": [area]}))
+            url = f"/api/sessions/{response.json()['session_id']}/recommend-now/"
+            offers = self.client.post(url, content_type="application/json").json()["step"]["food"]["offers"]
+            self.assertEqual([offer["address"] for offer in offers], [address])
 
     def test_every_area_is_everything_like_an_old_all(self):
         everything = {"campus", "가게 S", "가게 N", "가게 X"}

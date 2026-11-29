@@ -243,6 +243,16 @@ first question (and on `unavailable`) goes back to the filter. The result's cafe
 is in the server's order; the session already holds only the picked areas. The
 selected cafeteria is kept by name.
 
+Since the app never accepts a guess, it tells the server's interaction log what the user did
+instead (`POST /api/sessions/<id>/event/`, i5-A13): `home` when a session is left for the start
+screen, `resume` when one is taken up again, `directions` when a map app or the browser opened a
+cafeteria's walking directions (nothing when no app could), `bookmark` once the server has saved one
+(not for a removal or a save that failed), for the session on screen at the tap, and `background`
+when the whole app goes to the background with a session on screen (`ProcessLifecycleOwner`, which
+does not stop for a rotation). `RecommendViewModel.track` sends them beside the other requests; a
+failure is only logged on the phone, never shown, and holds nothing up. Every new session sends
+`"app_events": true`, so the server's report counts a session that ended without any event too.
+
 The meal starts at the next one the cafeterias serve (breakfast before 10,
 lunch before 15, dinner after); one the user picks is kept until the app closes. The areas and price ranges (every one until the user changes them; the single area or price an app from before i5-A7 kept becomes its set), round time, engine and allergies are kept on
 the phone (`SettingsStore`, `AllergyStore`, SharedPreferences). The language
@@ -334,7 +344,7 @@ as a vector foreground (`res/drawable/ic_launcher_foreground.xml`) on white.
 
 | Request | Body | Effect |
 | --- | --- | --- |
-| `POST /api/sessions/` | `{"date"?, "meal"?, "engine"?, "allergies"?, "language"?, "areas"?, "price_levels"?}` | Android sends the engine selected in Settings (`decision_tree`, `rl` or `llm`), the meal (`BR`, `LU`, `DN` or the whole day), the app language (`en` or `ko`) and the picked `areas`, always and at least one: `campus` (the cafeterias), `snu_station` and `nakseongdae` (the restaurants around that station). No location is sent. `price_levels` (one or more of 1 to 3, always sent) keeps only dishes in one of those bands; all three is any price (backend/README.md, "Price range"). Apps from before i5-A7 send one `area` and `price_level`, which the server still reads. Any area besides `campus` rejects the LLM engine (400 `area_llm_unsupported`). With `allergies`, dishes whose tags are missing or contain an excluded allergen are withheld. |
+| `POST /api/sessions/` | `{"date"?, "meal"?, "engine"?, "allergies"?, "language"?, "areas"?, "price_levels"?, "app_events"?}` | Android sends the engine selected in Settings (`decision_tree`, `rl` or `llm`), the meal (`BR`, `LU`, `DN` or the whole day), the app language (`en` or `ko`) and the picked `areas`, always and at least one: `campus` (the cafeterias), `snu_station` and `nakseongdae` (the restaurants around that station). No location is sent. `price_levels` (one or more of 1 to 3, always sent) keeps only dishes in one of those bands; all three is any price (backend/README.md, "Price range"). Apps from before i5-A7 send one `area` and `price_level`, which the server still reads. Any area besides `campus` rejects the LLM engine (400 `area_llm_unsupported`). With `allergies`, dishes whose tags are missing or contain an excluded allergen are withheld. `app_events: true` (always sent since i5-A13) tells the server's log that this app sends app events (`event` below). |
 | `POST /api/sessions/prewarm/` | `{"meal"?, "areas"?, "allergies"?}` | 204. The filter sends it when it opens and when the meal, areas or allergies change, while an area is picked, so the server has built the restaurant catalogue before Start. It creates no session |
 | `GET /api/sessions/<id>/` | | Current state |
 | `POST /api/sessions/<id>/answer/` | `{"question_id", "answer_id"}` | Answer the current question |
@@ -344,6 +354,7 @@ as a vector foreground (`res/drawable/ic_launcher_foreground.xml`) on white.
 | `POST /api/sessions/<id>/ban/` | `{"food_id" or "food_group", "banned"}` | Keep one dish, or every dish of a `food_group`, out of the rest of the session (`banned: false` lets it back). The step on screen stays; the next action that would show the dish turns it down, and an undo that would goes back further. Bans end with the session. The phone no longer calls it (i4-A10, i4-A22) |
 | `GET /api/sessions/<id>/reason/` | | `{"food_id", "reason", "source"}`: why the dish on screen suits the user, in the session's language. `source` is `llm`, or `template` when the server has no key or the LLM failed. With no dish on screen, a 409 `stale_step` |
 | `GET /api/sessions/<id>/menu/?restaurant=<name>` | | `{"restaurant", "dishes"}`: the session's dishes that restaurant serves, each `{"food_id", "display_name", "meal", "price"}`, breakfast first and by name within a meal. Dishes withheld for an allergy, outside the areas or by price are not listed. An unknown restaurant has no dishes |
+| `POST /api/sessions/<id>/event/` | `{"event", "restaurant"?}` | 204. Tells the server's interaction log what the user did in the app on the step on screen: `home`, `resume`, `directions` or `bookmark` (with the `restaurant`), `background`. It changes nothing in the session; an unknown event, or a restaurant the session does not serve from, is a 400. Sent by `RecommendViewModel.track` (i5-A13); an older server's 404 is ignored |
 
 The group room requests (backend/README.md "Group rooms") go through `RoomApi` and
 `RoomRepository`, on a client that hides `Authorization` and `X-Member-Token` in the debug log.
@@ -370,11 +381,11 @@ token hidden, so no password reaches the debug log:
 | `POST /api/auth/google/link/` | `{"id_token"}`, with `Authorization: Token <token>` | `{"user"}` with `google_email` |
 | `GET /api/auth/me/` | `Authorization: Token <token>` | `{"user"}`; asked once at launch for a saved account |
 | `POST /api/auth/logout/` | `Authorization: Token <token>` | 204; the app forgets the account even if this fails |
-| `GET /api/auth/bookmarks/` | `Authorization: Token <token>` | `{"bookmarks"}`, each `{"id", "restaurant", "address", "created_at"}`; read when a result or the Bookmarks list opens. The result shows a restaurant as saved by its name |
+| `GET /api/auth/bookmarks/` | `Authorization: Token <token>` | `{"bookmarks"}`, each `{"id", "restaurant", "address", "lat", "lng", "created_at"}`; read when a result or the Bookmarks list opens. The result shows a restaurant as saved by its name. `lat` and `lng` (i5-A16) are parsed but not yet shown |
 | `POST /api/auth/bookmarks/` | `{"restaurant"}`, with the token | `{"bookmark"}`, 201 or 200 if saved already |
 | `DELETE /api/auth/bookmarks/<id>/` | `Authorization: Token <token>` | 204 |
 | `DELETE /api/auth/bookmarks/` | `Authorization: Token <token>` | 204; every bookmark of the account, from the Developer menu |
-| `GET /api/auth/history/` | `Authorization: Token <token>` | `{"history"}`; read when the History list opens |
+| `GET /api/auth/history/` | `Authorization: Token <token>` | `{"history"}`, each `{"date", "meal", "food_id", "display_name", "restaurant", "created_at", "address", "lat", "lng"}`; read when the History list opens. The last three (i5-A16) are parsed but not yet shown |
 | `DELETE /api/auth/history/` | `Authorization: Token <token>` | 204; the account's whole history, from the Developer menu |
 
 A 401 `not_authenticated`, at launch or on any account request, signs the app out. The launch
@@ -407,9 +418,12 @@ change: a group's `food_ids` is replaced by `members`, a list of
 `{"food_id", "display_name"}`. The
 [LLM engine](../backend/question_engines/llm/README.md) returns the same step
 shapes; its `question_id` is `q:llm-<n>` and it never sends a `group`.
-Each of a food's `offers` is `{"restaurant", "meal", "price", "lat", "lng"}`;
+Each of a food's `offers` is `{"restaurant", "meal", "price", "lat", "lng", "address"}`;
 `price` is null when the menu lists none, and `lat` or `lng` is null when the cafeteria's
-location is not known (the app then leaves it off the map).
+location is not known (the app then leaves it off the map). `address` (i5-A16) is a restaurant's
+near a station and null for a cafeteria; a group room's picks carry it too. The app parses it but
+does not show it yet. Every field added since keeps a default in the data models, so replies from
+older servers, which lack it, still parse.
 
 Errors are `{"error": {"code", "message"}}`:
 
@@ -464,6 +478,12 @@ fixture that showed two dishes. `bookmark_saved.json` and `bookmarks.json` were 
 2026-11-28 (i5-A4) from a local server on its own SQLite database with the `menus_v3_contract`
 fixture and `import_stores --no-llm` of `backend/menus/tests/fixtures/stores_sample.json`, after
 버거운버거 (a cafeteria, no address) and then 홍콩반점 낙성대점 (with its address) were bookmarked.
+On 2026-11-28 (i5-A16) those two and `history.json` were recaptured the same way, the history
+after a signed-in campus lunch session that rejected one guess (the same two dishes as before),
+for the `lat`, `lng` and `address` the lists now carry. `address` was added by hand to every offer
+and pick of the session, room and `error_stale_step.json` replies: null for the cafeterias, and
+홍콩반점 낙성대점's (as `bookmarks.json` shows it) in `recommendation.json`. A replayed campus session
+and decided room gave offers and picks with exactly the keys, in the order, the edited files keep.
 The `room_*.json` replies and `error_room_not_found.json` were captured on 2026-11-13 from the
 room views on a local SQLite with the 2026-11-02 snapshot (two members, cafeteria lunch, the
 host answering three seconds in; the member token replaced by `member-token`). `room_done.json` was

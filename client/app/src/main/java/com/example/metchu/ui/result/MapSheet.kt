@@ -466,16 +466,24 @@ internal fun PlaceHeader(
 
 /**
  * A restaurant's buttons: All menus when [onMenu] is given (yellow while [menuOpen]), then
- * Directions and Open in maps when its [point] is known.
+ * Directions and Open in maps when its [point] is known. [onDirections] hears when an app opened
+ * the directions.
  */
 @Composable
-internal fun PlaceActions(name: String, point: Point?, menuOpen: Boolean, onMenu: (() -> Unit)?, modifier: Modifier = Modifier) {
+internal fun PlaceActions(
+    name: String,
+    point: Point?,
+    menuOpen: Boolean,
+    onMenu: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    onDirections: () -> Unit = {}
+) {
     if (onMenu == null && point == null) return
     val context = LocalContext.current
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (onMenu != null) SmallButton(stringResource(R.string.result_menu), onMenu, Modifier.testTag("menuButton"), on = menuOpen)
         if (point != null) {
-            SmallButton(stringResource(R.string.result_directions), { context.openDirections(name, point) }, Modifier.testTag("directionsButton"))
+            SmallButton(stringResource(R.string.result_directions), { if (context.openDirections(name, point)) onDirections() }, Modifier.testTag("directionsButton"))
             SmallButton(stringResource(R.string.result_open_map), { context.openInMaps(name, point) }, Modifier.testTag("openMapButton"))
         }
     }

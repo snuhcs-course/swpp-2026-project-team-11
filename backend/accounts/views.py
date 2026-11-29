@@ -33,13 +33,14 @@ Google account belongs to one user only (409 `google_in_use`), and a user has on
 Google account (409 `already_linked`). Without METCHU_GOOGLE_CLIENT_ID both are 503
 `google_unavailable` (accounts/google.py).
 
-A bookmark is {"id", "restaurant", "address", "created_at"}: one per user and restaurant,
-by the name a result's offer showed. `address` is the menu tables' address of the restaurant
-of that name (the restaurants near the stations have one), and null when there is none or
-several restaurants share the name. Saving a restaurant that is saved already returns it
-with 200, as it was; deleting a bookmark by its `id` is a 204 also when it is gone
-already, so a repeated tap does no harm. `history` is the newest 100 entries {"date",
-"meal", "food_id", "display_name", "restaurant", "created_at"}, newest first; `meal`
+A bookmark is {"id", "restaurant", "address", "lat", "lng", "created_at"}: one per user and
+restaurant, by the name a result's offer showed. `address`, `lat` and `lng` are the menu
+tables' of the restaurant of that name (only the restaurants near the stations have an
+address), each null when there is none or restaurants of that name differ in it. Saving a
+restaurant that is saved already returns it with 200, as it was; deleting a bookmark by its
+`id` is a 204 also when it is gone already, so a repeated tap does no harm. `history` is the
+newest 100 entries {"date", "meal", "food_id", "display_name", "restaurant", "created_at",
+"address", "lat", "lng"}, newest first, the last three looked up as for a bookmark; `meal`
 is null for a whole-day session. Both lists are newest first and belong to the signed-in
 user only; DELETE on a list removes all of it.
 """
@@ -246,17 +247,29 @@ def _restaurant(payload: dict) -> str:
     return name
 
 
-def _addresses(names) -> dict[str, str]:
-    """The address of each of `names` that names exactly one restaurant address."""
-    found = defaultdict(set)
-    for name, address in Restaurant.objects.filter(name__in=names).values_list("name", "address"):
-        found[name].add(address)
-    return {name: next(iter(addresses)) for name, addresses in found.items() if len(addresses) == 1 and addresses != {""}}
+NO_PLACE = {"address": None, "lat": None, "lng": None}
+
+
+def _places(names) -> dict[str, dict]:
+    """{"address", "lat", "lng"} of each of `names` the menu tables know. Each is the one value
+    every restaurant of that name has, and null when they differ or have none."""
+    addresses, points = defaultdict(set), defaultdict(set)
+    for name, address, lat, lng in Restaurant.objects.filter(name__in=names).values_list("name", "address", "lat", "lng"):
+        addresses[name].add(address)
+        points[name].add((lat, lng))
+    places = {}
+    for name, found in addresses.items():
+        address = next(iter(found)) if len(found) == 1 else ""
+        lat, lng = next(iter(points[name])) if len(points[name]) == 1 else (None, None)
+        if lat is None or lng is None:
+            lat = lng = None
+        places[name] = {"address": address or None, "lat": lat, "lng": lng}
+    return places
 
 
 def _bookmarks(rows) -> list[dict]:
-    addresses = _addresses({row.restaurant for row in rows})
-    return [{"id": row.id, "restaurant": row.restaurant, "address": addresses.get(row.restaurant),
+    places = _places({row.restaurant for row in rows})
+    return [{"id": row.id, "restaurant": row.restaurant, **places.get(row.restaurant, NO_PLACE),
              "created_at": row.created_at} for row in rows]
 
 
@@ -299,5 +312,6 @@ def history(request):
     if request.method == "DELETE":
         user.history.all().delete()
         return HttpResponse(status=204)
-    entries = user.history.order_by("-id").values("date", "meal", "food_id", "display_name", "restaurant", "created_at")
-    return JsonResponse({"history": list(entries)})
+    entries = list(user.history.order_by("-id").values("date", "meal", "food_id", "display_name", "restaurant", "created_at"))
+    places = _places({entry["restaurant"] for entry in entries})
+    return JsonResponse({"history": [entry | places.get(entry["restaurant"], NO_PLACE) for entry in entries]})
