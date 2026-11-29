@@ -30,6 +30,6 @@ def candidates(records, allergies, mappings=None):
         if key not in catalog:continue
         candidate=result.setdefault(key,copy.deepcopy(catalog[key])|{'offers':[]})
         offer={'restaurant':row.restaurant,'meal':row.meal,'price':row.price,'lat':row.lat,'lng':row.lng,
-               'menu_name':row.raw_name,'restaurant_code':row.restaurant_code}
+               'menu_name':row.raw_name,'restaurant_code':row.restaurant_code,'address':row.address or None}
         if offer not in candidate['offers']:candidate['offers'].append(offer)
     return sorted(result.values(),key=lambda c:c['food_id'])

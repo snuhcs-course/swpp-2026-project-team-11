@@ -27,28 +27,37 @@ data class AccountReply(val user: AccountUser)
 
 /**
  * A restaurant the account saved, by the name a result showed. [address] (null when the server
- * knows none, as for the campus cafeterias), [createdAt] (the server's ISO time) and [id] (removes
- * it) come from the server; the phone sends only [restaurant].
+ * knows none, as for the campus cafeterias), [lat] and [lng] (null when unknown; servers from
+ * before i5-A16 send none), [createdAt] (the server's ISO time) and [id] (removes it) come from
+ * the server; the phone sends only [restaurant].
  */
 data class Bookmark(
     val restaurant: String,
     val address: String? = null,
     @SerializedName("created_at") val createdAt: String? = null,
-    val id: Int? = null
+    val id: Int? = null,
+    val lat: Double? = null,
+    val lng: Double? = null
 )
 
 data class BookmarkReply(val bookmark: Bookmark)
 
 data class BookmarksReply(val bookmarks: List<Bookmark>)
 
-/** A dish a solo session proposed to the account. [meal] is null for a whole-day session. */
+/**
+ * A dish a solo session proposed to the account. [meal] is null for a whole-day session.
+ * [address], [lat] and [lng] are the restaurant's, as for a [Bookmark].
+ */
 data class HistoryEntry(
     val date: String,
     val meal: String?,
     @SerializedName("food_id") val foodId: Int,
     @SerializedName("display_name") val displayName: String,
     val restaurant: String,
-    @SerializedName("created_at") val createdAt: String
+    @SerializedName("created_at") val createdAt: String,
+    val address: String? = null,
+    val lat: Double? = null,
+    val lng: Double? = null
 )
 
 data class HistoryReply(val history: List<HistoryEntry>)

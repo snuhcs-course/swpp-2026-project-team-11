@@ -7,6 +7,7 @@ import com.example.metchu.data.model.SessionState
 import com.example.metchu.data.network.ApiErrorResponse
 import com.example.metchu.data.network.RetrofitInstance
 import com.example.metchu.data.network.SignedIn
+import com.google.gson.JsonElement
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import retrofit2.HttpException
@@ -27,6 +28,20 @@ object Fixtures {
     }
 
     fun json(name: String): String = read("contract/$name.json")
+
+    /** [name]'s reply with [keys] removed at every depth, as a server from before they were added sends it. */
+    fun jsonWithout(name: String, vararg keys: String): String {
+        fun strip(element: JsonElement) {
+            when {
+                element.isJsonObject -> element.asJsonObject.run {
+                    keys.forEach { remove(it) }
+                    entrySet().forEach { strip(it.value) }
+                }
+                element.isJsonArray -> element.asJsonArray.forEach(::strip)
+            }
+        }
+        return RetrofitInstance.gson.fromJson(json(name), JsonElement::class.java).also(::strip).toString()
+    }
 
     fun state(name: String): SessionState =
         RetrofitInstance.gson.fromJson(json(name), SessionState::class.java)

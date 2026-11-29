@@ -21,6 +21,7 @@ class SavedContractJsonTest {
         assertEquals(1, bookmark.id)
         assertEquals("버거운버거", bookmark.restaurant)
         assertNull(bookmark.address)
+        assertEquals(37.46328 to 126.95015, bookmark.lat to bookmark.lng)
         assertTrue(bookmark.createdAt!!.startsWith("2026-11-28T"))
     }
 
@@ -29,6 +30,7 @@ class SavedContractJsonTest {
         val bookmarks = parse<BookmarksReply>(Fixtures.json("bookmarks")).bookmarks
         assertEquals(listOf("홍콩반점 낙성대점", "버거운버거"), bookmarks.map { it.restaurant })
         assertEquals(listOf("서울특별시 관악구 남부순환로 1900", null), bookmarks.map { it.address })
+        assertEquals(listOf(37.47692 to 126.96361, 37.46328 to 126.95015), bookmarks.map { it.lat to it.lng })
         assertEquals(listOf(2, 1), bookmarks.map { it.id })
         assertEquals(bookmarks.map { it.createdAt!! }.sortedDescending(), bookmarks.map { it.createdAt!! })
         assertEquals(parse<BookmarkReply>(Fixtures.json("bookmark_saved")).bookmark, bookmarks[1])
@@ -42,6 +44,18 @@ class SavedContractJsonTest {
         assertEquals("2026-11-02" to "LU", entry.date to entry.meal)
         assertEquals("버거운버거", entry.restaurant)
         assertTrue(entry.displayName.isNotBlank() && entry.createdAt.isNotBlank())
+        assertNull(entry.address)
+        assertEquals(37.46328 to 126.95015, entry.lat to entry.lng)
+    }
+
+    @Test
+    fun aServerWithoutPlacesSendsNone() {
+        val bookmarks = parse<BookmarksReply>(Fixtures.jsonWithout("bookmarks", "lat", "lng")).bookmarks
+        assertTrue(bookmarks.all { it.lat == null && it.lng == null })
+        assertEquals(listOf("홍콩반점 낙성대점", "버거운버거"), bookmarks.map { it.restaurant })
+        val history = parse<HistoryReply>(Fixtures.jsonWithout("history", "address", "lat", "lng")).history
+        assertTrue(history.all { it.address == null && it.lat == null && it.lng == null })
+        assertEquals(listOf(6, 5), history.map { it.foodId })
     }
 
     @Test

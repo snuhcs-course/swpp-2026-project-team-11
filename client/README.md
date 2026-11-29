@@ -345,11 +345,11 @@ token hidden, so no password reaches the debug log:
 | `POST /api/auth/google/link/` | `{"id_token"}`, with `Authorization: Token <token>` | `{"user"}` with `google_email` |
 | `GET /api/auth/me/` | `Authorization: Token <token>` | `{"user"}`; asked once at launch for a saved account |
 | `POST /api/auth/logout/` | `Authorization: Token <token>` | 204; the app forgets the account even if this fails |
-| `GET /api/auth/bookmarks/` | `Authorization: Token <token>` | `{"bookmarks"}`, each `{"id", "restaurant", "address", "created_at"}`; read when a result or the Bookmarks list opens. The result shows a restaurant as saved by its name |
+| `GET /api/auth/bookmarks/` | `Authorization: Token <token>` | `{"bookmarks"}`, each `{"id", "restaurant", "address", "lat", "lng", "created_at"}`; read when a result or the Bookmarks list opens. The result shows a restaurant as saved by its name. `lat` and `lng` (i5-A16) are parsed but not yet shown |
 | `POST /api/auth/bookmarks/` | `{"restaurant"}`, with the token | `{"bookmark"}`, 201 or 200 if saved already |
 | `DELETE /api/auth/bookmarks/<id>/` | `Authorization: Token <token>` | 204 |
 | `DELETE /api/auth/bookmarks/` | `Authorization: Token <token>` | 204; `AuthRepository.clearBookmarks`, not yet on a screen |
-| `GET /api/auth/history/` | `Authorization: Token <token>` | `{"history"}`; read when the History list opens |
+| `GET /api/auth/history/` | `Authorization: Token <token>` | `{"history"}`, each `{"date", "meal", "food_id", "display_name", "restaurant", "created_at", "address", "lat", "lng"}`; read when the History list opens. The last three (i5-A16) are parsed but not yet shown |
 | `DELETE /api/auth/history/` | `Authorization: Token <token>` | 204; `AuthRepository.clearHistory`, not yet on a screen |
 
 A 401 `not_authenticated`, at launch or on any account request, signs the app out. The launch
@@ -382,9 +382,12 @@ change: a group's `food_ids` is replaced by `members`, a list of
 `{"food_id", "display_name"}`. The
 [LLM engine](../backend/question_engines/llm/README.md) returns the same step
 shapes; its `question_id` is `q:llm-<n>` and it never sends a `group`.
-Each of a food's `offers` is `{"restaurant", "meal", "price", "lat", "lng"}`;
+Each of a food's `offers` is `{"restaurant", "meal", "price", "lat", "lng", "address"}`;
 `price` is null when the menu lists none, and `lat` or `lng` is null when the cafeteria's
-location is not known (the app then leaves it off the map).
+location is not known (the app then leaves it off the map). `address` (i5-A16) is a restaurant's
+near a station and null for a cafeteria; a group room's picks carry it too. The app parses it but
+does not show it yet. Every field added since keeps a default in the data models, so replies from
+older servers, which lack it, still parse.
 
 Errors are `{"error": {"code", "message"}}`:
 
@@ -439,6 +442,12 @@ fixture that showed two dishes. `bookmark_saved.json` and `bookmarks.json` were 
 2026-11-28 (i5-A4) from a local server on its own SQLite database with the `menus_v3_contract`
 fixture and `import_stores --no-llm` of `backend/menus/tests/fixtures/stores_sample.json`, after
 버거운버거 (a cafeteria, no address) and then 홍콩반점 낙성대점 (with its address) were bookmarked.
+On 2026-11-28 (i5-A16) those two and `history.json` were recaptured the same way, the history
+after a signed-in campus lunch session that rejected one guess (the same two dishes as before),
+for the `lat`, `lng` and `address` the lists now carry. `address` was added by hand to every offer
+and pick of the session, room and `error_stale_step.json` replies: null for the cafeterias, and
+홍콩반점 낙성대점's (as `bookmarks.json` shows it) in `recommendation.json`. A replayed campus session
+and decided room gave offers and picks with exactly the keys, in the order, the edited files keep.
 The `room_*.json` replies and `error_room_not_found.json` were captured on 2026-11-13 from the
 room views on a local SQLite with the 2026-11-02 snapshot (two members, cafeteria lunch, the
 host answering three seconds in; the member token replaced by `member-token`). `room_done.json` was

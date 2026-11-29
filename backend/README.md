@@ -258,7 +258,8 @@ coordinates. The circles are `STATIONS`, which the crawl reads too. On the
 2026-11-02 crawl the circles hold 467 and 193 restaurants and none falls in both, although
 the circles overlap by about 20 m; a restaurant without coordinates is in neither. The cut
 runs before the engine starts, so every question, proposal and menu stays in the area. Offers
-and room picks carry no distance. Only `["campus"]` supports the LLM engine; any other set asking
+and room picks carry no distance; they carry `lat`, `lng` and, since i5-A16, the `address` of their
+`Restaurant` row (null for the campus cafeterias, which have none). Only `["campus"]` supports the LLM engine; any other set asking
 for it is a 400 `area_llm_unsupported`. An empty list or an unknown area is a 400.
 
 Installed APKs keep working. Without `areas` the server reads one `area`, as an i5-A1 APK sends
@@ -370,16 +371,19 @@ username and a wrong password get the same 401. Google sign-in makes an account 
 address, without a password, the first time; linking lets an existing account sign in either way.
 
 A bookmark (`Bookmark`) is one per user and restaurant (i5-A4), by the name a result's offer
-showed: `{"id", "restaurant", "address", "created_at"}`. `address` comes from the menu tables
-when one `Restaurant` of that name has one (the restaurants near the stations); it is null for the
-campus cafeterias, for a name no restaurant has, and for a name two addresses share. Saving a
+showed: `{"id", "restaurant", "address", "lat", "lng", "created_at"}`. `address`, `lat` and `lng`
+(i5-A16) are looked up in the menu tables by that name when the reply is made; each is the value
+every `Restaurant` of that name shares, and null for a name no restaurant has, for a name whose
+restaurants differ in it (two branches), and when there is none: the campus cafeterias have no
+address, and `lat` and `lng` are null together. Saving a
 restaurant saved already returns it unchanged with 200; extra fields, such as the dish an APK
 from before i5-A4 sends, are ignored. A bookmark is removed by its own `id`, and only the
 owner's. It does not point at the menu tables, so it survives a new snapshot. History (`HistoryEntry`) is recorded by the server: a solo session created with the
 token (`POST /api/sessions/`) belongs to that user, and each dish it proposes, a guess or the
 recommendation, is kept once per session as `{"date", "meal", "food_id", "display_name",
 "restaurant", "created_at"}` (`accounts/history.py`). The restaurant is the dish's first
-offer; `meal` is null for a whole-day session. Only a user's
+offer; `meal` is null for a whole-day session. The list adds the restaurant's `address`, `lat`
+and `lng`, looked up as for a bookmark (i5-A16); no column stores them. Only a user's
 newest 100 entries are kept. A history write that fails is logged and never fails the session
 request. Group rooms record no history. Without a valid token, all six
 requests are 401 `not_authenticated`, and every list holds the signed-in user's rows only.
@@ -420,7 +424,8 @@ signed-in member (`Authorization: Token ...`) is shown by username; anyone else 
 "members", "round", "max_rounds", "question", "my_answer", "seconds_left", "round_seconds", "picks",
 "more", "decided"}`;
 `members` are `{"id", "name", "allergies", "left", "answered"}` and each pick is `{"restaurant",
-"kind", "batch", "lat", "lng", "menus": [{"member_id", "food", "fit"}], "others", "votes", "voted"}`; `others` are the
+"kind", "batch", "lat", "lng", "address", "menus": [{"member_id", "food", "fit"}], "others", "votes", "voted"}`;
+`address` is that of the restaurant the pick's offers come from, null for a cafeteria (i5-A16); `others` are the
 restaurant's other dishes, shaped like a session's `menu` dishes. `fit` is `great` when
 the restaurant is among that member's best tenth of the places they can eat at, otherwise `good`.
 `votes` counts the members who agree with the pick and `voted` says whether the caller does.
@@ -570,7 +575,7 @@ candidates, schema = services.get_catalog(datetime.date(2026, 11, 2), meal="LU")
 # [{"food_id", "name", "display_name", "food_group", "menu_profile": "rms-v1",
 #   "features": {"spicy": 0.9, "soupy": 1.0, ...}, "feature_std": {"spicy": 0.1, ...},
 #   "offers": [{"restaurant": "학생회관식당", "meal": "LU", "price": 3000,
-#               "lat": 37.45932, "lng": 126.95058}, ...]}, ...]
+#               "lat": 37.45932, "lng": 126.95058, "address": None}, ...]}, ...]
 
 # The same for the restaurants near the stations (offers carry the given meal):
 candidates, schema = services.get_store_catalog(meal="DN")
