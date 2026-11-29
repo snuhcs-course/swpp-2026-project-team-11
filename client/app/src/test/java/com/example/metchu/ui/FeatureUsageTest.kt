@@ -111,6 +111,8 @@ class FeatureUsageTest {
         val asking = Fixtures.room("room_asking")
         api.reply(created)
         viewModel.create(null, "지민", emptyList(), "ko", "LU", listOf("campus"), roundSeconds = 30)
+        api.reply(Fixtures.room("room_lobby"))
+        viewModel.addBot()  // a test bot is not a feature use
         api.reply(asking)
         viewModel.start()
         api.reply(asking)
