@@ -264,7 +264,7 @@ class GroupScreensTest {
     @Test
     fun startingTheRoomDisablesItsButtonWithoutASpinner() {
         val host = Fixtures.room("room_lobby").copy(me = 0)
-        compose.setContent { LobbyScreen(host, busy = true, onStart = {}, onLeave = {}) }
+        compose.setContent { LobbyScreen(host, busy = true, onStart = {}, onLeave = {}, onAddBot = {}) }
         compose.onNodeWithTag("startRoom").assertIsNotEnabled()
         compose.onNodeWithTag("loading", useUnmergedTree = true).assertDoesNotExist()
         val loading = context.getString(R.string.loading)
@@ -276,7 +276,7 @@ class GroupScreensTest {
         val lobby = Fixtures.room("room_lobby")
         val first = lobby.members.first()
         var room by mutableStateOf(lobby.copy(me = first.id, host = first.id, members = listOf(first)))
-        compose.setContent { LobbyScreen(room, busy = false, onStart = {}, onLeave = {}) }
+        compose.setContent { LobbyScreen(room, busy = false, onStart = {}, onLeave = {}, onAddBot = {}) }
         val friend = first.copy(id = 99, name = "친구")
         room = room.copy(members = room.members + friend)
         compose.onNodeWithTag("member_99").assertIsDisplayed()
@@ -290,7 +290,7 @@ class GroupScreensTest {
     fun theHostAloneCannotStartAndTheShareButtonSitsLeftOfStart() {
         val lobby = Fixtures.room("room_lobby")
         val alone = lobby.copy(me = 0, host = 0, members = lobby.members.take(1))
-        compose.setContent { LobbyScreen(alone, busy = false, onStart = {}, onLeave = {}) }
+        compose.setContent { LobbyScreen(alone, busy = false, onStart = {}, onLeave = {}, onAddBot = {}) }
         compose.onNodeWithTag("startRoom").assertIsNotEnabled().assert(hasText(context.getString(R.string.group_start, 1)))
         val share = compose.onNodeWithTag("share").assertHasClickAction().getBoundsInRoot()
         val start = compose.onNodeWithTag("startRoom").getBoundsInRoot()
@@ -313,7 +313,7 @@ class GroupScreensTest {
     @Test
     fun aMemberWaitsInTheButtonsPlace() {
         val lobby = Fixtures.room("room_lobby")
-        compose.setContent { LobbyScreen(lobby.copy(me = 1, host = 0), busy = false, onStart = {}, onLeave = {}) }
+        compose.setContent { LobbyScreen(lobby.copy(me = 1, host = 0), busy = false, onStart = {}, onLeave = {}, onAddBot = {}) }
         compose.onNodeWithTag("startRoom").assertDoesNotExist()
         compose.onNodeWithTag("hostStarts").assertIsNotEnabled().assert(hasText(context.getString(R.string.group_host_will_start)))
         compose.onNodeWithTag("share").assertIsDisplayed()
@@ -324,10 +324,11 @@ class GroupScreensTest {
         val lobby = Fixtures.room("room_lobby")
         val member = lobby.members.first()
         val full = lobby.copy(me = 0, host = 0, members = (0 until 8).map { member.copy(id = it, name = "사람 $it") })
-        compose.setContent { LobbyScreen(full, busy = false, onStart = {}, onLeave = {}) }
+        compose.setContent { LobbyScreen(full, busy = false, onStart = {}, onLeave = {}, onAddBot = {}) }
         compose.onNodeWithTag("memberCount").assertTextEquals(context.getString(R.string.group_count_full, 8))
         compose.onNode(hasAnyAncestor(hasTestTag("bubble")) and hasText(context.getString(R.string.group_lobby_title_host)), useUnmergedTree = true).assertExists()
         compose.onNodeWithText(context.getString(R.string.group_waiting_friends)).assertDoesNotExist()
+        compose.onNodeWithTag("addBot").assertDoesNotExist()
         compose.onNodeWithTag("share").assertIsDisplayed()
     }
 
