@@ -17,4 +17,10 @@ object AppContainer {
 
     /** Whether the app draws NAVER maps: not without a client ID, and UI tests turn them off so they never wait for one. */
     var maps: Boolean = BuildConfig.HAS_NAVER_MAP_KEY
+
+    /**
+     * Whether resetting the app gives up location and restarts it (Android 13+); UI tests turn it
+     * off, since the restart would end the test process with the app's.
+     */
+    var resetGivesUpLocation: Boolean = true
 }

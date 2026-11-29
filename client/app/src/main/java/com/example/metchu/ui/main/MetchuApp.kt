@@ -47,6 +47,7 @@ import com.example.metchu.data.model.RoomState
 import com.example.metchu.data.model.SessionState
 import com.example.metchu.data.model.Step
 import com.example.metchu.data.repository.AllergyStore
+import com.example.metchu.data.repository.AppContainer
 import com.example.metchu.data.repository.PlaceStore
 import com.example.metchu.data.repository.Price
 import com.example.metchu.data.repository.SettingsStore
@@ -285,7 +286,7 @@ fun MetchuApp(
         setup = settings.setup
         settingsPage = null
         entry = Entry.HOME
-        context.giveUpLocation()
+        if (AppContainer.resetGivesUpLocation) context.giveUpLocation()
     }
 
     // The launch splash shows once, over the first screen, which it uncovers as it fades.
