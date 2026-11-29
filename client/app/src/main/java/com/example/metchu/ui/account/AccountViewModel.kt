@@ -86,21 +86,19 @@ class AccountViewModel(
 
     fun logIn(username: String, password: String) {
         if (username.isBlank() || password.isEmpty()) return fail(R.string.account_error_empty)
-        telemetry.feature(Feature.ACCOUNT_LOG_IN)
-        request { repository.logIn(username.trim(), password) }
+        request(Feature.ACCOUNT_LOG_IN) { repository.logIn(username.trim(), password) }
     }
 
     fun signUp(username: String, password: String, confirmation: String) {
         if (username.isBlank() || password.isEmpty()) return fail(R.string.account_error_empty)
         if (password != confirmation) return fail(R.string.account_error_mismatch)
-        telemetry.feature(Feature.ACCOUNT_SIGN_UP)
-        request { repository.signUp(username.trim(), password) }
+        request(Feature.ACCOUNT_SIGN_UP) { repository.signUp(username.trim(), password) }
     }
 
     /** [idToken] asks Google for a token; null means the user closed the picker. */
-    fun google(idToken: suspend () -> String?) {
-        telemetry.feature(Feature.ACCOUNT_GOOGLE)
-        request { idToken()?.let { repository.google(it) } }
+    fun google(idToken: suspend () -> String?) = request {
+        // Counted once Google gave a token: closing the picker is not a use.
+        idToken()?.let { telemetry.feature(Feature.ACCOUNT_GOOGLE); repository.google(it) }
     }
 
     fun linkGoogle(idToken: suspend () -> String?) = request { idToken()?.let { repository.linkGoogle(it) } }
@@ -272,8 +270,10 @@ class AccountViewModel(
     }
 
     /** Runs [call]; a non-null result is the account now signed in. */
-    private fun request(call: suspend () -> Account?) {
+    /** [feature] is counted once the request goes out: not for a tap while one is on its way. */
+    private fun request(feature: String? = null, call: suspend () -> Account?) {
         if (_busy.value == true) return
+        feature?.let { telemetry.feature(it) }
         viewModelScope.launch {
             _busy.value = true
             _error.value = null

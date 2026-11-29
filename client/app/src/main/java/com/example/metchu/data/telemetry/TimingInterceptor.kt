@@ -6,21 +6,22 @@ import okhttp3.Response
 
 /**
  * Times each request for [telemetry], the response time: from sending it to the reply's headers,
- * with the reply's code and both bodies' sizes. A request that gets no reply is finished
- * without a code and its exception goes on. The URL is reported by [metricUrl].
+ * with the reply's code and both bodies' sizes (-1 when unknown). A request that gets no reply is
+ * finished without a code and its exception goes on; one the app cancelled itself (a poll it no
+ * longer needs, a room it left) is not reported. The URL is reported by [metricUrl].
  */
 class TimingInterceptor(private val telemetry: () -> Telemetry = { AppTelemetry.current }) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val timed = telemetry().request(request.method, metricUrl(request.url))
-        val sent = request.body?.contentLength()?.coerceAtLeast(0) ?: 0
+        val sent = request.body?.contentLength() ?: 0
         val response = try {
             chain.proceed(request)
         } catch (e: Exception) {
-            timed.finish(null, sent, 0)
+            if (!chain.call().isCanceled()) timed.finish(null, sent, -1)
             throw e
         }
-        timed.finish(response.code, sent, response.body?.contentLength()?.coerceAtLeast(0) ?: 0)
+        timed.finish(response.code, sent, response.body?.contentLength() ?: -1)
         return response
     }
 }

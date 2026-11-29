@@ -43,13 +43,14 @@ class FirebaseTelemetry private constructor(context: Context) : Telemetry {
                 return@Request
             }
             metric.setHttpResponseCode(code)
-            metric.setRequestPayloadSize(requestBytes)
-            metric.setResponsePayloadSize(responseBytes)
+            // An unknown size is left out rather than counted as 0.
+            if (requestBytes >= 0) metric.setRequestPayloadSize(requestBytes)
+            if (responseBytes >= 0) metric.setResponsePayloadSize(responseBytes)
             metric.stop()
         }
     }
 
-    override fun error(error: Throwable) = crashlytics.recordException(error)
+    override fun error(error: Throwable) = crashlytics.recordException(ReportedError(error))
 
     companion object {
         /** Analytics keeps at most 100 characters of a parameter's value. */
