@@ -67,8 +67,11 @@ import com.example.metchu.ui.common.BoxShape
 import com.example.metchu.ui.common.ChuriStage
 import com.example.metchu.ui.common.ChuriStaged
 import com.example.metchu.ui.common.Motion
+import com.example.metchu.ui.common.askOrOpenSettings
 import com.example.metchu.ui.common.followSystemLanguage
+import com.example.metchu.ui.common.giveUpLocation
 import com.example.metchu.ui.common.keptWhileLeaving
+import com.example.metchu.ui.common.rememberLocationPermission
 import com.example.metchu.ui.common.shownLanguage
 import com.example.metchu.ui.group.CreateRoomScreen
 import com.example.metchu.ui.group.DecideScreen
@@ -93,6 +96,8 @@ import com.example.metchu.ui.setup.AllergyPickScreen
 import com.example.metchu.ui.setup.GreetingScreen
 import com.example.metchu.ui.setup.LanguageScreen
 import com.example.metchu.ui.setup.LanguageSetScreen
+import com.example.metchu.ui.setup.LocationAskScreen
+import com.example.metchu.ui.setup.LocationSetScreen
 import com.example.metchu.ui.setup.ReadyScreen
 import com.example.metchu.ui.start.Entry
 import com.example.metchu.ui.start.FilterScreen
@@ -111,13 +116,13 @@ import kotlinx.coroutines.flow.first
  * In a group room: the room's stage, ahead of everything else.
  */
 internal enum class Screen {
-    GREETING, LANGUAGE, LANGUAGE_SET, ALLERGIES, READY, HOME, FILTER, NAME, CREATE, JOIN, SETTINGS,
+    GREETING, LANGUAGE, LANGUAGE_SET, ALLERGIES, MY_LOCATION, MY_LOCATION_SET, READY, HOME, FILTER, NAME, CREATE, JOIN, SETTINGS,
     QUESTION, RESULT, UNAVAILABLE, LOBBY, GROUP_QUESTION, GROUP_RESULT, GROUP_NONE, GROUP_DECIDED
 }
 
 /** The screens before a session: each fades quickly into the next. */
 private val QuickScreens = setOf(
-    Screen.GREETING, Screen.LANGUAGE, Screen.LANGUAGE_SET, Screen.ALLERGIES, Screen.READY, Screen.HOME, Screen.FILTER, Screen.NAME, Screen.CREATE,
+    Screen.GREETING, Screen.LANGUAGE, Screen.LANGUAGE_SET, Screen.ALLERGIES, Screen.MY_LOCATION, Screen.MY_LOCATION_SET, Screen.READY, Screen.HOME, Screen.FILTER, Screen.NAME, Screen.CREATE,
     Screen.JOIN, Screen.SETTINGS
 )
 
@@ -157,6 +162,8 @@ private fun soloScreenOf(session: SessionState?, setup: Setup, settingsOpen: Boo
         setup == Setup.LANGUAGE -> Screen.LANGUAGE
         setup == Setup.LANGUAGE_SET -> Screen.LANGUAGE_SET
         setup == Setup.ALLERGIES -> Screen.ALLERGIES
+        setup == Setup.MY_LOCATION -> Screen.MY_LOCATION
+        setup == Setup.MY_LOCATION_SET -> Screen.MY_LOCATION_SET
         setup == Setup.READY -> Screen.READY
         settingsOpen -> Screen.SETTINGS
         else -> when (entry) {
@@ -261,12 +268,14 @@ fun MetchuApp(
     else screenOf(session, room, room?.code == roomRevealed, room?.code == announced, setup, settingsPage != null, entry, revealed)
     // Home from a session's screen; Back from its first step goes to the filter it started from.
     val goHome = { entry = Entry.HOME; viewModel.startOver() }
-    // Back to the first launch, signed in as before.
+    val context = LocalContext.current
     // Whether home's map has drawn, which the launch splash waits for.
     var mapLoaded by remember { mutableStateOf(false) }
+    // Back to the first launch, signed in as before; where Android allows it, without location,
+    // which takes a fresh start of the app.
     val resetApp = {
         settings.clear()
-        allergyStore.allergies = emptyList()
+        allergyStore.clear()
         followSystemLanguage()
         allergies = emptyList()
         engine = settings.engine
@@ -276,6 +285,7 @@ fun MetchuApp(
         setup = settings.setup
         settingsPage = null
         entry = Entry.HOME
+        context.giveUpLocation()
     }
 
     // The launch splash shows once, over the first screen, which it uncovers as it fades.
@@ -313,6 +323,11 @@ fun MetchuApp(
                 Screen.LANGUAGE_SET -> SetupStep(Setup.LANGUAGE_SET, advance) { back, next -> LanguageSetScreen(back, next) }
                 Screen.ALLERGIES -> SetupStep(Setup.ALLERGIES, advance) { back, next ->
                     AllergyPickScreen(allergies, { allergies = it; allergyStore.allergies = it }, back, next)
+                }
+                Screen.MY_LOCATION -> SetupStep(Setup.MY_LOCATION, advance) { back, next -> LocationAskScreen(back, next) }
+                Screen.MY_LOCATION_SET -> SetupStep(Setup.MY_LOCATION_SET, advance) { back, next ->
+                    val location = rememberLocationPermission()
+                    LocationSetScreen(location.granted, { location.askOrOpenSettings(context) }, back, next)
                 }
                 Screen.READY -> SetupStep(Setup.READY, advance) { back, next -> ReadyScreen(back, next) }
                 Screen.HOME -> HomeScreen(
