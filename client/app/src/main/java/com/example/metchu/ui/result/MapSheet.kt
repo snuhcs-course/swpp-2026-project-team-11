@@ -128,7 +128,9 @@ data class MapPlace(val id: String, val name: String, val point: Point)
  * The map of [places] ([selected] in yellow; [focus] counts taps that bring it back to the
  * middle) under [bar], which gets whether its bottom line shows, and the sheet over it: [list]
  * while it is up, [peek] once folded. The sheet rests at half the screen, up under the bar, or
- * down to [peek]; its list starts [listTop] down and scrolls at every stop but the lowest.
+ * down to [peek]; its list scrolls at every stop but the lowest. The first line of the list and
+ * of [peek] stand [contentTop] below the sheet's top at every stop, so folding only hides what is
+ * under it: the list starts that far down less [rowInset], the space its first row keeps above its first line.
  * [overlay] goes over everything but the bar, such as the yellow +, with white fading in under it.
  *
  * It enters with the sheet sliding up a moment after the map; [leaving] (the screen is on its way
@@ -143,7 +145,8 @@ internal fun MapSheetScreen(
     bar: @Composable (divider: Boolean) -> Unit,
     peek: @Composable () -> Unit,
     leaving: Boolean = false,
-    listTop: Dp = 16.dp,
+    contentTop: Dp = 24.dp,
+    rowInset: Dp = 16.dp,
     overlay: @Composable BoxScope.() -> Unit = {},
     list: @Composable () -> Unit
 ) {
@@ -200,7 +203,8 @@ internal fun MapSheetScreen(
             height = height,
             stops = stops,
             stop = stop,
-            listTop = listTop,
+            contentTop = contentTop,
+            rowInset = rowInset,
             onTap = { settle(tappedStop(stop)) },
             onDrag = drag,
             onRelease = release,
@@ -322,7 +326,8 @@ private fun Sheet(
     height: Float,
     stops: SheetStops,
     stop: SheetStop,
-    listTop: Dp,
+    contentTop: Dp,
+    rowInset: Dp,
     onTap: () -> Unit,
     onDrag: (Float) -> Unit,
     onRelease: (Float) -> Unit,
@@ -386,13 +391,13 @@ private fun Sheet(
                     .alpha(listIn)
                     .nestedScroll(pull)
                     .verticalScroll(rememberScrollState(), enabled = !folded)
-                    .padding(start = 20.dp, end = 20.dp, top = listTop)
+                    .padding(start = 20.dp, end = 20.dp, top = contentTop - rowInset)
                     .navigationBarsPadding()
                     .padding(bottom = 72.dp)
             ) { list() }
         }
         if (listIn < 1f) {
-            Box(grip.fillMaxSize().padding(start = 20.dp, end = 80.dp, top = 16.dp).alpha(1f - listIn)) { peek() }
+            Box(grip.fillMaxSize().padding(start = 20.dp, end = 80.dp, top = contentTop).alpha(1f - listIn)) { peek() }
         }
         Box(
             grip

@@ -100,7 +100,8 @@ fun GroupResultScreen(
         focus = focus,
         onSelect = { show(it.toInt()) },
         leaving = leaving,
-        listTop = 8.dp,
+        contentTop = 18.dp,
+        rowInset = 12.dp,
         bar = { divider ->
             MapBar(
                 placeName(picks[at].restaurant), divider,
