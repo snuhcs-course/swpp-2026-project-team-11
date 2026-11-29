@@ -711,6 +711,17 @@ class RecommendViewModelTest {
     }
 
     @Test
+    fun aForgottenSessionCannotBeResumed() {
+        startWith(questionAt(0))
+        answerTo(questionAt(1))
+        viewModel.startOver()
+        viewModel.forgetParked()
+        assertEquals(false, viewModel.canResume.value)
+        viewModel.resume()
+        assertNull(viewModel.session.value)
+    }
+
+    @Test
     fun aSessionLeftBeforeAnyAnswerIsNotKept() {
         startWith(questionAt(0))
         viewModel.startOver()
