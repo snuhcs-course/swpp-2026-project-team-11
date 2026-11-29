@@ -184,8 +184,8 @@ cd client && ./gradlew connectedDebugAndroidTest                    # 14 UI test
   accept or reject a proposal, ask for a recommendation now, and undo.
 - **Android app.** Start, settings, question and result screens that follow the
   session. The start screen chooses the meal, one or more areas (campus and the two stations; the
-  app uses no location) and one or more price ranges; settings hold the
-  allergies and the engine.
+  phone's location is only drawn on the result maps and never sent) and one or more price ranges;
+  settings hold the allergies and the engine.
 
 ### Goals of the prototype
 
