@@ -1,5 +1,6 @@
 package com.example.metchu.ui.settings
 
+import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import com.example.metchu.ui.common.openAppSettings
 import com.example.metchu.ui.common.rememberLocationPermission
 import com.example.metchu.ui.common.setLanguage
 import com.example.metchu.ui.common.shownLanguage
+import com.example.metchu.ui.result.MapNotices
 import com.example.metchu.ui.theme.Type
 
 /** The settings' pages (Figma 02-settings); every one but [MAIN] goes back to it, but a saved [PLACE] to its list. */
@@ -39,11 +41,13 @@ enum class SettingsPage { MAIN, LOGIN, ACCOUNT, BOOKMARKS, HISTORY, PLACE, ALLER
 /**
  * The settings: the account (the login page for a guest, [onAccount]), a box of the saved lists,
  * one of the allergies, the location permission and the language (what is picked or allowed on
- * the right), and the developer menu. Each row opens its page with [onPage]; the location row asks for it, or
- * opens the app's system settings once Android will not ask again or to take it back.
+ * the right), NAVER's map notices ([MapNotices], the SDK's own screens) and the developer menu. Each row
+ * opens its page with [onPage]; the location row asks for it, or opens the app's system settings once
+ * Android will not ask again or to take it back.
  */
 @Composable
 fun SettingsScreen(account: Account?, allergies: List<Allergen>, onAccount: () -> Unit, onPage: (SettingsPage) -> Unit, onBack: () -> Unit) {
+    val context = LocalContext.current
     Page(stringResource(R.string.settings), onBack) {
         ListBox {
             ListRow(
@@ -63,7 +67,6 @@ fun SettingsScreen(account: Account?, allergies: List<Allergen>, onAccount: () -
                 value = if (allergies.isEmpty()) stringResource(R.string.allergies_none) else allergies.map { stringResource(it.label) }.joinToString(", "),
                 chevron = true
             ) { onPage(SettingsPage.ALLERGIES) }
-            val context = LocalContext.current
             val location = rememberLocationPermission()
             ListRow(
                 stringResource(R.string.settings_location), Modifier.testTag("settingsLocation"),
@@ -76,6 +79,13 @@ fun SettingsScreen(account: Account?, allergies: List<Allergen>, onAccount: () -
                 value = stringResource(Languages.first { it.first == language }.second),
                 chevron = true, divider = false
             ) { onPage(SettingsPage.LANGUAGE) }
+        }
+        ListBox {
+            MapNotices.forEachIndexed { i, (label, screen) ->
+                ListRow(stringResource(label), Modifier.testTag(screen.simpleName), chevron = true, divider = i < MapNotices.lastIndex) {
+                    context.startActivity(Intent(context, screen))
+                }
+            }
         }
         ListBox {
             ListRow(stringResource(R.string.settings_developer), Modifier.testTag("settingsDeveloper"), chevron = true, divider = false) {

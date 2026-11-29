@@ -100,6 +100,8 @@
     <string name="settings_location">Location permission</string>
     <string name="settings_location_on">Allowed</string>
     <string name="settings_location_off">Not allowed</string>
+    <string name="settings_map_legal">NAVER Map legal notice</string>
+    <string name="settings_map_licences">Open source licences</string>
     <string name="settings_developer">Developer menu</string>
     <string name="settings_credits">Team 11 · 구본재, 김신서, 이민규, 이승호</string>
     <string name="dev_reset">Reset the app</string>
