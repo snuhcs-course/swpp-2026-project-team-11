@@ -50,6 +50,7 @@ import com.example.metchu.ui.result.PlaceActions
 import com.example.metchu.ui.result.PlaceHeader
 import com.example.metchu.ui.result.Point
 import com.example.metchu.ui.result.RowToggle
+import com.example.metchu.ui.result.placeAddress
 import com.example.metchu.ui.result.placeName
 import com.example.metchu.ui.result.priceText
 import com.example.metchu.ui.theme.Palette
@@ -150,9 +151,9 @@ fun GroupResultScreen(
 
 /**
  * A restaurant in the sheet: its name, its pin (yellow when shown on the map), the chevron that
- * opens it, its address when known and, until the host decides, the votes. Open, it shows each
- * member's dish there in a box, then All menus (the restaurant's dishes, the ones suggested to
- * the room in yellow), directions and the map app.
+ * opens it, its address (the campus's for a cafeteria) and, until the host decides, the votes.
+ * Open, it shows each member's dish there in a box, then All menus (the restaurant's dishes, the
+ * ones suggested to the room in yellow), directions and the map app.
  */
 @Composable
 private fun PickRow(
@@ -170,7 +171,7 @@ private fun PickRow(
     val decided = room.decided != null
     val name = placeName(pick.restaurant)
     Column(Modifier.fillMaxWidth().testTag("pick_$index")) {
-        PlaceHeader(name, on, listOfNotNull(pick.address), onToggle, Modifier.padding(top = 12.dp), expanded = open.takeUnless { decided }) {
+        PlaceHeader(name, on, listOf(placeAddress(pick.address)), onToggle, Modifier.padding(top = 12.dp), expanded = open.takeUnless { decided }) {
             if (!decided) {
                 RowToggle(pick.voted, if (pick.voted) ThinIcons.HeartFilled else ThinIcons.Heart, stringResource(R.string.group_agree_action), onVote, Modifier.testTag("agree_$index")) {
                     val color = fadingColor(if (pick.voted) Palette.Accent else Palette.TextSecondary)

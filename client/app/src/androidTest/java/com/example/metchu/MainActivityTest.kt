@@ -750,7 +750,7 @@ class MainActivityTest {
     }
 
     @Test
-    fun theChosenRestaurantHasTheYellowPinAndItsAddressShowsWhenKnown() {
+    fun theChosenRestaurantHasTheYellowPinAndACafeteriaShowsTheCampusAddress() {
         val food = guess.step.food!!
         val cafeteria = food.offers.single()
         val station = cafeteria.copy(restaurant = "홍콩반점 낙성대점", lat = 37.4769, lng = 126.9637, address = "서울 관악구 낙성대역길 8")
@@ -763,7 +763,8 @@ class MainActivityTest {
         pin(true, station.restaurant).assertExists()
         pin(false, cafeteria.restaurant).assertExists()
         compose.onNodeWithText("서울 관악구 낙성대역길 8").assertIsDisplayed()
-        compose.onAllNodesWithText("서울", substring = true).assertCountEquals(1)
+        compose.onNodeWithText("서울 관악구 관악로 1").assertExists()
+        compose.onAllNodesWithText("서울", substring = true).assertCountEquals(2)
         compose.onAllNodes(hasTestTag("placeName"), useUnmergedTree = true)[1].performClick()
         pin(false, station.restaurant).assertExists()
         pin(true, cafeteria.restaurant).assertExists()
