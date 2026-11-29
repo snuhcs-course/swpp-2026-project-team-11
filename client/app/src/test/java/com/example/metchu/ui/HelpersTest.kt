@@ -12,8 +12,9 @@ import com.example.metchu.ui.result.Point
 import com.example.metchu.ui.result.cafeteriaList
 import com.example.metchu.ui.result.directionsLinks
 import com.example.metchu.ui.result.openFirst
-import com.example.metchu.ui.start.HomeCenter
+import com.example.metchu.ui.start.CampusCenter
 import com.example.metchu.ui.start.Meal
+import com.example.metchu.ui.start.homeCenter
 import com.example.metchu.ui.start.startBlocker
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -99,8 +100,12 @@ class AreaTest {
     }
 
     @Test
-    fun theHomeMapCentersOnSnuStation() {
-        assertEquals(Point(37.481247, 126.952739), HomeCenter)
+    fun theHomeMapCentresOnThePhoneWhenAllowedAndFixedElseOnTheAdministrationBuilding() {
+        val phone = Point(37.4769, 126.9637)
+        assertEquals(phone, homeCenter(allowed = true, fix = phone))
+        assertEquals(Point(37.4600, 126.9520), homeCenter(allowed = true, fix = null))
+        assertEquals(CampusCenter, homeCenter(allowed = false, fix = phone))
+        assertEquals(CampusCenter, homeCenter(allowed = false, fix = null))
     }
 }
 
