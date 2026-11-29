@@ -3,6 +3,7 @@ package com.example.metchu.data
 import com.example.metchu.data.model.Engine
 import com.example.metchu.data.repository.Setup
 import com.example.metchu.data.repository.engineAvailable
+import com.example.metchu.data.repository.setupStep
 import com.example.metchu.data.repository.storedSetup
 import com.example.metchu.data.repository.Area
 import com.example.metchu.data.repository.Price
@@ -43,6 +44,16 @@ class SettingsStoreTest {
         assertEquals(Setup.MY_LOCATION, storedSetup("ACCOUNT"))
         assertEquals(Setup.MY_LOCATION, storedSetup("LOCATION"))
         for (step in Setup.entries) assertEquals(step, storedSetup(step.name))
+    }
+
+    @Test
+    fun withLocationAllowedTheAskIsPassedOverBothWays() {
+        assertEquals(Setup.MY_LOCATION_SET, setupStep(Setup.MY_LOCATION, Setup.LANGUAGE_SET, locationAllowed = true))
+        assertEquals(Setup.LANGUAGE_SET, setupStep(Setup.MY_LOCATION, Setup.MY_LOCATION_SET, locationAllowed = true))
+        assertEquals(Setup.MY_LOCATION_SET, setupStep(Setup.MY_LOCATION, Setup.GREETING, locationAllowed = true))
+        assertEquals(Setup.MY_LOCATION, setupStep(Setup.MY_LOCATION, Setup.LANGUAGE_SET, locationAllowed = false))
+        assertEquals(Setup.MY_LOCATION, setupStep(Setup.MY_LOCATION, Setup.MY_LOCATION_SET, locationAllowed = false))
+        for (step in Setup.entries - Setup.MY_LOCATION) assertEquals(step, setupStep(step, Setup.LANGUAGE_SET, locationAllowed = true))
     }
 
     @Test

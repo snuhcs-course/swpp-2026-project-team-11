@@ -1,9 +1,7 @@
 package com.example.metchu.data.location
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LocationAnswerTest {
@@ -23,13 +21,6 @@ class LocationAnswerTest {
     fun noRationaleAfterAnEarlierRefusalIsBlocked() {
         assertEquals(LocationAnswer.BLOCKED, locationAnswer(granted = false, rationaleBefore = true, rationaleAfter = false, refusedBefore = true))
         assertEquals(LocationAnswer.BLOCKED, locationAnswer(granted = false, rationaleBefore = false, rationaleAfter = false, refusedBefore = true))
-    }
-
-    @Test
-    fun onlyAndroid13AndLaterLetTheAppGiveUpLocation() {
-        assertFalse(canGiveUpPermissions(32))
-        assertTrue(canGiveUpPermissions(33))
-        assertTrue(canGiveUpPermissions(36))
     }
 
     @Test

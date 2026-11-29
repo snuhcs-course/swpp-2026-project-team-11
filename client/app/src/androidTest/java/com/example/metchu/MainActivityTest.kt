@@ -34,11 +34,13 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.metchu.data.location.LOCATION_PERMISSIONS
+import com.example.metchu.data.location.hasLocationPermission
 import com.example.metchu.data.model.Allergen
 import com.example.metchu.data.model.Engine
 import com.example.metchu.data.model.Reason
@@ -87,6 +89,7 @@ class MainActivityTest {
     private val roomApi = FakeRoomApi()
     private lateinit var scenario: ActivityScenario<MainActivity>
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private var settingsOpened = 0
 
     private val question = Fixtures.state("question")
     private val guess = Fixtures.state("guess_food")
@@ -101,8 +104,8 @@ class MainActivityTest {
         AppContainer.authRepository = AuthRepository(MemoryAccountStore(), authApi)
         // The app draws no NAVER map, so nothing waits for one to load.
         AppContainer.maps = false
-        // Location may be allowed by an earlier test; giving it up would restart the app under the test.
-        AppContainer.resetGivesUpLocation = false
+        // Location may be allowed by an earlier test; a reset then counts the settings page it would open.
+        AppContainer.openAppSettings = { settingsOpened++ }
         clearPrefs()
         SettingsStore(context).setup = Setup.DONE
         scenario = ActivityScenario.launch(MainActivity::class.java)
@@ -278,13 +281,24 @@ class MainActivityTest {
         compose.onNodeWithText("Let’s talk in English!").assertIsDisplayed()
     }
 
-    /** On to the allergies: past the language's confirmation and the location step (Not now, then Churi's answer). */
+    /**
+     * On to the allergies: past the language's confirmation and the location step (Not now, then
+     * Churi's answer; with location allowed by an earlier test, only Churi's yes).
+     */
     private fun pickEnglishFirst() {
         pickEnglish()
+        if (!context.hasLocationPermission()) {
+            next()
+            compose.onNodeWithTag("allowLocation").assertExists()
+        }
         next()
-        compose.onNodeWithTag("allowLocation").assertExists()
         next()
-        next()
+    }
+
+    /** The user leaves the app, as for its settings page, and comes back to it. */
+    private fun comeBack() {
+        scenario.moveToState(Lifecycle.State.STARTED)
+        scenario.moveToState(Lifecycle.State.RESUMED)
     }
 
     private fun type(tag: String, text: String) = compose.onNodeWithTag(tag).performTextInput(text)
@@ -306,15 +320,39 @@ class MainActivityTest {
     }
 
     @Test
-    fun withLocationAllowedTheLocationStepGoesOnToChurisYes() {
+    fun withLocationAllowedAlreadyTheLocationStepIsChurisYesBothWays() {
         allowLocation()
         pickEnglish()
         next()
-        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("allowLocation") and isEnabled()).fetchSemanticsNodes().size == 1 }
-        tap("allowLocation")
         compose.waitUntil(5_000) { compose.onAllNodesWithText(text(R.string.intro_location_granted)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(text(R.string.intro_location)).assertDoesNotExist()
+        compose.onNodeWithTag("allowLocation").assertDoesNotExist()
         next()
         compose.waitUntil(5_000) { compose.onAllNodesWithText(text(R.string.intro_allergies)).fetchSemanticsNodes().isNotEmpty() }
+        Espresso.pressBack()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(text(R.string.intro_location_granted)).fetchSemanticsNodes().isNotEmpty() }
+        Espresso.pressBack()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Let’s talk in English!").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun withLocationAllowedResettingOpensTheSettingsPageAndResetsOnTheWayBack() {
+        allowLocation()
+        AllergyStore(context).allergies = listOf(Allergen.MILK)
+        relaunch()
+        tap("settings")
+        tap("settingsDeveloper")
+        tap("resetApp")
+        assertEquals(1, settingsOpened)
+        compose.onNodeWithTag("resetApp").assertIsDisplayed()
+        assertEquals(Setup.DONE, SettingsStore(context).setup)
+        assertEquals(listOf(Allergen.MILK), AllergyStore(context).allergies)
+        comeBack()
+        compose.onNodeWithText(text(R.string.intro_start)).assertIsDisplayed()
+        assertEquals(Setup.GREETING, SettingsStore(context).setup)
+        assertEquals(emptyList<Allergen>(), AllergyStore(context).allergies)
+        comeBack()
+        assertEquals(1, settingsOpened)
     }
 
     @Test
@@ -441,6 +479,8 @@ class MainActivityTest {
         logIn()
         tap("settingsDeveloper")
         tap("resetApp")
+        // With location allowed by an earlier test, the reset waits for the return from the settings page.
+        if (context.hasLocationPermission()) comeBack()
         compose.onNodeWithText(text(R.string.intro_start)).assertIsDisplayed()
         assertEquals(Setup.GREETING, SettingsStore(context).setup)
         assertEquals(Engine.RL, SettingsStore(context).engine)
