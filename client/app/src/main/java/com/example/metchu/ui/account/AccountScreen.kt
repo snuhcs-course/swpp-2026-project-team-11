@@ -1,7 +1,6 @@
 package com.example.metchu.ui.account
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,8 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.example.metchu.R
@@ -31,6 +28,7 @@ import com.example.metchu.ui.common.ListRow
 import com.example.metchu.ui.common.MetchuButton
 import com.example.metchu.ui.common.Page
 import com.example.metchu.ui.common.TextFieldRow
+import com.example.metchu.ui.common.TextLink
 import com.example.metchu.ui.theme.Palette
 import com.example.metchu.ui.theme.Type
 
@@ -85,11 +83,9 @@ fun LoginScreen(
         }
         Row(Modifier.fillMaxWidth().padding(top = 9.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
             Text(stringResource(if (signUp) R.string.account_have_one else R.string.account_have_none), style = Type.Caption)
-            Text(
+            TextLink(
                 stringResource(if (signUp) R.string.account_log_in else R.string.account_sign_up),
-                Modifier.clickable(role = Role.Button) { signUp = !signUp; onModeChange() }.testTag("accountSwitch"),
-                style = Type.Caption.copy(textDecoration = TextDecoration.Underline),
-                color = Palette.Text
+                { signUp = !signUp; onModeChange() }, Modifier.testTag("accountSwitch"), Palette.Text
             )
         }
     }

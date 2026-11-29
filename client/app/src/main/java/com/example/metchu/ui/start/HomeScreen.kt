@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -46,16 +47,18 @@ import com.example.metchu.data.repository.Price
 import com.example.metchu.ui.common.ButtonKind
 import com.example.metchu.ui.common.Capsule
 import com.example.metchu.ui.common.ChoiceRow
+import com.example.metchu.ui.common.Fading
 import com.example.metchu.ui.common.ChuriSpot
 import com.example.metchu.ui.common.ChuriLayout
 import com.example.metchu.ui.common.ChuriScreen
 import com.example.metchu.ui.common.ListBox
 import com.example.metchu.ui.common.MetchuButton
 import com.example.metchu.ui.common.NavButton
-import com.example.metchu.ui.common.SmallButton
+import com.example.metchu.ui.common.TextLink
 import com.example.metchu.ui.common.ThinIcons
 import com.example.metchu.ui.common.TopBar
 import com.example.metchu.ui.common.Wordmark
+import com.example.metchu.ui.common.lastNonNull
 import com.example.metchu.ui.common.rememberMotion
 import com.example.metchu.ui.common.screenSettled
 import com.example.metchu.ui.result.Point
@@ -100,7 +103,7 @@ fun startBlocker(areas: Set<Area>, prices: Set<Price>): Int? = when {
  * Home: the name and what the app does, Churi on a round map of where the user last looked
  * ([areas]), and the three ways on: a meal for one ([onFind]), a new room ([onCreate]) or
  * someone else's ([onJoin]). The gear opens the settings; [onResume], when a session was left
- * for home, takes it up again from the top left. [onMapLoaded] once the map has drawn; with
+ * for home, takes it up again from a link over the buttons. [onMapLoaded] once the map has drawn; with
  * [reveal], the map then opens out from its centre once the screen has come in, and [onRevealed].
  */
 @Composable
@@ -117,12 +120,7 @@ fun HomeScreen(
 ) {
     var mapLoaded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(Palette.Surface)) {
-        TopBar(
-            start = onResume?.let { resume ->
-                { SmallButton(stringResource(R.string.resume), resume, Modifier.padding(start = 8.dp, top = 7.dp).testTag("resume")) }
-            },
-            end = { NavButton(ThinIcons.Settings, stringResource(R.string.settings), onSettings, Modifier.testTag("settings")) }
-        )
+        TopBar(end = { NavButton(ThinIcons.Settings, stringResource(R.string.settings), onSettings, Modifier.testTag("settings")) })
         Image(Wordmark, stringResource(R.string.app_name), Modifier.padding(start = 20.dp, top = 4.dp))
         Text(
             stringResource(R.string.home_tagline), Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
@@ -148,6 +146,10 @@ fun HomeScreen(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            val resume = lastNonNull(onResume)
+            Fading(onResume != null, Modifier.align(Alignment.CenterHorizontally)) {
+                if (resume != null) TextLink(stringResource(R.string.resume), resume, Modifier.testTag("resume"), Palette.Text)
+            }
             MetchuButton(stringResource(R.string.home_find), onFind, Modifier.testTag("findMenu"))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MetchuButton(

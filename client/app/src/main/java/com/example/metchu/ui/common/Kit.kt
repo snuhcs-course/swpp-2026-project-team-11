@@ -1,11 +1,14 @@
 package com.example.metchu.ui.common
 
 import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -76,6 +79,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -105,6 +109,33 @@ val BoxShape = RoundedCornerShape(20.dp)
 @Composable
 fun fadingColor(target: Color, label: String = "color"): Color =
     animateColorAsState(target, tween(COLOR_FADE_MS), label = label).value
+
+/** [content] while [visible], fading in and out over [COLOR_FADE_MS] (at once with animations off). */
+@Composable
+fun Fading(visible: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val spec = tween<Float>(if (rememberMotion()) COLOR_FADE_MS else 0)
+    AnimatedVisibility(visible, modifier, fadeIn(spec), fadeOut(spec)) { content() }
+}
+
+/** [value], or while it is null the last value it had: what something on its way out keeps showing. */
+@Composable
+fun <T : Any> lastNonNull(value: T?): T? {
+    var last by remember { mutableStateOf(value) }
+    if (value != null) last = value
+    return last
+}
+
+/** A small underlined link in 12 sp, grey unless [color] says otherwise, such as "Recommend now". */
+@Composable
+fun TextLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Color.Unspecified) {
+    Text(
+        text,
+        modifier.clickable(role = Role.Button, onClick = onClick),
+        style = Type.Caption.copy(textDecoration = TextDecoration.Underline),
+        color = color,
+        maxLines = 1
+    )
+}
 
 enum class ButtonKind { PRIMARY, SECONDARY }
 
