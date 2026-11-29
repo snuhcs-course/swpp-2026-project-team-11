@@ -271,6 +271,20 @@ or white with a yellow outline and dark text once picked; the small buttons (All
 Directions, Open in maps) look like unpicked capsules. The reveal's timings (`Motion`, `ChuriTiming`)
 come from client/tools/churi-result-sim.html and churi-tuner.html.
 
+Within a screen nothing pops. Toggles change colour over 150 ms (`COLOR_FADE_MS`) and pressed
+controls shrink a little, the star and heart included. Text that changes in place crossfades over
+the same 150 ms: button labels, page titles, a row's value (and it fades out when it goes), the
+bar's title, the folded sheet's line, the vote count, the lobby's member count and the seconds left
+turning into the answer picked. A check, the "Recommend now" link, a star once the bookmarks load
+and home's way back to a session fade in and out (`Fading`); a row's dividers fade too. A box that
+opens under what opened it unfolds down from its top edge, fading in and growing from 96 %, and
+folds back up the same way (`Unfolding`, `Motion.UNFOLD_MS` = 220 ms, the yellow +'s easing): the
+bar's list of dishes or restaurants (its chevron turns up with it; a tap outside, Back or a pick
+folds it), All menus, an open group restaurant, a login or account problem, the sign-up's second
+password field, and a member joining or leaving the lobby. Grey placeholder rows crossfade into
+what they wait for. A typed room code digit pops in, and an answered member's check pops onto
+their chip. With the system's animations off all of this is instant.
+
 An LLM step waits for the LLM, usually a few seconds and at most about 20 (two
 10-second attempts) before the server falls back to a fixed question or a
 random dish. The app's read timeout is 30 seconds; raise it in
