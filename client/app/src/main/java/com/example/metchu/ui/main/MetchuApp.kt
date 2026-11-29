@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.metchu.BuildConfig
 import com.example.metchu.R
 import com.example.metchu.data.auth.GoogleTokenSource
@@ -76,7 +77,6 @@ import com.example.metchu.ui.common.ChuriStaged
 import com.example.metchu.ui.common.Motion
 import com.example.metchu.ui.common.askOrOpenSettings
 import com.example.metchu.ui.common.followSystemLanguage
-import com.example.metchu.ui.common.giveUpLocation
 import com.example.metchu.ui.common.keptWhileLeaving
 import com.example.metchu.ui.common.lastNonNull
 import com.example.metchu.ui.common.rememberLocationPermission
@@ -284,8 +284,7 @@ fun MetchuApp(
     val goHome = { entry = Entry.HOME; viewModel.startOver() }
     // Whether home's map has drawn, which the launch splash waits for.
     var mapLoaded by remember { mutableStateOf(false) }
-    // Back to the first launch, signed in as before; where Android allows it, without location,
-    // which takes a fresh start of the app.
+    // Back to the first launch, signed in as before.
     val resetApp = {
         settings.clear()
         allergyStore.clear()
@@ -298,7 +297,22 @@ fun MetchuApp(
         setup = settings.setup
         settingsPage = null
         entry = Entry.HOME
-        if (AppContainer.resetGivesUpLocation) context.giveUpLocation()
+    }
+    // An app cannot take back its own location permission, so with location allowed the reset first
+    // opens the app's settings page for the user to turn it off, and runs once they come back. Kept
+    // through the process's end, which Android brings about when the permission is taken back.
+    var resetOnReturn by rememberSaveable { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (resetOnReturn) {
+            resetOnReturn = false
+            resetApp()
+        }
+    }
+    val askReset = {
+        if (context.hasLocationPermission()) {
+            resetOnReturn = true
+            AppContainer.openAppSettings(context)
+        } else resetApp()
     }
 
     // The launch splash shows once, over the first screen, which it uncovers as it fades.
@@ -419,7 +433,7 @@ fun MetchuApp(
                         onAllergies = { allergies = it; allergyStore.allergies = it },
                         engine = engine,
                         onEngine = { engine = it; settings.engine = it },
-                        onReset = resetApp
+                        onReset = askReset
                     )
                 }
                 Screen.QUESTION -> if (current != null) {

@@ -21,7 +21,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.metchu.data.location.LOCATION_PERMISSIONS
 import com.example.metchu.data.location.LocationAnswer
-import com.example.metchu.data.location.canGiveUpPermissions
 import com.example.metchu.data.location.hasLocationPermission
 import com.example.metchu.data.location.locationAnswer
 import com.example.metchu.data.repository.SettingsStore
@@ -62,20 +61,6 @@ fun rememberLocationPermission(onAnswer: (LocationAnswer) -> Unit = {}): Locatio
 
 /** Asks for location, or opens the app's settings page once Android will not ask again. */
 fun LocationPermission.askOrOpenSettings(context: Context) = if (blocked) context.openAppSettings() else request()
-
-/**
- * Gives up location where Android allows it ([canGiveUpPermissions]) and starts the app afresh,
- * since Android takes the permission back only once the app's process has ended. Without
- * location, or on Android 12 and older, it does nothing and the permission stays.
- */
-fun Context.giveUpLocation() {
-    if (!hasLocationPermission() || !canGiveUpPermissions()) return
-    revokeSelfPermissionsOnKill(LOCATION_PERMISSIONS.toList())
-    packageManager.getLaunchIntentForPackage(packageName)?.let {
-        startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-    }
-    Runtime.getRuntime().exit(0)
-}
 
 /** The app's page in the system settings, where location can be allowed or taken back. */
 fun Context.openAppSettings() =

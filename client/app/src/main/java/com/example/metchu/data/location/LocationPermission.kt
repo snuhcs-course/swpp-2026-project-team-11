@@ -3,18 +3,12 @@ package com.example.metchu.data.location
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.os.Build
-import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.core.content.ContextCompat
 
 /*
  * The phone's location is only ever drawn on the result maps: it stays on the phone and no
  * request to the server carries it (sessions and rooms take a picked area instead).
  */
-
-/** Whether Android lets the app give up its own permissions ([Context.revokeSelfPermissionsOnKill], Android 13). */
-@ChecksSdkIntAtLeast(api = Build.VERSION_CODES.TIRAMISU)
-fun canGiveUpPermissions(sdk: Int = Build.VERSION.SDK_INT): Boolean = sdk >= Build.VERSION_CODES.TIRAMISU
 
 val LOCATION_PERMISSIONS = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
 
