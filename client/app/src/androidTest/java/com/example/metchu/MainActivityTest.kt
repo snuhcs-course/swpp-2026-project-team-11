@@ -831,6 +831,11 @@ class MainActivityTest {
         toMap()
         tap("home")
         compose.onNodeWithTag("findMenu").assertIsDisplayed()
+        // The way back is a link centred 8 dp over "Find my meal".
+        val link = compose.onNodeWithTag("resume").assertTextEquals(text(R.string.resume)).getBoundsInRoot()
+        val find = compose.onNodeWithTag("findMenu").getBoundsInRoot()
+        assertEquals(8f, (find.top - link.bottom).value, 0.5f)
+        assertEquals((find.left + find.right).value / 2, (link.left + link.right).value / 2, 0.5f)
         tap("resume")
         compose.onNodeWithTag("title").assertIsDisplayed()
         assertEquals(emptyList<String>(), api.calls.toList())
