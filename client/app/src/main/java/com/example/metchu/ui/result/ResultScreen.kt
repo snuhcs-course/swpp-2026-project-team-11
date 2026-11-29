@@ -81,7 +81,9 @@ fun ResultScreen(
 
     val chosen = cafeterias.firstOrNull { it.offer.restaurant == selected } ?: cafeterias.firstOrNull()
     MapSheetScreen(
-        places = cafeterias.distinctBy { it.offer.restaurant }.mapNotNull { c -> c.point?.let { MapPlace(c.offer.restaurant, placeName(c.offer.restaurant), it) } },
+        places = cafeterias.distinctBy { it.offer.restaurant }.mapNotNull { c ->
+            c.point?.let { MapPlace(c.offer.restaurant, placeName(c.offer.restaurant), it, dishLine(c, dish)) }
+        },
         selected = selected,
         focus = focus,
         onSelect = select,

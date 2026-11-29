@@ -92,7 +92,7 @@ fun GroupResultScreen(
     var moreOpen by remember { mutableStateOf(false) }
 
     MapSheetScreen(
-        places = order.mapNotNull { i -> picks[i].point()?.let { MapPlace("$i", placeName(picks[i].restaurant), it) } },
+        places = order.mapNotNull { i -> picks[i].point()?.let { MapPlace("$i", placeName(picks[i].restaurant), it, agreeLine(picks[i], decided)) } },
         selected = "$at",
         focus = focus,
         onSelect = { show(it.toInt()) },
@@ -106,7 +106,7 @@ fun GroupResultScreen(
                 pickLabel = stringResource(R.string.group_pick_list)
             )
         },
-        peek = { PeekRow(placeName(picks[at].restaurant), if (decided) null else stringResource(R.string.group_agree, picks[at].votes)) },
+        peek = { PeekRow(placeName(picks[at].restaurant), agreeLine(picks[at], decided)) },
         overlay = {
             if (moreOpen) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { moreOpen = false } })
             if (room.isHost && !decided) {
@@ -209,6 +209,10 @@ private fun PickRow(
         Box(Modifier.padding(top = 12.dp)) { if (divider) Divider() }
     }
 }
+
+/** A pick's votes until the host decides, as its folded row and its pin say them. */
+@Composable
+private fun agreeLine(pick: RoomPick, decided: Boolean): String? = if (decided) null else stringResource(R.string.group_agree, pick.votes)
 
 private fun RoomPick.point(): Point? = if (lat != null && lng != null) Point(lat, lng) else null
 
