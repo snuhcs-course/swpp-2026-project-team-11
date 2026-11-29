@@ -89,7 +89,7 @@ class GroupViewModel(
 
     /**
      * Like [another], a failed one is not sent again: the bot may have taken a seat already.
-     * A test aid of debug builds, so not counted as a feature use.
+     * A test aid, so not counted as a feature use.
      */
     fun addBot() = act(resend = false) { repository.addBot(it) }
 
