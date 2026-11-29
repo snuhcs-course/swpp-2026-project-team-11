@@ -1,7 +1,10 @@
 package com.example.metchu.data
 
 import com.example.metchu.FakeTelemetry
+import com.example.metchu.data.telemetry.ReportedError
 import com.example.metchu.data.telemetry.TimingInterceptor
+import com.example.metchu.data.telemetry.isUnreadableReply
+import com.google.gson.stream.MalformedJsonException
 import com.example.metchu.data.telemetry.metricUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -13,11 +16,14 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
+import java.io.EOFException
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 /** The response times: what each request reports, and the URL it is reported under. */
 class TimingTest {
@@ -66,6 +72,38 @@ class TimingTest {
         } catch (_: IOException) {
         }
         assertEquals(1, telemetry.requests.size)
-        assertTrue(telemetry.requests.single(), telemetry.requests.single().endsWith(" null 0 0"))
+        assertTrue(telemetry.requests.single(), telemetry.requests.single().endsWith(" null 0 -1"))
+    }
+
+    @Test
+    fun aRequestTheAppCancelsIsNotReported() {
+        server.enqueue(MockResponse().setHeadersDelay(5, TimeUnit.SECONDS))
+        val call = client.newCall(Request.Builder().url(server.url("/api/rooms/0427/")).build())
+        Thread { Thread.sleep(200); call.cancel() }.start()
+        try {
+            call.execute()
+            fail("expected IOException")
+        } catch (_: IOException) {
+        }
+        assertEquals(emptyList<String>(), telemetry.requests.toList())
+    }
+
+    @Test
+    fun aReportedErrorKeepsTheTypesAndStackButNoMessage() {
+        val sentinel = "sentinel-reply-value-4711"
+        val original = IllegalStateException("bad food_id", NumberFormatException("For input string: \"$sentinel\""))
+        val reported = ReportedError(original)
+        assertEquals("java.lang.IllegalStateException <- java.lang.NumberFormatException", reported.message)
+        assertEquals(null, reported.cause)
+        assertEquals(original.stackTrace.toList(), reported.stackTrace.toList())
+        assertFalse(reported.toString().contains(sentinel))
+        assertFalse(reported.stackTraceToString().contains(sentinel))
+    }
+
+    @Test
+    fun onlyAReplyThatCannotBeReadIsUnreadable() {
+        assertTrue(MalformedJsonException("x").isUnreadableReply())
+        assertTrue(EOFException().isUnreadableReply())
+        assertFalse(IOException("offline").isUnreadableReply())
     }
 }
