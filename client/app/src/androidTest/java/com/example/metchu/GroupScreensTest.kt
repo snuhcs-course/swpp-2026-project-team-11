@@ -26,6 +26,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.width
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.metchu.data.model.RoomState
@@ -99,6 +100,17 @@ class GroupScreensTest {
         compose.onNodeWithTag("pickToggle").performClick()
         compose.onAllNodesWithTag("pickRow")[2].performClick()
         title().assertTextEquals("식당 1")
+    }
+
+    @Test
+    fun backFoldsTheBarsListAwayAndStaysInTheRoom() {
+        showResult(found(0, 0, 1))
+
+        compose.onNodeWithTag("pickToggle").performClick()
+        compose.onNodeWithTag("picks").assertIsDisplayed()
+        Espresso.pressBack()
+        compose.onNodeWithTag("picks").assertDoesNotExist()
+        title().assertTextEquals("식당 2")
     }
 
     @Test
@@ -217,6 +229,21 @@ class GroupScreensTest {
         compose.onNodeWithTag("loading", useUnmergedTree = true).assertDoesNotExist()
         val loading = context.getString(R.string.loading)
         compose.onNodeWithTag("startRoom").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, loading))
+    }
+
+    @Test
+    fun whoJoinsComesIntoTheListAndWhoLeavesGoes() {
+        val lobby = Fixtures.room("room_lobby")
+        val first = lobby.members.first()
+        var room by mutableStateOf(lobby.copy(me = first.id, host = first.id, members = listOf(first)))
+        compose.setContent { LobbyScreen(room, busy = false, onStart = {}, onLeave = {}) }
+        val friend = first.copy(id = 99, name = "친구")
+        room = room.copy(members = room.members + friend)
+        compose.onNodeWithTag("member_99").assertIsDisplayed()
+        compose.onNodeWithTag("memberCount").assertTextEquals(context.getString(R.string.group_count, 2))
+        room = room.copy(members = room.members.map { if (it.id == 99) it.copy(left = true) else it })
+        compose.onNodeWithTag("member_99").assertDoesNotExist()
+        compose.onNodeWithTag("memberCount").assertTextEquals(context.getString(R.string.group_count, 1))
     }
 
     @Test

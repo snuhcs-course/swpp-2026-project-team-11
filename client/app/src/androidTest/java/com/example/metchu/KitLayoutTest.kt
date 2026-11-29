@@ -19,6 +19,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
@@ -118,6 +119,19 @@ class KitLayoutTest {
     }
 
     private fun middle(rect: DpRect) = (rect.top.value + rect.bottom.value) / 2
+
+    /** A row's value fades into the next one, and one that goes away is no longer read out. */
+    @Test
+    fun aRowValueThatGoesAwayIsNotReadAnyMore() {
+        var value by mutableStateOf<String?>("지우는 중")
+        compose.setContent { ListRow("기록 지우기", value = value) }
+        value = "지웠어요"
+        compose.onNodeWithText("지웠어요").assertExists()
+        compose.onNodeWithText("지우는 중").assertDoesNotExist()
+        value = null
+        compose.onNodeWithText("지웠어요").assertDoesNotExist()
+        compose.onNodeWithText("기록 지우기").assertExists()
+    }
 
     @Test
     fun aListBoxHoldsItsRowsInsideItsOutline() {
