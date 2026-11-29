@@ -77,7 +77,8 @@ class GroupViewModel(private val repository: RoomRepository) : ViewModel() {
     fun join(account: String?, code: String, name: String?, allergies: List<Allergen>, language: String) =
         enter { repository.join(account, code, name, allergies, language) }
 
-    fun addBot() = act { repository.addBot(it) }
+    /** Like [another], a failed one is not sent again: the bot may have taken a seat already. */
+    fun addBot() = act(resend = false) { repository.addBot(it) }
 
     fun start() = act { repository.start(it) }
 
