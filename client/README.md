@@ -344,7 +344,8 @@ to right; the app no longer offers `unknown` (the frames have no "I'm not sure";
 silent group member still gets it from the server). The scale is drawn by the app for the
 answer IDs the engines share (`AnswerId`); a circle whose ID the server does
 not offer, and every circle while an answer is on its way, is dimmed: its outline and icon
-fade to 30 % while its white stays solid, so the line behind does not show through. Each change of pick gives a firmer tick than before (the 03-session memo
+fade to 30 %, and the line behind them with them in the same colour, while their white stays
+solid, so the line does not show through. Each change of pick gives a firmer tick than before (the 03-session memo
 asked for stronger haptics) and Continue a confirm. An answer sent is dropped if Back
 moved the session meanwhile. The progress bar fills by `1 − 0.72^answers` (at least answers ÷
 `max_questions` when the server caps them), up to 95 %.

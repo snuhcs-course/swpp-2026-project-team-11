@@ -147,7 +147,9 @@ fun AnswerSlider(
                     }
                     .drawBehind {
                         val y = size.height / 2
-                        drawLine(Palette.Divider, Offset(centers.first(), y), Offset(centers.last(), y), 1.dp.toPx())
+                        // Dimmed with the circles' outlines, to the same colour.
+                        val line = Palette.Divider.copy(alpha = if (enabled) 1f else DISABLED_INK)
+                        drawLine(line, Offset(centers.first(), y), Offset(centers.last(), y), 1.dp.toPx())
                     }
             ) {
                 Level.entries.forEachIndexed { index, level ->
@@ -179,7 +181,7 @@ private fun Captions(centers: List<Float>) {
 
 /**
  * One answer at rest: a white circle on the line, an outer one with its icon. Disabled, only its
- * outline and icon fade; the white stays solid so the line does not show through.
+ * outline and icon fade, as the line does; the white stays solid so the line does not show through.
  */
 @Composable
 private fun Circle(level: Level, center: Float, enabled: Boolean, on: Boolean, onPick: () -> Unit) {
