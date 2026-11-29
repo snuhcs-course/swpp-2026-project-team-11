@@ -78,11 +78,7 @@ data class RoomDish(
     @SerializedName("member_id") val memberId: Int,
     val food: Food,
     val fit: String
-) {
-    companion object {
-        const val GREAT = "great"
-    }
-}
+)
 
 /** The reply to creating or joining a room: the member's secret [token] and the room. */
 data class RoomReply(val token: String, val state: RoomState)

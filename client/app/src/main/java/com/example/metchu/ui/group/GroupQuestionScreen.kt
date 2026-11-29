@@ -1,178 +1,214 @@
 package com.example.metchu.ui.group
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import androidx.annotation.StringRes
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.metchu.R
 import com.example.metchu.data.model.RoomMember
+import com.example.metchu.data.model.RoomPick
 import com.example.metchu.data.model.RoomState
-import com.example.metchu.ui.common.ActionCapsule
-import com.example.metchu.ui.common.CircleIconButton
-import com.example.metchu.ui.common.Icons
-import com.example.metchu.ui.common.SheetEasing
-import com.example.metchu.ui.common.Spinner
-import com.example.metchu.ui.common.TopRow
-import com.example.metchu.ui.common.fadeEdges
-import com.example.metchu.ui.main.AnsweredQuestion
-import com.example.metchu.ui.question.AnswerScale
-import com.example.metchu.ui.question.answerColor
-import com.example.metchu.ui.question.answerLabel
-import com.example.metchu.ui.theme.MetchuColors
-import com.example.metchu.ui.theme.MetchuType
-import com.example.metchu.ui.theme.screenBackground
-import kotlinx.coroutines.delay
+import com.example.metchu.ui.common.COLOR_FADE_MS
+import com.example.metchu.ui.common.MetchuButton
+import com.example.metchu.ui.common.NavButton
+import com.example.metchu.ui.common.ThinIcons
+import com.example.metchu.ui.common.TopBar
+import com.example.metchu.ui.common.boldened
+import com.example.metchu.ui.common.endsInConsonant
+import com.example.metchu.ui.common.fadingColor
+import com.example.metchu.ui.question.AnswerLabel
+import com.example.metchu.ui.question.AnswerSlider
+import com.example.metchu.ui.question.LabelStyle
+import com.example.metchu.ui.question.Phase
+import com.example.metchu.ui.question.ProgressHeader
+import com.example.metchu.ui.question.SessionStage
+import com.example.metchu.ui.question.captionFor
+import com.example.metchu.ui.question.phaseText
+import com.example.metchu.ui.question.rememberReveal
+import com.example.metchu.ui.result.placeName
+import com.example.metchu.ui.theme.Palette
+import com.example.metchu.ui.theme.Type
 import kotlin.math.ceil
+import kotlinx.coroutines.delay
 
 /**
- * Everyone's question of this round, under a bar that runs down the round's seconds. The
- * circles across the top show who has answered, never what. An answer is final; after it
- * the bar turns grey and the screen waits for the others. In the last seconds without an
- * answer the bar and the count turn orange, the phone ticks once, and "I'm not sure" is
- * marked: the server answers it for whoever is still silent when the time is up. Only the
- * host can stop early with "Recommend now", once a round is over.
+ * Everyone's question of this round in Churi's bubble (Figma group qna), the members over it
+ * with a check once they have answered (never what), and the seconds left for this phone's
+ * answer under Churi. Continue sends the answer picked, which is final; the screen then waits for
+ * the others. Silence when the time is up counts as "not sure". In the last seconds the phone
+ * ticks once.
+ *
+ * Once the room has found its restaurants the question fades and Churi, surprised, names them
+ * and says why (group result · 안내 1, 2); Continue on that opens the restaurants ([onRevealed]).
+ * There is no going back in a room: home leaves it ([onLeave]).
  */
 @Composable
-fun GroupQuestionScreen(
-    room: RoomState,
-    history: List<AnsweredQuestion>,
-    busy: Boolean,
-    onAnswer: (String) -> Unit,
-    onRecommendNow: () -> Unit,
-    onLeave: () -> Unit
-) {
-    val question = room.question ?: return
-    val present = room.members.filterNot { it.left }
-    val me = present.firstOrNull { it.id == room.me }
-    val others = present.filter { it.id != room.me }
+fun GroupQuestionScreen(room: RoomState, busy: Boolean, onAnswer: (String) -> Unit, onLeave: () -> Unit, onRevealed: () -> Unit) {
+    val picks = room.picks.orEmpty()
+    val found = room.status == RoomState.DONE && picks.isNotEmpty()
+    var question by remember { mutableStateOf(room.question) }
+    room.question?.let { question = it }
+    val asked = question
+    val reveal = rememberReveal(room.code.takeIf { found })
+    val phase = reveal.phase
+    var nods by remember { mutableIntStateOf(0) }
+    var selected by remember(asked?.questionId) { mutableStateOf<String?>(null) }
     val answered = room.myAnswer != null
-    val left = rememberSecondsLeft(question.questionId, room.secondsLeft)
+    val left = rememberSecondsLeft(asked?.questionId, room.secondsLeft)
     val seconds = ceil(left).toInt()
-    val urgent = !answered && seconds in 1..URGENT_SECONDS
-    val number = room.round + 1
 
-    // One firm tick as the last seconds begin, for a phone that is not being looked at.
     val haptics = LocalHapticFeedback.current
-    LaunchedEffect(question.questionId, urgent) { if (urgent) haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
+    val urgent = phase == Phase.ASK && !answered && seconds in 1..URGENT_SECONDS
+    LaunchedEffect(asked?.questionId, urgent) { if (urgent) haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
+    val view = LocalView.current
 
-    Box(Modifier.fillMaxSize().screenBackground()) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            TopRow {
-                AnsweredRow(listOfNotNull(me) + others)
-                CircleIconButton(Icons.Home, stringResource(R.string.group_leave), onLeave, Modifier.testTag("leave"))
-            }
-            TimeBar(left / room.roundSeconds, answered, urgent, seconds)
-
-            Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)) {
-                val list = rememberScrollState()
-                LaunchedEffect(history.size) { list.animateScrollTo(0) }
-                Column(
-                    Modifier
-                        .weight(1f, fill = false)
-                        .fadeEdges(top = list.canScrollForward, bottom = false, edge = 32.dp)
-                        .verticalScroll(list, reverseScrolling = true)
-                        .padding(top = 10.dp)
-                ) {
-                    history.forEach { PastLine(it) }
-                }
-                CaptionRow(
-                    when {
-                        answered -> stringResource(R.string.group_answered_caption, number)
-                        urgent -> stringResource(R.string.group_soon, seconds)
-                        else -> stringResource(R.string.group_ask, number, room.roundSeconds)
-                    },
-                    seconds.takeUnless { answered },
-                    urgent
-                )
-                Text(question.text, Modifier.padding(top = 4.dp).testTag("groupQuestion"), style = MetchuType.Title)
-                Text(
-                    room.myAnswer?.let { stringResource(answerLabel(it)) }.orEmpty(),
-                    Modifier.align(Alignment.End).padding(top = 12.dp).height(39.dp).testTag("myAnswer"),
-                    style = MetchuType.Title,
-                    color = room.myAnswer?.let(::answerColor) ?: MetchuColors.Grey400
-                )
-                val waiting = others.filterNot { it.answered }
-                if (answered && waiting.isNotEmpty()) {
-                    Row(
-                        Modifier.align(Alignment.End).padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Spinner(MetchuColors.Grey600, 14.dp)
-                        Text(
-                            if (waiting.size == 1) stringResource(R.string.group_waiting_one, waiting.single().name, seconds)
-                            else stringResource(R.string.group_waiting_many, waiting.size, seconds),
-                            style = MetchuType.Caption
-                        )
-                    }
-                }
-            }
-
-            AnswerScale(question.questionId, question.options.map { it.id }.toSet(), loading = busy || answered, onPick = onAnswer, onPress = {}, markUnsure = urgent)
-            RoundProgress(room)
-        }
-
-        if (room.isHost && room.round > 0) {
-            ActionCapsule(
-                stringResource(R.string.recommend_now), Icons.FastForward, { if (!busy) onRecommendNow() },
-                filled = false,
-                modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = 16.dp).testTag("recommendNow")
+    val say = when (phase) {
+        Phase.ASK, Phase.HUSH -> AnnotatedString(asked?.text.orEmpty())
+        Phase.NAME -> {
+            val names = newestPicks(picks).map { placeName(it.restaurant) }
+            val caption = stringResource(captionFor(room.meal))
+            boldened(
+                when (names.size) {
+                    1 -> stringResource(R.string.group_intro_one, caption, names[0])
+                    else -> stringResource(orIntro(names[0]), caption, names[0], names[1])
+                },
+                *names.toTypedArray()
             )
         }
+        Phase.REASON -> AnnotatedString(stringResource(reasonFor(newestPicks(picks).first())))
     }
+    var typed by remember(say) { mutableStateOf(false) }
+
+    SessionStage(
+        phase = phase,
+        say = say,
+        surprised = reveal.surprised,
+        nods = nods,
+        onTyped = { typed = true },
+        top = { askAlpha ->
+            TopBar(
+                end = { NavButton(ThinIcons.Home, stringResource(R.string.group_leave), onLeave, Modifier.testTag("leave")) },
+                center = {
+                    val fill = room.round.toFloat() / room.maxRounds
+                    ProgressHeader(
+                        fill,
+                        stringResource(R.string.group_progress, room.round + 1, room.maxRounds, stringResource(phaseText(fill))),
+                        Modifier.alpha(askAlpha)
+                    )
+                }
+            )
+        },
+        above = { MemberChips(room, Modifier.padding(bottom = 16.dp)) },
+        under = {
+            val shown = room.myAnswer ?: selected
+            // The seconds left fade into the answer once one is picked, and back for the next question.
+            Crossfade(shown == null, animationSpec = tween(COLOR_FADE_MS), label = "under") { counting ->
+                if (!counting) AnswerLabel(shown)
+                else Text(
+                    stringResource(R.string.group_answer_within, seconds),
+                    Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("secondsLeft"),
+                    style = LabelStyle, color = Palette.Accent, textAlign = TextAlign.Center
+                )
+            }
+        },
+        controls = {
+            AnswerSlider(
+                asked?.questionId.orEmpty(),
+                asked?.options.orEmpty().map { it.id }.toSet(),
+                room.myAnswer ?: selected,
+                enabled = phase == Phase.ASK && !answered && !busy,
+                onSelect = { selected = it }
+            )
+        },
+        button = {
+            val answer = selected
+            MetchuButton(
+                stringResource(if (answered && phase == Phase.ASK) R.string.group_waiting else R.string.intro_continue),
+                {
+                    when (phase) {
+                        Phase.ASK -> if (answer != null) {
+                            nods++
+                            view.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS)
+                            onAnswer(answer)
+                        }
+                        Phase.NAME -> reveal.phase = Phase.REASON
+                        Phase.REASON -> onRevealed()
+                        Phase.HUSH -> Unit
+                    }
+                },
+                Modifier.testTag("continue"),
+                enabled = typed && when (phase) {
+                    Phase.ASK -> answer != null && !answered && !busy
+                    Phase.HUSH -> false
+                    else -> true
+                },
+                busy = phase == Phase.ASK && busy && !answered
+            )
+        }
+    )
 }
+
+/** The restaurants of the room's latest find, the ones Churi names. */
+internal fun newestPicks(picks: List<RoomPick>): List<RoomPick> {
+    val newest = picks.maxOfOrNull { it.batch } ?: return emptyList()
+    return picks.filter { it.batch == newest }
+}
+
+/** "A이나 B" after a consonant, "A나 B" after a vowel; the same in English. */
+@StringRes
+internal fun orIntro(first: String): Int = if (endsInConsonant(first)) R.string.group_intro_two_consonant else R.string.group_intro_two_vowel
+
+@StringRes
+private fun reasonFor(pick: RoomPick): Int =
+    if (pick.kind == "no_one_unhappy") R.string.group_intro_reason_no_one_unhappy else R.string.group_intro_reason_balanced
 
 /** The seconds left in this round, counted down on the phone between the server's replies. */
 @Composable
-private fun rememberSecondsLeft(questionId: String, fromServer: Double?): Float {
+private fun rememberSecondsLeft(questionId: String?, fromServer: Double?): Float {
     var left by remember { mutableFloatStateOf(fromServer?.toFloat() ?: 0f) }
     LaunchedEffect(questionId, fromServer) {
         left = fromServer?.toFloat() ?: return@LaunchedEffect
@@ -185,121 +221,58 @@ private fun rememberSecondsLeft(questionId: String, fromServer: Double?): Float 
 }
 
 /**
- * The round's time as a bar the width of the screen: dark while it runs, orange in the last
- * seconds, grey once this member has answered and only waits for the others.
+ * The members as initials over Churi's bubble, this phone's member first: rows of four, filled
+ * from the bottom row, each left-aligned in a block the width of a full row. A yellow ring and
+ * check mark those who have answered.
  */
 @Composable
-private fun TimeBar(fraction: Float, answered: Boolean, urgent: Boolean, seconds: Int) {
-    val color by animateColorAsState(
-        when {
-            answered -> MetchuColors.Grey400
-            urgent -> MetchuColors.Primary
-            else -> MetchuColors.Grey800
-        },
-        tween(200), label = "timeColor"
-    )
-    val label = stringResource(R.string.group_time_left, seconds)
-    Box(
-        Modifier
-            .padding(start = 20.dp, end = 20.dp, top = 2.dp)
-            .fillMaxWidth()
-            .height(6.dp)
-            .clip(CircleShape)
-            .background(MetchuColors.Grey300)
-            .semantics { contentDescription = label; progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f) }
-            .testTag("timeBar")
+private fun MemberChips(room: RoomState, modifier: Modifier = Modifier) {
+    val present = room.members.filterNot { it.left }
+    val members = present.filter { it.id == room.me } + present.filter { it.id != room.me }
+    val description = stringResource(R.string.group_answered, members.count { it.answered }, members.size)
+    Column(
+        modifier.width(32.dp * CHIPS_PER_ROW + 8.dp * (CHIPS_PER_ROW - 1)).semantics { contentDescription = description }.testTag("answered"),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f, 1f)).clip(CircleShape).background(color))
-    }
-}
-
-/**
- * The line over the question: what to do, and the seconds left on the right. The row keeps
- * the number's height when there is none, so the question below never moves. In the last
- * seconds the count grows and settles once a second.
- */
-@Composable
-private fun CaptionRow(caption: String, seconds: Int?, urgent: Boolean) {
-    val ink by animateColorAsState(if (urgent) MetchuColors.Primary else MetchuColors.Grey600, tween(200), label = "captionInk")
-    val pulse = remember { Animatable(1f) }
-    LaunchedEffect(seconds, urgent) {
-        if (urgent) {
-            pulse.snapTo(1.25f)
-            pulse.animateTo(1f, tween(350, easing = SheetEasing))
-        } else pulse.snapTo(1f)
-    }
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(26.dp), verticalAlignment = Alignment.Bottom) {
-        Text(
-            caption,
-            Modifier.weight(1f).padding(bottom = 3.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("timeCaption"),
-            style = MetchuType.Caption.copy(fontWeight = FontWeight.SemiBold),
-            color = ink
-        )
-        if (seconds != null) {
-            Text(
-                stringResource(R.string.group_seconds, seconds),
-                Modifier.graphicsLayer {
-                    scaleX = pulse.value
-                    scaleY = pulse.value
-                    transformOrigin = TransformOrigin(1f, 0.7f)
-                }.testTag("secondsLeft"),
-                style = MetchuType.Item.copy(fontSize = 22.sp, lineHeight = 26.sp, fontFeatureSettings = "tnum"),
-                color = if (urgent) MetchuColors.Primary else MetchuColors.Grey900
-            )
+        chipRows(members.size).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { MemberChip(members[it]) } }
         }
     }
 }
 
-/** This phone's member first, then the others; an orange ring and a check once they have answered. */
+/** The rows of chips for [count] members, top first: the first [CHIPS_PER_ROW] go in the bottom row. */
+internal fun chipRows(count: Int): List<List<Int>> = (0 until count).chunked(CHIPS_PER_ROW).reversed()
+
 @Composable
-private fun AnsweredRow(members: List<RoomMember>) {
-    val description = stringResource(R.string.group_answered, members.count { it.answered }, members.size)
-    Row(Modifier.semantics { contentDescription = description }.testTag("answered")) {
-        members.forEachIndexed { i, member ->
-            Box(Modifier.offset(x = (-AvatarOverlap * i))) {
-                Avatar(member, AvatarSize, Modifier.alpha(if (member.answered) 1f else 0.5f), ring = MetchuColors.Primary.takeIf { member.answered })
-                if (member.answered) {
-                    Box(
-                        Modifier.align(Alignment.BottomEnd).size(16.dp).clip(CircleShape).background(MetchuColors.Primary),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Image(Icons.check(3.4f), null, Modifier.size(10.dp), colorFilter = ColorFilter.tint(Color.White))
-                    }
-                }
+private fun MemberChip(member: RoomMember) {
+    Box(Modifier.size(32.dp).testTag("member_${member.id}")) {
+        Box(
+            Modifier
+                .size(32.dp)
+                .clip(CircleShape)
+                .background(Palette.SurfaceSoft)
+                .border(2.dp, fadingColor(if (member.answered) Palette.Accent else Palette.SurfaceSoft), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                member.name.take(1).uppercase(),
+                style = Type.Body.copy(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold),
+                color = Palette.TextSecondary
+            )
+        }
+        val check by animateFloatAsState(if (member.answered) 1f else 0f, tween(COLOR_FADE_MS), label = "answered")
+        if (check > 0f) {
+            Box(
+                Modifier.offset(20.dp, 20.dp).size(14.dp).scale(0.6f + 0.4f * check).alpha(check).clip(CircleShape).background(Palette.Accent),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(ThinIcons.Check, null, Modifier.size(10.dp), colorFilter = ColorFilter.tint(Palette.OnAccent))
             }
         }
     }
 }
 
-/** Eight circles and the home button fit a 360 dp screen. */
-private val AvatarSize = 32.dp
-private val AvatarOverlap = 6.dp
-
-@Composable
-private fun PastLine(past: AnsweredQuestion) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            past.text, Modifier.weight(1f).padding(end = 12.dp),
-            style = MetchuType.Label.copy(fontWeight = MetchuType.Body.fontWeight), color = MetchuColors.Grey600,
-            maxLines = 1, overflow = TextOverflow.Ellipsis
-        )
-        Text(stringResource(answerLabel(past.answerId)), style = MetchuType.Label, color = answerColor(past.answerId))
-    }
-}
-
-/** The rounds so far; the engine may stop before the last one. */
-@Composable
-private fun RoundProgress(room: RoomState) {
-    val fill by animateFloatAsState(room.round.toFloat() / room.maxRounds, tween(450, easing = SheetEasing), label = "rounds")
-    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 90.dp)) {
-        Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(MetchuColors.Grey300)) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(fill).background(MetchuColors.Grey400))
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(stringResource(R.string.group_round, room.round + 1, room.maxRounds), style = MetchuType.Caption)
-    }
-}
-
+private const val CHIPS_PER_ROW = 4
 private const val TICK_MILLIS = 100L
-/** The last seconds of a round, when the clock turns orange and "I'm not sure" is marked. */
+/** The last seconds of a round, when the phone ticks once. */
 private const val URGENT_SECONDS = 5

@@ -4,7 +4,7 @@ import androidx.annotation.StringRes
 import com.example.metchu.R
 import java.util.Calendar
 
-/** The meals the start screen offers, with the server's meal codes. */
+/** The meals the filter offers, with the server's meal codes. */
 enum class Meal(val code: String, @StringRes val label: Int) {
     BREAKFAST("BR", R.string.meal_breakfast),
     LUNCH("LU", R.string.meal_lunch),

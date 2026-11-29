@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- The launcher icon's background; the screens take their colors from ui/theme/Theme.kt. -->
-    <color name="primary">#D2440C</color>
+    <color name="launcher_background">#FFFFFF</color>
 </resources>

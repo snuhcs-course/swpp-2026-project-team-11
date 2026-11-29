@@ -1,91 +1,92 @@
 package com.example.metchu.ui.setup
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.example.metchu.R
 import com.example.metchu.data.model.Allergen
-import com.example.metchu.ui.common.ActionCapsule
-import com.example.metchu.ui.common.CircleIconButton
-import com.example.metchu.ui.common.Icons
+import com.example.metchu.ui.common.ButtonKind
+import com.example.metchu.ui.common.ChuriLayout
+import com.example.metchu.ui.common.ChuriScreen
+import com.example.metchu.ui.common.Divider
+import com.example.metchu.ui.common.fadingAlpha
 import com.example.metchu.ui.common.Languages
-import com.example.metchu.ui.common.PinnedTopRow
-import com.example.metchu.ui.common.TopRowHeight
-import com.example.metchu.ui.settings.AllergenChips
-import com.example.metchu.ui.theme.MetchuColors
-import com.example.metchu.ui.theme.MetchuType
-import com.example.metchu.ui.theme.screenBackground
+import com.example.metchu.ui.common.MetchuButton
+import com.example.metchu.ui.common.setLanguage
+import com.example.metchu.ui.common.shownLanguage
+import com.example.metchu.ui.settings.AllergenGrid
+import com.example.metchu.ui.theme.Palette
+import com.example.metchu.ui.theme.Type
 
-/** The first launch's first step, asked in both languages. A tap picks one and goes on. */
+/*
+ * The first launch (Figma 00-intro): Churi says hello, asks the language, confirms it, asks about allergies,
+ * and sends the user off home. Each step is a full screen.
+ */
+
+/** intro1: Churi says hello in both languages, since none is picked yet. */
 @Composable
-fun LanguageSetupScreen(onPick: (String) -> Unit) {
-    val current = LocalConfiguration.current.locales[0].language
-    Box(Modifier.fillMaxSize().screenBackground()) {
-        Column(Modifier.statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 72.dp)) {
-            Text(stringResource(R.string.setup_language_title), Modifier.padding(bottom = 24.dp), style = MetchuType.Title)
-            Languages.forEach { (tag, name) ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 60.dp)
-                        .clickable(role = Role.Button) { onPick(tag) }
-                        .padding(vertical = 8.dp)
-                        .testTag("language_$tag"),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(stringResource(name), Modifier.weight(1f), style = MetchuType.Item, color = if (tag == current) MetchuColors.Grey900 else MetchuColors.Grey600)
-                    if (tag == current) Image(Icons.Check, null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(MetchuColors.Grey900))
-                }
-            }
-        }
+fun GreetingScreen(onNext: () -> Unit) {
+    ChuriScreen(stringResource(R.string.intro_hello), ChuriLayout.CENTRED) { typed ->
+        MetchuButton(stringResource(R.string.intro_start), onNext, Modifier.testTag("setupNext"), enabled = typed)
     }
 }
 
-/** The second step: the settings' allergy chips, kept at once, and Next. Back returns to the language. */
+/** intro2: a tap switches the app to that language at once; Continue goes on with what is shown. */
 @Composable
-fun AllergySetupScreen(allergies: List<Allergen>, onAllergies: (List<Allergen>) -> Unit, onBack: () -> Unit, onNext: () -> Unit) {
+fun LanguageScreen(onBack: () -> Unit, onNext: () -> Unit) {
+    val current = shownLanguage()
+    ChuriScreen(stringResource(R.string.intro_language), ChuriLayout.CENTRED, onBack = onBack) { typed ->
+        Languages.forEach { (tag, name) ->
+            MetchuButton(
+                stringResource(name), { setLanguage(tag) }, Modifier.testTag("language_$tag"),
+                kind = ButtonKind.SECONDARY, selected = tag == current
+            )
+        }
+        MetchuButton(stringResource(R.string.intro_continue), onNext, Modifier.testTag("setupNext"), enabled = typed)
+    }
+}
+
+/** intro3: Churi says, in the language just picked, that it will speak it. */
+@Composable
+fun LanguageSetScreen(onBack: () -> Unit, onNext: () -> Unit) {
+    ChuriScreen(stringResource(R.string.intro_language_set), ChuriLayout.CENTRED, onBack = onBack) { typed ->
+        MetchuButton(stringResource(R.string.intro_continue), onNext, Modifier.testTag("setupNext"), enabled = typed)
+    }
+}
+
+/** intro4: the allergies, kept at once. The lines above and below the grid show there is more to scroll to. */
+@Composable
+fun AllergyPickScreen(allergies: List<Allergen>, onAllergies: (List<Allergen>) -> Unit, onBack: () -> Unit, onNext: () -> Unit) {
     val scroll = rememberScrollState()
-    Box(Modifier.fillMaxSize().screenBackground()) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(scroll)) {
-            Spacer(Modifier.height(TopRowHeight))
-            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(stringResource(R.string.setup_allergies_title), style = MetchuType.Title)
-                Text(stringResource(R.string.allergies_body), style = MetchuType.Lead)
-                AllergenChips(allergies, onAllergies)
-                Text(stringResource(R.string.allergies_disclaimer), style = MetchuType.Caption.copy(lineHeight = MetchuType.Caption.fontSize * 1.55f))
+    ChuriScreen(
+        stringResource(R.string.intro_allergies), ChuriLayout.PINNED, onBack = onBack,
+        content = {
+            Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = 8.dp)) {
+                AllergenGrid(allergies, onAllergies, Modifier.verticalScroll(scroll).padding(horizontal = 20.dp))
+                Divider(Modifier.align(Alignment.TopCenter).alpha(fadingAlpha(scroll.value > 0)), Palette.LineStrong)
+                Divider(Modifier.align(Alignment.BottomCenter).alpha(fadingAlpha(scroll.canScrollForward)), Palette.LineStrong)
             }
-            Box(Modifier.navigationBarsPadding().height(120.dp))
         }
-        PinnedTopRow(scroll) {
-            CircleIconButton(Icons.Back, stringResource(R.string.back), onBack, Modifier.testTag("back"))
-        }
-        ActionCapsule(
-            stringResource(R.string.setup_next), Icons.Forward, onNext, filled = true,
-            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = 16.dp).testTag("setupNext")
-        )
+    ) { typed ->
+        Text(stringResource(R.string.intro_allergies_note), Modifier.padding(bottom = 8.dp), style = Type.Caption)
+        MetchuButton(stringResource(R.string.intro_continue), onNext, Modifier.testTag("setupNext"), enabled = typed)
+    }
+}
+
+/** intro5: all set, Churi still at the top right as on the allergies; Start opens home. */
+@Composable
+fun ReadyScreen(onBack: () -> Unit, onNext: () -> Unit) {
+    ChuriScreen(stringResource(R.string.intro_ready), ChuriLayout.PINNED, onBack = onBack) { typed ->
+        MetchuButton(stringResource(R.string.intro_start), onNext, Modifier.testTag("setupNext"), enabled = typed)
     }
 }

@@ -1,231 +1,179 @@
 package com.example.metchu.ui.settings
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.background
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.annotation.StringRes
 import com.example.metchu.R
 import com.example.metchu.data.model.Allergen
 import com.example.metchu.data.model.Engine
 import com.example.metchu.data.repository.Account
+import com.example.metchu.data.repository.engineAvailable
+import com.example.metchu.ui.account.Clearing
 import com.example.metchu.ui.account.SavedList
-import com.example.metchu.ui.common.CircleIconButton
-import com.example.metchu.ui.common.Icons
-import com.example.metchu.ui.common.LabelCapsule
-import com.example.metchu.ui.common.NavigationBarFade
-import com.example.metchu.ui.common.PinnedTopRow
-import com.example.metchu.ui.common.TopRowHeight
-import com.example.metchu.ui.common.chipShadow
-import com.example.metchu.ui.theme.MetchuColors
-import com.example.metchu.ui.theme.MetchuType
-import com.example.metchu.ui.theme.screenBackground
+import com.example.metchu.ui.common.CircleToggle
+import com.example.metchu.ui.common.Languages
+import com.example.metchu.ui.common.ListBox
+import com.example.metchu.ui.common.ListRow
+import com.example.metchu.ui.common.Page
+import com.example.metchu.ui.common.setLanguage
+import com.example.metchu.ui.common.shownLanguage
+import com.example.metchu.ui.theme.Type
+
+/** The settings' pages (Figma 02-settings); every one but [MAIN] goes back to it, but a saved [PLACE] to its list. */
+enum class SettingsPage { MAIN, LOGIN, ACCOUNT, BOOKMARKS, HISTORY, PLACE, ALLERGIES, LANGUAGE, DEVELOPER }
 
 /**
- * The account, allergies to avoid and, for development, which engine asks the questions.
- * Every change is kept at once, so there is no save button. A guest opens the account
- * screen with [onAccount]; [onLinkGoogle] is null when this build has no Google client ID.
- * A signed-in user opens the account's bookmarks or history with [onSaved].
+ * The settings: the account (the login page for a guest, [onAccount]), one box of the saved
+ * lists, the allergies and the language (what is picked on the right), and the developer menu.
+ * Each row opens its page with [onPage].
  */
 @Composable
-fun SettingsScreen(
-    account: Account?,
-    accountBusy: Boolean,
-    @StringRes accountError: Int?,
-    allergies: List<Allergen>,
+fun SettingsScreen(account: Account?, allergies: List<Allergen>, onAccount: () -> Unit, onPage: (SettingsPage) -> Unit, onBack: () -> Unit) {
+    Page(stringResource(R.string.settings), onBack) {
+        ListBox {
+            ListRow(
+                account?.user?.username ?: stringResource(R.string.account_guest),
+                Modifier.testTag("account"),
+                detail = stringResource(if (account == null) R.string.account_why else R.string.account_saving),
+                chevron = true, divider = false, onClick = onAccount
+            )
+        }
+        ListBox {
+            ListRow(stringResource(R.string.account_bookmarks), Modifier.testTag("settingsBookmarks"), chevron = true) { onPage(SettingsPage.BOOKMARKS) }
+            ListRow(stringResource(R.string.account_history), Modifier.testTag("settingsHistory"), chevron = true) { onPage(SettingsPage.HISTORY) }
+            ListRow(
+                stringResource(R.string.settings_allergies), Modifier.testTag("settingsAllergies"),
+                value = if (allergies.isEmpty()) stringResource(R.string.allergies_none) else allergies.map { stringResource(it.label) }.joinToString(", "),
+                chevron = true
+            ) { onPage(SettingsPage.ALLERGIES) }
+            val language = shownLanguage()
+            ListRow(
+                stringResource(R.string.language), Modifier.testTag("settingsLanguage"),
+                value = stringResource(Languages.first { it.first == language }.second),
+                chevron = true, divider = false
+            ) { onPage(SettingsPage.LANGUAGE) }
+        }
+        ListBox {
+            ListRow(stringResource(R.string.settings_developer), Modifier.testTag("settingsDeveloper"), chevron = true, divider = false) {
+                onPage(SettingsPage.DEVELOPER)
+            }
+        }
+        Text(stringResource(R.string.settings_credits), Modifier.fillMaxWidth(), style = Type.Caption, textAlign = TextAlign.Center)
+    }
+}
+
+/** The allergies to avoid, kept at once. */
+@Composable
+fun AllergySettingsScreen(allergies: List<Allergen>, onAllergies: (List<Allergen>) -> Unit, onBack: () -> Unit) {
+    Page(stringResource(R.string.settings_allergies), onBack) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AllergenGrid(allergies, onAllergies)
+            Text(stringResource(R.string.allergies_disclaimer), style = Type.Caption)
+        }
+    }
+}
+
+/** The app's languages; a tap switches at once. */
+@Composable
+fun LanguageSettingsScreen(onBack: () -> Unit) {
+    val current = shownLanguage()
+    Page(stringResource(R.string.language), onBack) {
+        ListBox {
+            Languages.forEachIndexed { i, (tag, name) ->
+                ListRow(
+                    stringResource(name), Modifier.testTag("language_$tag"),
+                    checked = tag == current, divider = i < Languages.lastIndex
+                ) { setLanguage(tag) }
+            }
+        }
+    }
+}
+
+private val Engines = listOf(
+    Engine.DECISION_TREE to R.string.engine_decision_tree,
+    Engine.RL to R.string.engine_rl,
+    Engine.LLM to R.string.engine_llm
+)
+
+/**
+ * For the team: which engine asks the questions (one that is off now shows so and cannot be
+ * picked), and starting over. [onReset] takes the app back to its first launch. Clearing the
+ * account's lists needs an account ([signedIn]); each row then says how it went ([cleared]).
+ */
+@Composable
+fun DeveloperScreen(
     engine: String,
-    onAccount: () -> Unit,
-    onLinkGoogle: (() -> Unit)?,
-    onLogOut: () -> Unit,
-    onSaved: (SavedList) -> Unit,
-    onAllergies: (List<Allergen>) -> Unit,
     onEngine: (String) -> Unit,
+    signedIn: Boolean,
+    cleared: Map<SavedList, Clearing>,
+    onClear: (SavedList) -> Unit,
+    onReset: () -> Unit,
     onBack: () -> Unit
 ) {
-    val scroll = rememberScrollState()
-    Box(Modifier.fillMaxSize().screenBackground()) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(scroll)) {
-            Spacer(Modifier.height(TopRowHeight))
-            Text(stringResource(R.string.settings), Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp), style = MetchuType.Title)
-
-            Section(stringResource(R.string.settings_account)) {
-                AccountSection(account, accountBusy, accountError, onAccount, onLinkGoogle, onLogOut, onSaved)
+    Page(stringResource(R.string.settings_developer), onBack) {
+        ListBox {
+            Engines.forEachIndexed { i, (id, label) ->
+                val available = engineAvailable(id)
+                ListRow(
+                    stringResource(label), Modifier.testTag("engine_$id"),
+                    value = if (available) null else stringResource(R.string.engine_unavailable),
+                    checked = available && id == engine, enabled = available, divider = i < Engines.lastIndex
+                ) { onEngine(id) }
             }
-
-            Section(stringResource(R.string.settings_allergies)) {
-                Text(stringResource(R.string.allergies_body), style = MetchuType.Item)
-                AllergenChips(allergies, onAllergies)
-                Text(stringResource(R.string.allergies_disclaimer), style = MetchuType.Caption.copy(lineHeight = MetchuType.Caption.fontSize * 1.55f))
+        }
+        ListBox {
+            ListRow(stringResource(R.string.dev_reset), Modifier.testTag("resetApp"), onClick = onReset)
+            ClearRow(R.string.dev_clear_bookmarks, cleared[SavedList.BOOKMARKS], signedIn, Modifier.testTag("clearBookmarks"), divider = true) {
+                onClear(SavedList.BOOKMARKS)
             }
+            ClearRow(R.string.dev_clear_history, cleared[SavedList.HISTORY], signedIn, Modifier.testTag("clearHistory"), divider = false) {
+                onClear(SavedList.HISTORY)
+            }
+        }
+    }
+}
 
-            Section(stringResource(R.string.settings_engine)) {
-                Column {
-                    EngineRow(Engine.DECISION_TREE, R.string.engine_decision_tree, R.string.engine_decision_tree_hint, engine, onEngine)
-                    EngineRow(Engine.RL, R.string.engine_rl, R.string.engine_rl_hint, engine, onEngine)
-                    EngineRow(Engine.LLM, R.string.engine_llm, R.string.engine_llm_hint, engine, onEngine, unavailable = R.string.engine_unavailable)
+@Composable
+private fun ClearRow(@StringRes label: Int, state: Clearing?, signedIn: Boolean, modifier: Modifier, divider: Boolean, onClick: () -> Unit) {
+    ListRow(
+        stringResource(label), modifier,
+        value = when (state) {
+            Clearing.WORKING -> stringResource(R.string.dev_clearing)
+            Clearing.DONE -> stringResource(R.string.dev_cleared)
+            Clearing.FAILED -> stringResource(R.string.dev_clear_failed)
+            null -> null
+        },
+        enabled = signedIn && state != Clearing.WORKING, divider = divider, onClick = onClick
+    )
+}
+
+/** Every allergen as a round toggle, four to a row, in [Allergen] order. */
+@Composable
+fun AllergenGrid(picked: List<Allergen>, onChange: (List<Allergen>) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Allergen.entries.chunked(COLUMNS).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { allergen ->
+                    CircleToggle(
+                        stringResource(allergen.label), allergen in picked,
+                        { on -> onChange(Allergen.entries.filter { if (it == allergen) on else it in picked }) },
+                        Modifier.weight(1f).testTag("allergen_${allergen.id}")
+                    )
                 }
-            }
-            Box(Modifier.navigationBarsPadding().height(96.dp))
-        }
-        NavigationBarFade(Modifier.align(Alignment.BottomCenter))
-        PinnedTopRow(scroll) {
-            CircleIconButton(Icons.Back, stringResource(R.string.back), onBack, Modifier.testTag("back"))
-        }
-    }
-}
-
-/** A guest sees how to sign in; a signed-in user, the account, its Google link and signing out. */
-@Composable
-private fun AccountSection(
-    account: Account?,
-    busy: Boolean,
-    @StringRes error: Int?,
-    onAccount: () -> Unit,
-    onLinkGoogle: (() -> Unit)?,
-    onLogOut: () -> Unit,
-    onSaved: (SavedList) -> Unit
-) {
-    if (account == null) {
-        Text(stringResource(R.string.account_guest), style = MetchuType.Item)
-        Text(stringResource(R.string.account_guest_hint), style = MetchuType.Caption)
-        LabelCapsule(stringResource(R.string.account_open), onAccount, filled = true, modifier = Modifier.testTag("accountOpen"))
-    } else {
-        val email = account.user.googleEmail
-        Text(account.user.username, Modifier.testTag("accountName"), style = MetchuType.Item)
-        Text(
-            when {
-                email == null -> stringResource(R.string.account_google_none)
-                email.isEmpty() -> stringResource(R.string.account_google_linked)
-                else -> stringResource(R.string.account_google_linked_as, email)
-            },
-            style = MetchuType.Caption
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            LabelCapsule(stringResource(R.string.account_bookmarks), { onSaved(SavedList.BOOKMARKS) }, filled = false,
-                         modifier = Modifier.testTag("accountBookmarks"))
-            LabelCapsule(stringResource(R.string.account_history), { onSaved(SavedList.HISTORY) }, filled = false,
-                         modifier = Modifier.testTag("accountHistory"))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (email == null && onLinkGoogle != null) {
-                LabelCapsule(stringResource(R.string.account_link_google), onLinkGoogle, filled = false, enabled = !busy,
-                             modifier = Modifier.testTag("accountLinkGoogle"))
-            }
-            LabelCapsule(stringResource(R.string.account_log_out), onLogOut, filled = false, enabled = !busy,
-                         modifier = Modifier.testTag("accountLogOut"))
-        }
-    }
-    if (error != null) {
-        Text(stringResource(error), Modifier.testTag("accountError"), style = MetchuType.Label, color = MetchuColors.Primary)
-    }
-}
-
-@Composable
-private fun Section(caption: String, content: @Composable () -> Unit) {
-    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(caption, style = MetchuType.Caption)
-        content()
-    }
-}
-
-/** One chip per allergen, here and on the first launch. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun AllergenChips(picked: List<Allergen>, onChange: (List<Allergen>) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Allergen.entries.forEach { allergen ->
-            val on = allergen in picked
-            val background by animateColorAsState(if (on) MetchuColors.Primary else Color.White, label = "chip")
-            // Only the fill changes, so a tap never widens the chip and moves the ones after it.
-            Box(
-                Modifier
-                    .height(40.dp)
-                    .chipShadow()
-                    .clip(CircleShape)
-                    .background(background)
-                    .toggleable(on, role = Role.Checkbox) { checked ->
-                        onChange(Allergen.entries.filter { if (it == allergen) checked else it in picked })
-                    }
-                    .padding(horizontal = 14.dp)
-                    .testTag("allergen_${allergen.id}"),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    stringResource(allergen.label),
-                    style = MetchuType.Label.copy(fontWeight = MetchuType.Caption.fontWeight),
-                    color = if (on) Color.White else MetchuColors.Grey900
-                )
+                repeat(COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
 }
 
-@Composable
-private fun EngineRow(id: String, label: Int, hint: Int, selected: String, onPick: (String) -> Unit, unavailable: Int? = null) {
-    val enabled = unavailable == null
-    val on = enabled && id == selected
-    val ink by animateColorAsState(if (on) MetchuColors.Grey900 else MetchuColors.Grey600, label = "engine")
-    val ring by animateDpAsState(if (on) 7.dp else 2.5.dp, label = "ring")
-    // Only the control fades; the note saying why it is off keeps its readable color.
-    val dim = Modifier.alpha(if (enabled) 1f else 0.45f)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .selectable(on, enabled = enabled, role = Role.RadioButton) { onPick(id) }
-            .padding(vertical = 10.dp)
-            .testTag("engine_$id"),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(label), dim, style = MetchuType.Item, color = ink)
-                if (unavailable != null) Text(stringResource(unavailable), Modifier.padding(start = 8.dp), style = MetchuType.Caption)
-            }
-            Text(stringResource(hint), dim, style = MetchuType.Caption)
-        }
-        Box(
-            dim.size(24.dp).drawBehind {
-                val width = ring.toPx()
-                drawCircle(
-                    if (on) MetchuColors.Primary else MetchuColors.Grey300,
-                    radius = (size.minDimension - width) / 2,
-                    style = Stroke(width)
-                )
-            }
-        )
-    }
-}
+private const val COLUMNS = 4

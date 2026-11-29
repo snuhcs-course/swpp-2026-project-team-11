@@ -1,8 +1,10 @@
 package com.example.metchu.data
 
 import com.example.metchu.Fixtures
+import com.example.metchu.data.network.Bookmark
 import com.example.metchu.data.network.BookmarkReply
 import com.example.metchu.data.network.BookmarksReply
+import com.example.metchu.data.network.HistoryEntry
 import com.example.metchu.data.network.HistoryReply
 import com.example.metchu.data.network.RetrofitInstance
 import org.junit.Assert.assertEquals
@@ -14,6 +16,12 @@ import org.junit.Test
 class SavedContractJsonTest {
 
     private inline fun <reified T> parse(json: String): T = RetrofitInstance.gson.fromJson(json, T::class.java)
+
+    @Test
+    fun anAccountWithNothingSavedHasEmptyLists() {
+        assertEquals(emptyList<Bookmark>(), parse<BookmarksReply>("""{"bookmarks": []}""").bookmarks)
+        assertEquals(emptyList<HistoryEntry>(), parse<HistoryReply>("""{"history": []}""").history)
+    }
 
     @Test
     fun savedBookmark() {

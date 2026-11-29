@@ -101,14 +101,14 @@ class AreaTest {
     }
 
     @Test
-    fun theStartMapCentersOnTheCampusOrTheStation() {
+    fun theHomeMapCentersOnTheCampusOrTheStation() {
         assertEquals(CampusCenter, Area.CAMPUS.center())
         assertEquals(Point(37.481247, 126.952739), Area.SNU_STATION.center())
         assertEquals(Point(37.476930, 126.963693), Area.NAKSEONGDAE.center())
     }
 
     @Test
-    fun theStartMapCentersOnTheFirstPickedArea() {
+    fun theHomeMapCentersOnTheFirstPickedArea() {
         assertEquals(CampusCenter, mapCenter(Area.entries.toSet()))
         assertEquals(Area.SNU_STATION.center(), mapCenter(setOf(Area.NAKSEONGDAE, Area.SNU_STATION)))
         assertEquals(CampusCenter, mapCenter(emptySet()))

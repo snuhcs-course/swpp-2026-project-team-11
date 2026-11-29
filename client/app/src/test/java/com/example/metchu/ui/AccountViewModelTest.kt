@@ -15,6 +15,8 @@ import com.example.metchu.data.network.HistoryReply
 import com.example.metchu.data.repository.Account
 import com.example.metchu.data.repository.AuthRepository
 import com.example.metchu.ui.account.AccountViewModel
+import com.example.metchu.ui.account.Clearing
+import com.example.metchu.ui.account.SavedList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -256,6 +258,15 @@ class AccountViewModelTest {
     }
 
     @Test
+    fun anEmptyListLoadsAsEmptyNotAsAFailure() {
+        launchSignedIn()
+        api.reply(BookmarksReply(emptyList()))
+        viewModel.loadBookmarks()
+        assertEquals(emptyList<Bookmark>(), viewModel.bookmarks.value)
+        assertEquals(false, viewModel.savedFailed.value)
+    }
+
+    @Test
     fun aFailedLoadCanBeRetried() {
         launchSignedIn()
         api.fail(IOException("offline"))
@@ -389,5 +400,76 @@ class AccountViewModelTest {
         api.reply(Response.success(Unit))
         viewModel.logOut()
         assertNull(viewModel.bookmarks.value)
+    }
+
+    // --- clearing the lists ---
+
+    @Test
+    fun clearingEmptiesTheListAndSaysSo() {
+        launchWithBookmarks(saved)
+        api.reply(Response.success(Unit))
+        viewModel.clear(SavedList.BOOKMARKS)
+        assertEquals(listOf("clear bookmarks Token device-token"), api.calls)
+        assertEquals(emptyList<Bookmark>(), viewModel.bookmarks.value)
+        assertEquals(mapOf(SavedList.BOOKMARKS to Clearing.DONE), viewModel.cleared.value)
+
+        api.reply(Response.success(Unit))
+        viewModel.clear(SavedList.HISTORY)
+        assertEquals(emptyList<HistoryEntry>(), viewModel.history.value)
+        assertEquals(Clearing.DONE, viewModel.cleared.value?.get(SavedList.HISTORY))
+        viewModel.forgetCleared()
+        assertEquals(emptyMap<SavedList, Clearing>(), viewModel.cleared.value)
+    }
+
+    @Test
+    fun aFailedClearKeepsTheListAndSaysSo() {
+        launchWithBookmarks(saved)
+        api.fail(IOException("offline"))
+        viewModel.clear(SavedList.BOOKMARKS)
+        assertEquals(listOf(saved), viewModel.bookmarks.value)
+        assertEquals(mapOf(SavedList.BOOKMARKS to Clearing.FAILED), viewModel.cleared.value)
+    }
+
+    @Test
+    fun aGuestCannotClearAndASecondTapWaits() {
+        viewModel.clear(SavedList.HISTORY)
+        assertEquals(emptyList<String>(), api.calls)
+
+        launchSignedIn()
+        var stateMeanwhile: Clearing? = null
+        api.answer {
+            stateMeanwhile = viewModel.cleared.value?.get(SavedList.HISTORY)
+            viewModel.clear(SavedList.HISTORY)
+            Response.success(Unit)
+        }
+        viewModel.clear(SavedList.HISTORY)
+        assertEquals(Clearing.WORKING, stateMeanwhile)
+        assertEquals(listOf("clear history Token device-token"), api.calls)
+    }
+
+    @Test
+    fun aListLoadedWhileAClearRunsIsDropped() {
+        launchWithBookmarks(saved)
+        api.answer {
+            api.reply(Response.success(Unit))
+            viewModel.clear(SavedList.BOOKMARKS)
+            BookmarksReply(listOf(saved))
+        }
+        viewModel.loadBookmarks()
+        assertEquals(emptyList<Bookmark>(), viewModel.bookmarks.value)
+    }
+
+    @Test
+    fun aListThatStartedLoadingDuringAClearIsDroppedWhenItArrivesAfter() {
+        launchWithBookmarks(saved)
+        val clearing = api.hold()
+        val loading = api.hold()
+        viewModel.clear(SavedList.BOOKMARKS)
+        viewModel.loadBookmarks()
+        clearing.complete(Response.success(Unit))
+        assertEquals(emptyList<Bookmark>(), viewModel.bookmarks.value)
+        loading.complete(BookmarksReply(listOf(saved)))
+        assertEquals(emptyList<Bookmark>(), viewModel.bookmarks.value)
+        assertEquals(mapOf(SavedList.BOOKMARKS to Clearing.DONE), viewModel.cleared.value)
     }
 }

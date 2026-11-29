@@ -237,6 +237,19 @@ class GroupViewModelTest {
     }
 
     @Test
+    fun tryAgainAfterAFailedFindAnotherFetchesTheRoomInsteadOfAskingAgain() {
+        create()
+        val other = Fixtures.room("room_done").copy(decided = null, more = false)
+        api.fail(java.io.IOException("reply lost"))
+        viewModel.another()
+        assertEquals(R.string.error_no_server, viewModel.error.value!!.message)
+        api.reply(other)
+        viewModel.retry()
+        assertEquals(listOf("another $code member-token", "state $code member-token"), api.calls.takeLast(2))
+        assertEquals(other, viewModel.room.value)
+    }
+
+    @Test
     fun tooManyWrongCodesSaySo() {
         api.fail(Fixtures.httpError(429, """{"error": {"code": "too_many_attempts", "message": "wait"}}"""))
         viewModel.join(null, "0000", "서연", emptyList(), "ko")
@@ -249,6 +262,18 @@ class GroupViewModelTest {
         viewModel.join(null, "0000", "서연", emptyList(), "ko")
         assertNull(viewModel.room.value)
         assertEquals(R.string.group_error_not_found, viewModel.error.value!!.message)
+    }
+
+    @Test
+    fun tryAgainSendsTheFailedJoinAgain() {
+        api.fail(java.io.IOException("offline"))
+        viewModel.join(null, "1234", "서연", emptyList(), "ko")
+        assertEquals(R.string.error_no_server, viewModel.error.value!!.message)
+        api.reply(created)
+        viewModel.retry()
+        assertEquals(listOf("join null 1234 서연", "join null 1234 서연"), api.calls.toList())
+        assertNull(viewModel.error.value)
+        assertEquals(code, viewModel.room.value!!.code)
     }
 
     @Test

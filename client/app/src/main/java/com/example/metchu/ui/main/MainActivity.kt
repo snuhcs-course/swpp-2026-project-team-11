@@ -20,7 +20,7 @@ import com.example.metchu.ui.group.GroupViewModelFactory
 import com.example.metchu.ui.theme.MetchuTheme
 
 /**
- * The only activity. [MetchuApp] draws the start and settings screens before a
+ * The only activity. [MetchuApp] draws home, the filter and the settings before a
  * session, and the engine's current step during one. The app never reads the phone's
  * location: the user picks an area instead. The activity is an
  * AppCompatActivity so the language picker can switch the app's locale.
@@ -41,7 +41,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // A transparent navigation bar, also with the three buttons: screens keep their content
-        // above it, and the ones that scroll under it draw their own fade (NavigationBarFade).
+        // above it, and the ones that scroll under it draw their own white fade.
         enableEdgeToEdge(navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false

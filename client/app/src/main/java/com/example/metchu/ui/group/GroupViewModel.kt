@@ -59,6 +59,8 @@ class GroupViewModel(private val repository: RoomRepository) : ViewModel() {
     /** This phone's requests so far, and how many are still out. */
     private var actions = 0
     private var acting = 0
+    /** Sends the request that failed last again, for [retry]. */
+    private var failed: (() -> Unit)? = null
 
     /** [account] is the signed-in account's token; without one, [name] names the member. */
     fun create(
@@ -88,8 +90,11 @@ class GroupViewModel(private val repository: RoomRepository) : ViewModel() {
 
     fun recommendNow() = act { repository.recommendNow(it) }
 
-    /** Replaces the restaurants with ones the room has not been shown. */
-    fun another() = act { repository.another(it) }
+    /**
+     * Replaces the restaurants with ones the room has not been shown. A failed one is not sent
+     * again: the server may have replaced them already, so [retry] fetches the room instead.
+     */
+    fun another() = act(resend = false) { repository.another(it) }
 
     fun vote(pick: Int, agree: Boolean) = act(blocking = false) { repository.vote(it, pick, agree) }
 
@@ -114,6 +119,13 @@ class GroupViewModel(private val repository: RoomRepository) : ViewModel() {
         _error.value = null
     }
 
+    /** Sends the request that failed last again. */
+    fun retry() {
+        val again = failed ?: return
+        failed = null
+        again()
+    }
+
     private fun enter(request: suspend () -> Pair<Membership, RoomState>) {
         if (_busy.value == true) return
         _busy.value = true
@@ -128,6 +140,7 @@ class GroupViewModel(private val repository: RoomRepository) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                failed = { enter(request) }
                 fail(e, code(e))
             } finally {
                 _busy.value = false
@@ -135,7 +148,7 @@ class GroupViewModel(private val repository: RoomRepository) : ViewModel() {
         }
     }
 
-    private fun act(blocking: Boolean = true, request: suspend (Membership) -> RoomState) {
+    private fun act(blocking: Boolean = true, resend: Boolean = true, request: suspend (Membership) -> RoomState) {
         val room = membership ?: return
         if (blocking && _busy.value == true) return
         if (blocking) _busy.value = true
@@ -151,7 +164,14 @@ class GroupViewModel(private val repository: RoomRepository) : ViewModel() {
             } catch (e: Exception) {
                 // The room moved on meanwhile (a deadline, another phone): the next poll redraws it.
                 val code = code(e)
-                if (code != RoomApi.STALE_STEP) fail(e, code)
+                if (code != RoomApi.STALE_STEP) {
+                    failed = if (resend) {
+                        { act(blocking, resend, request) }
+                    } else {
+                        { act { repository.state(it) } }
+                    }
+                    fail(e, code)
+                }
             } finally {
                 acting--
                 if (blocking) _busy.value = false
@@ -201,6 +221,7 @@ class GroupViewModel(private val repository: RoomRepository) : ViewModel() {
         polling?.cancel()
         membership = null
         sent = null
+        failed = null
         _room.value = null
         _history.value = emptyList()
         _error.value = null
@@ -208,14 +229,14 @@ class GroupViewModel(private val repository: RoomRepository) : ViewModel() {
 
     private fun fail(e: Exception, code: String?) {
         _error.value = when {
-            e is IOException -> UiError(R.string.error_no_server, canRetry = false)
+            e is IOException -> UiError(R.string.error_no_server, canRetry = true)
             else -> when (code) {
                 RoomApi.ROOM_NOT_FOUND -> UiError(R.string.group_error_not_found, canRetry = false)
                 RoomApi.ROOM_STARTED -> UiError(R.string.group_error_started, canRetry = false)
                 RoomApi.ROOM_FULL -> UiError(R.string.group_error_full, canRetry = false)
                 RoomApi.TOO_MANY_ATTEMPTS -> UiError(R.string.group_error_attempts, canRetry = false)
                 RoomApi.GROUP_UNAVAILABLE -> UiError(R.string.group_error_unavailable, canRetry = false)
-                else -> UiError(R.string.error_server, canRetry = false)
+                else -> UiError(R.string.error_server, canRetry = true)
             }
         }
         if (e !is HttpException && e !is IOException) Log.w(TAG, "room request failed", e)

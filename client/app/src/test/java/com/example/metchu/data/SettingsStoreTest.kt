@@ -1,6 +1,9 @@
 package com.example.metchu.data
 
 import com.example.metchu.data.model.Engine
+import com.example.metchu.data.repository.Setup
+import com.example.metchu.data.repository.engineAvailable
+import com.example.metchu.data.repository.storedSetup
 import com.example.metchu.data.repository.Area
 import com.example.metchu.data.repository.Price
 import com.example.metchu.data.repository.ids
@@ -9,6 +12,8 @@ import com.example.metchu.data.repository.storedAreas
 import com.example.metchu.data.repository.storedPrices
 import com.example.metchu.data.repository.usableEngine
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsStoreTest {
@@ -18,6 +23,47 @@ class SettingsStoreTest {
         assertEquals(Engine.RL, usableEngine(Engine.LLM))
         assertEquals(Engine.RL, usableEngine(Engine.RL))
         assertEquals(Engine.DECISION_TREE, usableEngine(Engine.DECISION_TREE))
+    }
+
+    @Test
+    fun onlyTheEnginesTheAppRunsCanBePicked() {
+        assertTrue(engineAvailable(Engine.DECISION_TREE))
+        assertTrue(engineAvailable(Engine.RL))
+        assertFalse(engineAvailable(Engine.LLM))
+    }
+
+    @Test
+    fun aFreshInstallStartsWithTheGreeting() {
+        assertEquals(Setup.GREETING, storedSetup(null))
+        assertEquals(Setup.GREETING, storedSetup("SOMETHING_ELSE"))
+    }
+
+    @Test
+    fun theStepsOfOlderVersionsGoOnToTheAllergies() {
+        assertEquals(Setup.ALLERGIES, storedSetup("ACCOUNT"))
+        assertEquals(Setup.ALLERGIES, storedSetup("LOCATION"))
+        for (step in Setup.entries) assertEquals(step, storedSetup(step.name))
+    }
+
+    @Test
+    fun churiConfirmsTheLanguageBetweenTheLanguageAndTheAllergies() {
+        assertEquals(Setup.LANGUAGE_SET, Setup.LANGUAGE.next)
+        assertEquals(Setup.ALLERGIES, Setup.LANGUAGE_SET.next)
+        assertEquals(Setup.LANGUAGE, Setup.LANGUAGE_SET.previous)
+        assertEquals(Setup.LANGUAGE_SET, Setup.ALLERGIES.previous)
+    }
+
+    @Test
+    fun theStepsRunFromTheGreetingToDone() {
+        assertEquals(Setup.LANGUAGE, Setup.GREETING.next)
+        assertEquals(Setup.DONE, Setup.READY.next)
+        assertEquals(Setup.DONE, Setup.DONE.next)
+        assertEquals(Setup.GREETING, Setup.GREETING.previous)
+    }
+
+    @Test
+    fun aStoredStartScreenTipCountsAsDone() {
+        assertEquals(Setup.DONE, storedSetup("TIP"))
     }
 
     @Test

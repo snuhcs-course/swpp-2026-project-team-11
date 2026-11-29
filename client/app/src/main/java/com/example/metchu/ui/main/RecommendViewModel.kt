@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
 
-/** What the error banner shows. [canRetry] offers to repeat the failed request. */
+/** What went wrong, as a message for the screen that shows it. [canRetry] offers to repeat the failed request. */
 data class UiError(@StringRes val message: Int, val canRetry: Boolean)
 
 /** A question the user has answered in this session, newest last. */
@@ -42,7 +42,7 @@ data class AnsweredQuestion(val text: String, val answerId: String)
  * [reasons] holds the latest explanation for each proposal, null while it is being
  * written; changing the answers invalidates that proposal's explanation.
  * [canResume] is true while a session left with [startOver] can be taken up again with
- * [resume]; starting a new session forgets it.
+ * [resume]; starting a new session or [forgetParked] forgets it.
  * [menus] holds the dishes of each restaurant asked for in this session, null while
  * they load; a failed request leaves no entry, so asking again retries it.
  */
@@ -68,7 +68,7 @@ class RecommendViewModel(private val repository: RecommendRepository) : ViewMode
     val reasons: LiveData<Map<String, String?>> = _reasons
     private val reasonContexts = mutableMapOf<String, ReasonContext>()
 
-    /** A session left for the start screen, kept whole so [resume] shows it as it was. */
+    /** A session left for home, kept whole so [resume] shows it as it was. */
     private data class Parked(
         val session: SessionState,
         val history: List<AnsweredQuestion>,
@@ -180,7 +180,7 @@ class RecommendViewModel(private val repository: RecommendRepository) : ViewMode
     }
 
     /**
-     * Leaves the session and returns to the start screen. A session with an answer or a
+     * Leaves the session for home or the filter. A session with an answer or a
      * proposal in it is kept for [resume], in case home was tapped by mistake.
      */
     fun startOver() {
@@ -232,6 +232,9 @@ class RecommendViewModel(private val repository: RecommendRepository) : ViewMode
         }
     }
 
+    /** Forgets the session [startOver] left, so it can no longer be resumed. */
+    fun forgetParked() = park(null)
+
     private fun park(left: Parked?) {
         parked = left
         _canResume.value = left != null
@@ -239,6 +242,11 @@ class RecommendViewModel(private val repository: RecommendRepository) : ViewMode
 
     fun retry() {
         lastRequest?.let { request(answered = lastAnswered, call = it) }
+    }
+
+    /** Puts an error away without retrying, back to the screen it covered. */
+    fun clearError() {
+        _error.value = null
     }
 
     /**

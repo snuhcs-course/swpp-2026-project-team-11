@@ -1,5 +1,6 @@
 package com.example.metchu.data.repository
 
+import com.example.metchu.BuildConfig
 import com.example.metchu.data.auth.CredentialManagerGoogle
 import com.example.metchu.data.auth.GoogleTokenSource
 
@@ -13,4 +14,7 @@ object AppContainer {
     var authRepository: AuthRepository? = null
 
     var google: GoogleTokenSource = CredentialManagerGoogle()
+
+    /** Whether home draws its Google map: not without a Maps key, and UI tests turn it off so they never wait for one. */
+    var maps: Boolean = BuildConfig.HAS_MAPS_KEY
 }

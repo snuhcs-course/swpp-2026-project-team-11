@@ -1,25 +1,14 @@
 package com.example.metchu.ui.account
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,39 +20,37 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.metchu.R
-import com.example.metchu.ui.common.ActionCapsule
-import com.example.metchu.ui.common.CircleIconButton
-import com.example.metchu.ui.common.Icons
-import com.example.metchu.ui.common.LabelCapsule
-import com.example.metchu.ui.common.PinnedTopRow
-import com.example.metchu.ui.common.Spinner
-import com.example.metchu.ui.common.TopRowHeight
-import com.example.metchu.ui.theme.MetchuColors
-import com.example.metchu.ui.theme.MetchuType
-import com.example.metchu.ui.theme.screenBackground
+import com.example.metchu.data.repository.Account
+import com.example.metchu.ui.common.ButtonKind
+import com.example.metchu.ui.common.COLOR_FADE_MS
+import com.example.metchu.ui.common.ListBox
+import com.example.metchu.ui.common.ListRow
+import com.example.metchu.ui.common.MetchuButton
+import com.example.metchu.ui.common.Page
+import com.example.metchu.ui.common.TextFieldRow
+import com.example.metchu.ui.common.TextLink
+import com.example.metchu.ui.common.Unfolding
+import com.example.metchu.ui.common.lastNonNull
+import com.example.metchu.ui.theme.Palette
+import com.example.metchu.ui.theme.Type
 
 /**
- * Logging in or signing up with a username and password, or with Google. An account is
- * optional: on the first launch [onSkip] goes on without one; from the settings there is
- * only Back. [onGoogle] is null when this build has no Google client ID.
+ * Logging in, or signing up with the link under the button, with a username and password in one box;
+ * or with Google ([onGoogle] is null when this build has no Google client ID). [error] shows in
+ * yellow under the line below the box (the sign-up rules), which stays.
  */
 @Composable
-fun AccountScreen(
+fun LoginScreen(
     busy: Boolean,
     @StringRes error: Int?,
     onLogIn: (username: String, password: String) -> Unit,
     onSignUp: (username: String, password: String, confirmation: String) -> Unit,
     onGoogle: (() -> Unit)?,
     onModeChange: () -> Unit,
-    onBack: () -> Unit,
-    onSkip: (() -> Unit)? = null
+    onBack: () -> Unit
 ) {
     var signUp by rememberSaveable { mutableStateOf(false) }
     var username by rememberSaveable { mutableStateOf("") }
@@ -71,91 +58,81 @@ fun AccountScreen(
     var password by remember { mutableStateOf("") }
     var confirmation by remember { mutableStateOf("") }
     val submit = { if (signUp) onSignUp(username, password, confirmation) else onLogIn(username, password) }
-    val scroll = rememberScrollState()
 
-    Box(Modifier.fillMaxSize().screenBackground()) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().verticalScroll(scroll)) {
-            Spacer(Modifier.height(TopRowHeight))
-            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(stringResource(if (signUp) R.string.account_sign_up_title else R.string.account_log_in_title), style = MetchuType.Title)
-                Text(stringResource(R.string.account_lead), style = MetchuType.Lead)
-                Field(username, { username = it }, R.string.account_username, "accountUsername", ImeAction.Next)
-                Field(password, { password = it }, R.string.account_password, "accountPassword",
-                      if (signUp) ImeAction.Next else ImeAction.Done, secret = true, onDone = submit)
-                if (signUp) {
-                    Field(confirmation, { confirmation = it }, R.string.account_password_again, "accountConfirm",
-                          ImeAction.Done, secret = true, onDone = submit)
-                    Text(stringResource(R.string.account_rules), style = MetchuType.Caption)
-                }
-                if (error != null) {
-                    Text(stringResource(error), Modifier.testTag("accountError"), style = MetchuType.Label, color = MetchuColors.Primary)
-                }
-                LabelCapsule(
-                    stringResource(if (signUp) R.string.account_sign_up else R.string.account_log_in), submit,
-                    filled = true, enabled = !busy, modifier = Modifier.fillMaxWidth().testTag("accountSubmit")
+    Page(stringResource(if (signUp) R.string.account_sign_up else R.string.account_log_in), onBack, Modifier.imePadding()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ListBox {
+                TextFieldRow(username, { username = it }, stringResource(R.string.account_username), Modifier.testTag("accountUsername"))
+                TextFieldRow(
+                    password, { password = it }, stringResource(R.string.account_password), Modifier.testTag("accountPassword"),
+                    secret = true, action = if (signUp) ImeAction.Next else ImeAction.Done, onDone = submit, divider = signUp
                 )
-                Text(
-                    stringResource(if (signUp) R.string.account_have_one else R.string.account_need_one),
-                    Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .clickable(role = Role.Button) { signUp = !signUp; onModeChange() }
-                        .padding(8.dp)
-                        .testTag("accountSwitch"),
-                    style = MetchuType.Label, color = MetchuColors.Grey700
-                )
-                if (onGoogle != null) {
-                    Text(stringResource(R.string.account_or), Modifier.align(Alignment.CenterHorizontally), style = MetchuType.Caption)
-                    LabelCapsule(
-                        stringResource(R.string.account_google), onGoogle, filled = false, enabled = !busy,
-                        modifier = Modifier.fillMaxWidth().testTag("accountGoogle")
+                Unfolding(signUp) {
+                    TextFieldRow(
+                        confirmation, { confirmation = it }, stringResource(R.string.account_password_again), Modifier.testTag("accountConfirm"),
+                        secret = true, action = ImeAction.Done, onDone = submit, divider = false
                     )
                 }
-                if (busy) Spinner(MetchuColors.Primary, 28.dp, Modifier.align(Alignment.CenterHorizontally))
             }
-            Box(Modifier.navigationBarsPadding().height(120.dp))
+            Crossfade(if (signUp) R.string.account_rules else R.string.account_why, animationSpec = tween(COLOR_FADE_MS), label = "rules") {
+                Text(stringResource(it), style = Type.Caption)
+            }
+            ProblemLine(error)
         }
-        PinnedTopRow(scroll) {
-            CircleIconButton(Icons.Back, stringResource(R.string.back), onBack, Modifier.testTag("back"))
-        }
-        if (onSkip != null) {
-            ActionCapsule(
-                stringResource(R.string.account_skip), Icons.Forward, onSkip, filled = false,
-                modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = 16.dp).testTag("accountSkip")
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            MetchuButton(
+                stringResource(if (signUp) R.string.account_sign_up else R.string.account_log_in), submit,
+                Modifier.testTag("accountSubmit"), busy = busy
             )
+            if (onGoogle != null) {
+                MetchuButton(stringResource(R.string.account_google), onGoogle, Modifier.testTag("accountGoogle"), kind = ButtonKind.SECONDARY, enabled = !busy)
+            }
+        }
+        Crossfade(signUp, Modifier.padding(top = 9.dp), tween(COLOR_FADE_MS), label = "switch") { up ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
+                Text(stringResource(if (up) R.string.account_have_one else R.string.account_have_none), style = Type.Caption)
+                TextLink(
+                    stringResource(if (up) R.string.account_log_in else R.string.account_sign_up),
+                    { signUp = !up; onModeChange() }, Modifier.testTag("accountSwitch"), Palette.Text
+                )
+            }
         }
     }
 }
 
+/** What went wrong, in yellow, unfolding into place and folding away once it is put right. */
 @Composable
-private fun Field(
-    value: String,
-    onChange: (String) -> Unit,
-    @StringRes label: Int,
-    tag: String,
-    action: ImeAction,
-    secret: Boolean = false,
-    onDone: () -> Unit = {}
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth().testTag(tag),
-        label = { Text(stringResource(label)) },
-        singleLine = true,
-        textStyle = MetchuType.Body.copy(color = MetchuColors.Grey900),
-        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
-        keyboardOptions = KeyboardOptions(
-            keyboardType = if (secret) KeyboardType.Password else KeyboardType.Text,
-            autoCorrectEnabled = false,
-            imeAction = action
-        ),
-        keyboardActions = KeyboardActions(onDone = { onDone() }),
-        shape = RoundedCornerShape(14.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = MetchuColors.Primary,
-            focusedLabelColor = MetchuColors.Primary,
-            cursorColor = MetchuColors.Primary,
-            unfocusedBorderColor = MetchuColors.Grey300
-        )
-    )
+private fun ProblemLine(@StringRes error: Int?) {
+    val shown = lastNonNull(error)
+    Unfolding(error != null) {
+        if (shown != null) Text(stringResource(shown), Modifier.testTag("accountError"), style = Type.Caption, color = Palette.Accent)
+    }
+}
+
+/**
+ * The signed-in account: its username, its Google link (tap to link one when [onLinkGoogle]
+ * is given and none is linked yet) and logging out.
+ */
+@Composable
+fun AccountScreen(account: Account, @StringRes error: Int?, onLinkGoogle: (() -> Unit)?, onLogOut: () -> Unit, onBack: () -> Unit) {
+    val email = account.user.googleEmail
+    val link = onLinkGoogle.takeIf { email == null }
+    Page(stringResource(R.string.settings_account), onBack) {
+        ListBox {
+            ListRow(stringResource(R.string.account_username), Modifier.testTag("accountName"), value = account.user.username)
+            ListRow(
+                stringResource(R.string.account_google_row), Modifier.testTag("accountGoogleLink"),
+                value = when {
+                    email == null -> stringResource(R.string.account_google_none)
+                    email.isEmpty() -> stringResource(R.string.account_google_linked)
+                    else -> email
+                },
+                chevron = link != null, divider = false, onClick = link
+            )
+        }
+        ProblemLine(error)
+        ListBox {
+            ListRow(stringResource(R.string.account_log_out), Modifier.testTag("accountLogOut"), divider = false, onClick = onLogOut)
+        }
+    }
 }
