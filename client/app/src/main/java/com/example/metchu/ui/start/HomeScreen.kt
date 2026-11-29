@@ -92,14 +92,12 @@ fun startBlocker(areas: Set<Area>, prices: Set<Price>): Int? = when {
  * Home: the name and what the app does, Churi on a round map around Seoul Nat'l Univ. station
  * ([HomeCenter]), and the three ways on: a meal for one ([onFind]), a new room ([onCreate]) or
  * someone else's ([onJoin]). The gear opens the settings; [onResume], when a session was left
- * for home, takes it up again from the top left. [onMapLoaded] once the map has drawn; with
- * [reveal], the map then opens out from its centre once the screen has come in, and [onRevealed].
+ * for home, takes it up again from the top left. Each time home comes in, its map opens out from
+ * its centre once the screen has come in and the map has drawn; [onMapLoaded] once it has drawn.
  */
 @Composable
 fun HomeScreen(
-    reveal: Boolean,
     onMapLoaded: () -> Unit,
-    onRevealed: () -> Unit,
     onFind: () -> Unit,
     onCreate: () -> Unit,
     onJoin: () -> Unit,
@@ -121,7 +119,7 @@ fun HomeScreen(
         )
         // The map as large as fits in the middle, Churi standing on its top right edge and sticking out above it.
         Layout(
-            content = { HomeMap(Modifier.revealed(reveal, mapLoaded, onRevealed)) { mapLoaded = true; onMapLoaded() }; ChuriSpot() },
+            content = { HomeMap(Modifier.revealed(mapLoaded)) { mapLoaded = true; onMapLoaded() }; ChuriSpot() },
             modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)
         ) { (mapMeasurable, churiMeasurable), constraints ->
             val map = minOf(constraints.maxWidth, (constraints.maxHeight / (1f + 2 * CHURI_RISE)).toInt())
@@ -159,23 +157,20 @@ private const val CHURI_SIZE = 161f / 320
 private const val CHURI_RISE = 68f / 320
 
 /**
- * With [reveal], hides this until its screen has come in and [loaded] is true (or [MAP_WAIT_MS]
- * has passed), then opens it out as a circle growing from its centre over [REVEAL_MS], without
- * moving or scaling what is inside, and calls [onRevealed].
+ * Hides this until its screen has come in and [loaded] is true (or [MAP_WAIT_MS] has passed),
+ * then opens it out as a circle growing from its centre over [REVEAL_MS], without moving or
+ * scaling what is inside.
  */
 @Composable
-private fun Modifier.revealed(reveal: Boolean, loaded: Boolean, onRevealed: () -> Unit): Modifier {
+private fun Modifier.revealed(loaded: Boolean): Modifier {
     val motion = rememberMotion()
-    val radius = remember { Animatable(if (reveal && motion) 0f else 1f) }
+    val radius = remember { Animatable(if (motion) 0f else 1f) }
     val settled = screenSettled()
     val isLoaded by rememberUpdatedState(loaded)
-    LaunchedEffect(reveal, settled) {
-        if (!reveal || !settled) return@LaunchedEffect
-        if (motion) {
-            withTimeoutOrNull(MAP_WAIT_MS) { snapshotFlow { isLoaded }.first { it } }
-            radius.animateTo(1f, tween(REVEAL_MS, easing = FastOutSlowInEasing))
-        }
-        onRevealed()
+    LaunchedEffect(settled) {
+        if (!motion || !settled) return@LaunchedEffect
+        withTimeoutOrNull(MAP_WAIT_MS) { snapshotFlow { isLoaded }.first { it } }
+        radius.animateTo(1f, tween(REVEAL_MS, easing = FastOutSlowInEasing))
     }
     return drawWithContent {
         val share = radius.value
@@ -186,7 +181,7 @@ private fun Modifier.revealed(reveal: Boolean, loaded: Boolean, onRevealed: () -
 
 /**
  * The map around [HomeCenter] in a circle, standing still, or a grey circle without maps
- * ([AppContainer.maps]); [onLoaded] once it has first drawn in full (at once without maps).
+ * ([AppContainer.maps]); [onLoaded] once it has first drawn in full, labels and all (at once without maps).
  * NAVER's logo stays inside the circle.
  */
 @Composable
@@ -205,7 +200,8 @@ private fun HomeMap(modifier: Modifier, onLoaded: () -> Unit) {
         ) { map ->
             map.setBackgroundColor(Palette.SurfaceSoft.toArgb())
             var drawn = false
-            map.addOnMapRenderedListener { fully, _ -> if (fully && !drawn) { drawn = true; loaded() } }
+            // The first frame with every tile and label in place, once the map has loaded.
+            map.addOnMapRenderedListener { fully, stable -> if (fully && stable && map.isLoaded && !drawn) { drawn = true; loaded() } }
         }
     }
 }

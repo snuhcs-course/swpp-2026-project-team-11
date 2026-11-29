@@ -262,8 +262,7 @@ fun MetchuApp(
     // Home from a session's screen; Back from its first step goes to the filter it started from.
     val goHome = { entry = Entry.HOME; viewModel.startOver() }
     // Back to the first launch, signed in as before.
-    // Home's map opens out the first time home comes in, after the splash or the first launch's steps, once it has drawn.
-    var revealHome by rememberSaveable { mutableStateOf(true) }
+    // Whether home's map has drawn, which the launch splash waits for.
     var mapLoaded by remember { mutableStateOf(false) }
     val resetApp = {
         settings.clear()
@@ -275,7 +274,6 @@ fun MetchuApp(
         prices = settings.prices
         roundSeconds = settings.roundSeconds
         setup = settings.setup
-        revealHome = true
         settingsPage = null
         entry = Entry.HOME
     }
@@ -318,9 +316,7 @@ fun MetchuApp(
                 }
                 Screen.READY -> SetupStep(Setup.READY, advance) { back, next -> ReadyScreen(back, next) }
                 Screen.HOME -> HomeScreen(
-                    reveal = revealHome,
                     onMapLoaded = { mapLoaded = true },
-                    onRevealed = { revealHome = false },
                     onFind = { entry = Entry.FILTER },
                     onCreate = { enterRoom(Entry.CREATE) },
                     onJoin = { enterRoom(Entry.JOIN) },
