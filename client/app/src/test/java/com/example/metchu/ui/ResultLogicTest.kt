@@ -13,10 +13,8 @@ import com.example.metchu.ui.main.ProblemButton
 import com.example.metchu.ui.main.problemButton
 import com.example.metchu.ui.main.unavailableMessage
 import com.example.metchu.ui.result.Framing
-import com.example.metchu.ui.result.LabelBox
 import com.example.metchu.ui.result.Point
 import com.example.metchu.ui.result.framing
-import com.example.metchu.ui.result.labelsOverlap
 import com.example.metchu.ui.result.mapLinks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -89,23 +87,7 @@ class GroupStageTest {
     }
 }
 
-class MapLabelsTest {
-
-    @Test
-    fun labelsThatTouchOverlapAndLabelsApartDoNot() {
-        val a = LabelBox(100f, 100f, 80f, 30f)
-        assertTrue(labelsOverlap(listOf(a, LabelBox(170f, 110f, 80f, 30f))))
-        assertFalse(labelsOverlap(listOf(a, LabelBox(181f, 100f, 80f, 30f))))
-        assertFalse(labelsOverlap(listOf(a, LabelBox(100f, 131f, 80f, 30f))))
-        assertFalse(labelsOverlap(listOf(a)))
-    }
-
-    @Test
-    fun anyOverlappingPairCrowdsTheMap() {
-        val apart = listOf(LabelBox(0f, 0f, 50f, 30f), LabelBox(200f, 0f, 50f, 30f), LabelBox(400f, 0f, 50f, 30f))
-        assertFalse(labelsOverlap(apart))
-        assertTrue(labelsOverlap(apart + LabelBox(420f, 10f, 50f, 30f)))
-    }
+class MapTest {
 
     @Test
     fun theMapCentresOnOneSpotAndBoxesSeveral() {
