@@ -265,6 +265,57 @@ class RoundTests(RoomTestCase):
         self.assertEqual(state["status"], "done")
 
 
+class BotTests(RoomTestCase):
+    def test_the_host_adds_bots_that_answer_every_question_at_once(self):
+        code, host, _ = self.create(language="ko")
+        guest = self.join(code)["token"]
+        self.assertEqual(self.call(code, "bots", guest, status=403)["error"]["code"], "not_host")
+        state = self.call(code, "bots", host)
+        self.assertEqual([m["name"] for m in state["members"]], ["Jimin", "Seoyeon", "봇 1"])
+        self.assertEqual(self.call(code, "bots", host)["members"][3]["name"], "봇 2")
+        state = self.call(code, "start", host)
+        oracles = rooms.get(code).bots
+        self.assertEqual(sorted(oracles), [2, 3])
+        while state["status"] == "asking":
+            self.assertEqual([m["answered"] for m in state["members"]], [False, False, True, True])
+            question_id = state["question"]["question_id"]
+            self.call(code, "answer", guest, {"question_id": question_id, "answer_id": "any"})
+            state = self.call(code, "answer", host, {"question_id": question_id, "answer_id": "yes"})
+        self.assertEqual([len(pick["menus"]) for pick in state["picks"]], [4] * len(state["picks"]))
+
+    def test_a_bot_answers_as_its_dish_would(self):
+        code, host, _ = self.create()
+        self.call(code, "bots", host)
+        engine_answers = []
+        real = rooms.GroupEngine.answer
+        with mock.patch.object(rooms.GroupEngine, "answer", lambda engine, member, question_id, answer_id:
+                               (engine_answers.append((member, question_id, answer_id)),
+                                real(engine, member, question_id, answer_id))):
+            self.call(code, "start", host)
+        oracle = rooms.get(code).bots[1]
+        self.assertEqual(engine_answers, [(1, qid, oracle.answer(qid)) for _, qid, _ in engine_answers])
+        self.assertEqual(len(engine_answers), 1)
+
+    def test_bots_take_places_but_only_in_the_lobby(self):
+        code, host, _ = self.create()
+        for _ in range(7):
+            self.call(code, "bots", host)
+        self.assertEqual(self.call(code, "bots", host, status=409)["error"]["code"], "room_full")
+        self.call(code, "start", host)
+        self.assertEqual(self.call(code, "bots", host, status=409)["error"]["code"], "room_started")
+
+    def test_bots_never_host_and_a_room_left_to_bots_runs_out_on_its_own(self):
+        code, host, _ = self.create()
+        guest = self.join(code)["token"]
+        self.call(code, "bots", host)
+        self.call(code, "leave", host, status=204)
+        self.assertEqual(self.state(code, guest)["host"], 1)
+        self.call(code, "start", guest)
+        self.call(code, "leave", guest, status=204)
+        room = rooms.get(code)
+        self.assertEqual((room.status, room.ended, room.result), ("done", True, None))
+
+
 class FitTests(TestCase):
     def test_great_only_among_a_members_best_tenth(self):
         satisfaction = np.array([0.0, .5, .6, .7, .8, .9, .91, .92, .93, .94, .95, .99])

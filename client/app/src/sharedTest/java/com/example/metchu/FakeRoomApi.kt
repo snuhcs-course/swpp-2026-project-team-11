@@ -41,6 +41,7 @@ class FakeRoomApi : RoomApi {
     override suspend fun join(authorization: String?, request: JoinRoomRequest): RoomReply =
         next("join $authorization ${request.code} ${request.name}")
     override suspend fun state(code: String, token: String): RoomState = next("state $code $token")
+    override suspend fun addBot(code: String, token: String): RoomState = next("bots $code $token")
     override suspend fun start(code: String, token: String): RoomState = next("start $code $token")
     override suspend fun answer(code: String, token: String, request: AnswerRequest): RoomState =
         next("answer $code $token ${request.questionId} ${request.answerId}")

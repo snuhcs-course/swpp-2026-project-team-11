@@ -111,6 +111,16 @@ class GroupViewModelTest {
     }
 
     @Test
+    fun theHostAddsATestBotWithTheMemberToken() {
+        create()
+        val withBot = Fixtures.room("room_lobby").copy(me = 0)
+        api.reply(withBot)
+        viewModel.addBot()
+        assertEquals("bots $code member-token", api.calls.last())
+        assertEquals(withBot, viewModel.room.value)
+    }
+
+    @Test
     fun theRoomIsPolledEverySecond() {
         create()
         api.reply(asking)

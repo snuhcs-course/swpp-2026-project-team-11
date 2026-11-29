@@ -299,6 +299,18 @@ class GroupScreensTest {
     }
 
     @Test
+    fun onlyTheHostOfARoomWithSpaceAddsATestBot() {
+        val lobby = Fixtures.room("room_lobby")
+        var room by mutableStateOf(lobby.copy(me = 0, host = 0))
+        var added = 0
+        compose.setContent { LobbyScreen(room, busy = false, onStart = {}, onLeave = {}, onAddBot = { added++ }) }
+        compose.onNodeWithTag("addBot").performClick()
+        assertEquals(1, added)
+        room = lobby.copy(me = 1, host = 0)
+        compose.onNodeWithTag("addBot").assertDoesNotExist()
+    }
+
+    @Test
     fun aMemberWaitsInTheButtonsPlace() {
         val lobby = Fixtures.room("room_lobby")
         compose.setContent { LobbyScreen(lobby.copy(me = 1, host = 0), busy = false, onStart = {}, onLeave = {}) }
