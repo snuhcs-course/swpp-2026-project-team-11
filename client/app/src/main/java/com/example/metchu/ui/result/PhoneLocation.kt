@@ -6,6 +6,7 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Looper
+import androidx.core.location.LocationListenerCompat
 import com.example.metchu.data.location.hasLocationPermission
 import com.naver.maps.map.LocationSource
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -27,7 +28,7 @@ internal class PhoneLocation(context: Context) : LocationSource {
         if (!context.hasLocationPermission()) return
         val providers = manager.providers()
         manager.lastKnown(providers)?.let(onChanged::onLocationChanged)
-        val updates = LocationListener { fix: Location -> onChanged.onLocationChanged(fix) }
+        val updates = fixListener(onChanged::onLocationChanged)
         providers.forEach { manager.requestLocationUpdates(it, UPDATE_MS, 0f, updates, Looper.getMainLooper()) }
         listener = updates
     }
@@ -59,10 +60,10 @@ internal suspend fun Context.freshFix(wait: Long): Point? {
     val providers = manager.providers().ifEmpty { return null }
     return withTimeoutOrNull(wait) {
         suspendCancellableCoroutine { done ->
-            val listener = object : LocationListener {
-                override fun onLocationChanged(fix: Location) {
-                    if (!fix.hasAccuracy() || fix.accuracy > ACCURATE_M) return
-                    manager.removeUpdates(this)
+            lateinit var listener: LocationListener
+            listener = fixListener { fix ->
+                if (fix.hasAccuracy() && fix.accuracy <= ACCURATE_M) {
+                    manager.removeUpdates(listener)
                     if (done.isActive) done.resume(fix.point)
                 }
             }
@@ -71,6 +72,12 @@ internal suspend fun Context.freshFix(wait: Long): Point? {
         }
     }
 }
+
+/**
+ * A listener for new fixes only. Android 8 to 10 have no default for the provider callbacks of a
+ * plain [LocationListener] and fail when a provider is switched on or off; the compat one has them.
+ */
+internal fun fixListener(onFix: (Location) -> Unit): LocationListener = LocationListenerCompat { onFix(it) }
 
 private fun LocationManager.providers() = getProviders(true) - LocationManager.PASSIVE_PROVIDER
 
