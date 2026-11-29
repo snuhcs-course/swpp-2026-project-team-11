@@ -245,11 +245,13 @@ selected cafeteria is kept by name.
 
 Since the app never accepts a guess, it tells the server's interaction log what the user did
 instead (`POST /api/sessions/<id>/event/`, i5-A13): `home` when a session is left for the start
-screen, `resume` when one is taken up again, `directions` when a cafeteria's walking directions
-open, `bookmark` when one is saved (not when removed), and `background` when the whole app goes to
-the background with a session on screen (`ProcessLifecycleOwner`, which does not stop for a
-rotation). `RecommendViewModel.track` sends them beside the other requests; a failure is only
-logged on the phone, never shown, and holds nothing up.
+screen, `resume` when one is taken up again, `directions` when a map app or the browser opened a
+cafeteria's walking directions (nothing when no app could), `bookmark` once the server has saved one
+(not for a removal or a save that failed), for the session on screen at the tap, and `background`
+when the whole app goes to the background with a session on screen (`ProcessLifecycleOwner`, which
+does not stop for a rotation). `RecommendViewModel.track` sends them beside the other requests; a
+failure is only logged on the phone, never shown, and holds nothing up. Every new session sends
+`"app_events": true`, so the server's report counts a session that ended without any event too.
 
 The meal starts at the next one the cafeterias serve (breakfast before 10,
 lunch before 15, dinner after); one the user picks is kept until the app closes. The areas and price ranges (every one until the user changes them; the single area or price an app from before i5-A7 kept becomes its set), round time, engine and allergies are kept on
@@ -317,7 +319,7 @@ is in `app/src/main/assets/licenses/pretendard-OFL.txt`.
 
 | Request | Body | Effect |
 | --- | --- | --- |
-| `POST /api/sessions/` | `{"date"?, "meal"?, "engine"?, "allergies"?, "language"?, "areas"?, "price_levels"?}` | Android sends the engine selected in Settings (`decision_tree`, `rl` or `llm`), the meal (`BR`, `LU`, `DN` or the whole day), the app language (`en` or `ko`) and the picked `areas`, always and at least one: `campus` (the cafeterias), `snu_station` and `nakseongdae` (the restaurants around that station). No location is sent. `price_levels` (one or more of 1 to 3, always sent) keeps only dishes in one of those bands; all three is any price (backend/README.md, "Price range"). Apps from before i5-A7 send one `area` and `price_level`, which the server still reads. Any area besides `campus` rejects the LLM engine (400 `area_llm_unsupported`). With `allergies`, dishes whose tags are missing or contain an excluded allergen are withheld. |
+| `POST /api/sessions/` | `{"date"?, "meal"?, "engine"?, "allergies"?, "language"?, "areas"?, "price_levels"?, "app_events"?}` | Android sends the engine selected in Settings (`decision_tree`, `rl` or `llm`), the meal (`BR`, `LU`, `DN` or the whole day), the app language (`en` or `ko`) and the picked `areas`, always and at least one: `campus` (the cafeterias), `snu_station` and `nakseongdae` (the restaurants around that station). No location is sent. `price_levels` (one or more of 1 to 3, always sent) keeps only dishes in one of those bands; all three is any price (backend/README.md, "Price range"). Apps from before i5-A7 send one `area` and `price_level`, which the server still reads. Any area besides `campus` rejects the LLM engine (400 `area_llm_unsupported`). With `allergies`, dishes whose tags are missing or contain an excluded allergen are withheld. `app_events: true` (always sent since i5-A13) tells the server's log that this app sends app events (`event` below). |
 | `POST /api/sessions/prewarm/` | `{"meal"?, "areas"?, "allergies"?}` | 204. The start screen sends it when it opens and when the meal, areas or allergies change, outside group mode and while an area is picked, so the server has built the restaurant catalogue before Start. It creates no session |
 | `GET /api/sessions/<id>/` | | Current state |
 | `POST /api/sessions/<id>/answer/` | `{"question_id", "answer_id"}` | Answer the current question |
