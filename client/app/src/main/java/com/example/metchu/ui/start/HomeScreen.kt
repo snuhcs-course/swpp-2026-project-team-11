@@ -67,12 +67,17 @@ import com.example.metchu.ui.common.screenSettled
 import com.example.metchu.ui.result.NaverMapView
 import com.example.metchu.ui.result.Point
 import com.example.metchu.ui.result.latLng
-import com.example.metchu.ui.result.phoneFix
+import com.example.metchu.ui.result.freshFix
+import com.example.metchu.ui.result.lastFix
 import com.example.metchu.ui.theme.Palette
 import com.example.metchu.ui.theme.Type
+import com.naver.maps.map.CameraAnimation
 import com.naver.maps.map.CameraPosition
+import com.naver.maps.map.CameraUpdate
+import com.naver.maps.map.NaverMap
 import com.naver.maps.map.NaverMapOptions
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -83,8 +88,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** The SNU administration building (Building 60). */
 val CampusCenter = Point(37.4600, 126.9520)
 
-/** Where home's map centres: on the phone when location is [allowed] and gave a [fix], else on [CampusCenter]. */
-fun homeCenter(allowed: Boolean, fix: Point?): Point = if (allowed && fix != null) fix else CampusCenter
+/**
+ * Where home's map opens: on the phone's [last] known fix when location is [allowed] and has one,
+ * else on [CampusCenter]. A fresh fix moves it later ([freshFix]).
+ */
+fun homeCenter(allowed: Boolean, last: Point?): Point = if (allowed && last != null) last else CampusCenter
 
 /** What the start button reads instead of starting while no area or no price range is picked, or null. */
 @StringRes
@@ -187,9 +195,9 @@ private fun Modifier.revealed(loaded: Boolean): Modifier {
 
 /**
  * The map in a circle, standing still, or a grey circle without maps ([AppContainer.maps]);
- * [onLoaded] once it has first drawn in full, labels and all (at once without maps). It is made
- * once its centre is chosen ([homeCenter]; the phone's fix waits at most [FIX_WAIT_MS]), so it
- * draws there first. NAVER's logo stays inside the circle; no location dot is drawn.
+ * [onLoaded] once it has first drawn in full, labels and all (at once without maps). It opens at
+ * once on [homeCenter]; with location allowed, a fresh fix within [FIX_WAIT_MS] then glides it
+ * there. NAVER's logo stays inside the circle; no location dot is drawn.
  */
 @Composable
 private fun HomeMap(modifier: Modifier, onLoaded: () -> Unit) {
@@ -200,22 +208,25 @@ private fun HomeMap(modifier: Modifier, onLoaded: () -> Unit) {
         }
         val loaded by rememberUpdatedState(onLoaded)
         val context = LocalContext.current
-        var center by remember { mutableStateOf<Point?>(null) }
+        val motion = rememberMotion()
+        val allowed = remember { context.hasLocationPermission() }
+        val start = remember { homeCenter(allowed, context.lastFix()) }
+        var drawnMap by remember { mutableStateOf<NaverMap?>(null) }
         LaunchedEffect(Unit) {
-            val allowed = context.hasLocationPermission()
-            center = homeCenter(allowed, if (allowed) context.phoneFix(FIX_WAIT_MS) else null)
+            val fix = (if (allowed) context.freshFix(FIX_WAIT_MS) else null) ?: return@LaunchedEffect
+            // After the first full draw, so the move does not hold up the reveal or the splash.
+            val map = snapshotFlow { drawnMap }.filterNotNull().first()
+            map.moveCamera(CameraUpdate.scrollTo(fix.latLng).animate(if (motion) CameraAnimation.Easing else CameraAnimation.None, MOVE_MS))
         }
-        val at = center ?: return@BoxWithConstraints
         val logo = with(LocalDensity.current) { intArrayOf((maxWidth * 0.22f).roundToPx(), (maxHeight * 0.12f).roundToPx()) }
         NaverMapView(
-            NaverMapOptions().camera(CameraPosition(at.latLng, MAP_ZOOM)).allGesturesEnabled(false)
+            NaverMapOptions().camera(CameraPosition(start.latLng, MAP_ZOOM)).allGesturesEnabled(false)
                 .logoMargin(logo[0], 0, 0, logo[1]),
             Modifier.fillMaxSize()
         ) { map ->
             map.setBackgroundColor(Palette.SurfaceSoft.toArgb())
-            var drawn = false
             // The first frame with every tile and label in place, once the map has loaded.
-            map.addOnMapRenderedListener { fully, stable -> if (fully && stable && map.isLoaded && !drawn) { drawn = true; loaded() } }
+            map.addOnMapRenderedListener { fully, stable -> if (fully && stable && map.isLoaded && drawnMap == null) { drawnMap = map; loaded() } }
         }
     }
 }
@@ -230,8 +241,9 @@ fun HomeMapPreload(modifier: Modifier) {
 private const val REVEAL_MS = 600
 internal const val MAP_WAIT_MS = 2_500L
 
-/** The longest home's map waits for a new fix of the phone before it centres on the campus. */
-private const val FIX_WAIT_MS = 1_000L
+/** How long home's map listens for a fresh fix of the phone, and how long it glides to one. */
+private const val FIX_WAIT_MS = 10_000L
+private const val MOVE_MS = 700L
 
 /** One step out from the street level, so the map shows the area around the centre. */
 private const val MAP_ZOOM = 15.0

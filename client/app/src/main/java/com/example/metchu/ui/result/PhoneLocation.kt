@@ -25,8 +25,8 @@ internal class PhoneLocation(context: Context) : LocationSource {
     @SuppressLint("MissingPermission") // checked by hasLocationPermission()
     override fun activate(onChanged: LocationSource.OnLocationChangedListener) {
         if (!context.hasLocationPermission()) return
-        val providers = manager.getProviders(true) - LocationManager.PASSIVE_PROVIDER
-        providers.mapNotNull { manager.getLastKnownLocation(it) }.maxByOrNull { it.time }?.let(onChanged::onLocationChanged)
+        val providers = manager.providers()
+        manager.lastKnown(providers)?.let(onChanged::onLocationChanged)
         val updates = LocationListener { fix: Location -> onChanged.onLocationChanged(fix) }
         providers.forEach { manager.requestLocationUpdates(it, UPDATE_MS, 0f, updates, Looper.getMainLooper()) }
         listener = updates
@@ -40,23 +40,28 @@ internal class PhoneLocation(context: Context) : LocationSource {
 
 private const val UPDATE_MS = 2_000L
 
-/**
- * Where the phone is, for home's map to centre on, kept on the phone: the last known fix when it
- * is under [FRESH_MS] old, else the first new one if it comes within [wait] ms; null without
- * location or a fix in time.
- */
+/** The phone's last known fix, of any age, for home's map to open on; null without location or one. Kept on the phone. */
 @SuppressLint("MissingPermission") // checked by hasLocationPermission()
-internal suspend fun Context.phoneFix(wait: Long): Point? {
+internal fun Context.lastFix(): Point? {
     if (!hasLocationPermission()) return null
     val manager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-    val providers = manager.getProviders(true) - LocationManager.PASSIVE_PROVIDER
-    val last = providers.mapNotNull { manager.getLastKnownLocation(it) }.maxByOrNull { it.time }
-    if (last != null && System.currentTimeMillis() - last.time < FRESH_MS) return last.point
-    if (providers.isEmpty()) return null
+    return manager.lastKnown(manager.providers())?.point
+}
+
+/**
+ * The first new fix within [ACCURATE_M] that comes within [wait] ms, for home's map to move to, or
+ * null; it listens for that one fix only. Kept on the phone.
+ */
+@SuppressLint("MissingPermission") // checked by hasLocationPermission()
+internal suspend fun Context.freshFix(wait: Long): Point? {
+    if (!hasLocationPermission()) return null
+    val manager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    val providers = manager.providers().ifEmpty { return null }
     return withTimeoutOrNull(wait) {
         suspendCancellableCoroutine { done ->
             val listener = object : LocationListener {
                 override fun onLocationChanged(fix: Location) {
+                    if (!fix.hasAccuracy() || fix.accuracy > ACCURATE_M) return
                     manager.removeUpdates(this)
                     if (done.isActive) done.resume(fix.point)
                 }
@@ -67,6 +72,13 @@ internal suspend fun Context.phoneFix(wait: Long): Point? {
     }
 }
 
+private fun LocationManager.providers() = getProviders(true) - LocationManager.PASSIVE_PROVIDER
+
+@SuppressLint("MissingPermission") // callers check hasLocationPermission()
+private fun LocationManager.lastKnown(providers: List<String>): Location? =
+    providers.mapNotNull { getLastKnownLocation(it) }.maxByOrNull { it.time }
+
 private val Location.point get() = Point(latitude, longitude)
 
-private const val FRESH_MS = 2 * 60_000L
+/** How close a new fix must be, in metres, for home's map to move to it. */
+private const val ACCURATE_M = 100f
