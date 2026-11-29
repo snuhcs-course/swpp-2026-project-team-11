@@ -1,5 +1,6 @@
 package com.example.metchu.ui
 
+import android.content.ActivityNotFoundException
 import com.example.metchu.Fixtures
 import com.example.metchu.R
 import com.example.metchu.data.model.Offer
@@ -10,12 +11,14 @@ import com.example.metchu.ui.question.progressFill
 import com.example.metchu.ui.result.Point
 import com.example.metchu.ui.result.cafeteriaList
 import com.example.metchu.ui.result.directionsLinks
+import com.example.metchu.ui.result.openFirst
 import com.example.metchu.ui.start.CampusCenter
 import com.example.metchu.ui.start.Meal
 import com.example.metchu.ui.start.center
 import com.example.metchu.ui.start.mapCenter
 import com.example.metchu.ui.start.startBlocker
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -126,6 +129,14 @@ class StartBlockerTest {
 }
 
 class DirectionsTest {
+
+    @Test
+    fun directionsAreOpenedOnlyWhenAnAppTakesALink() {
+        val tried = mutableListOf<String>()
+        assertTrue(openFirst(listOf("nmap://a", "https://b")) { tried += it; if (it == "nmap://a") throw ActivityNotFoundException() })
+        assertEquals(listOf("nmap://a", "https://b"), tried)
+        assertFalse(openFirst(listOf("nmap://a", "https://b")) { throw ActivityNotFoundException() })
+    }
 
     @Test
     fun naverMapIsTriedFirstThenKakaoMapsWebLinkWithOnlyTheDestination() {

@@ -22,13 +22,20 @@ fun directionsLinks(name: String, to: Point, appName: String): List<String> {
 
 private fun encode(text: String) = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
 
-/** Opens the first of [directionsLinks] that an installed app handles. */
-fun Context.openDirections(name: String, to: Point) {
-    for (link in directionsLinks(name, to, packageName)) {
+/** Opens the first of [directionsLinks] that an installed app handles; false when none does. */
+fun Context.openDirections(name: String, to: Point): Boolean =
+    openFirst(directionsLinks(name, to, packageName)) { link ->
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+/** Tries [open] on each link in turn until one does not throw [ActivityNotFoundException]; false if none. */
+internal fun openFirst(links: List<String>, open: (String) -> Unit): Boolean {
+    for (link in links) {
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return
+            open(link)
+            return true
         } catch (_: ActivityNotFoundException) {
         }
     }
+    return false
 }
