@@ -12,7 +12,7 @@ import com.example.metchu.ui.result.Point
 import com.example.metchu.ui.result.cafeteriaList
 import com.example.metchu.ui.result.directionsLinks
 import com.example.metchu.ui.result.openFirst
-import com.example.metchu.ui.start.CampusCenter
+import com.example.metchu.ui.start.CampusAddressPoint
 import com.example.metchu.ui.start.Meal
 import com.example.metchu.ui.start.homeCenter
 import com.example.metchu.ui.start.startBlocker
@@ -100,12 +100,12 @@ class AreaTest {
     }
 
     @Test
-    fun theHomeMapOpensOnThePhonesLastFixWhenAllowedElseOnTheAdministrationBuilding() {
+    fun theHomeMapOpensOnThePhonesLastFixWhenAllowedElseOnTheCampusAddress() {
         val phone = Point(37.4769, 126.9637)
         assertEquals(phone, homeCenter(allowed = true, last = phone))
-        assertEquals(Point(37.4600, 126.9520), homeCenter(allowed = true, last = null))
-        assertEquals(CampusCenter, homeCenter(allowed = false, last = phone))
-        assertEquals(CampusCenter, homeCenter(allowed = false, last = null))
+        assertEquals(Point(37.459882, 126.951905), homeCenter(allowed = true, last = null))
+        assertEquals(CampusAddressPoint, homeCenter(allowed = false, last = phone))
+        assertEquals(CampusAddressPoint, homeCenter(allowed = false, last = null))
     }
 }
 

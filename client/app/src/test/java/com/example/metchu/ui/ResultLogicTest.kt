@@ -13,11 +13,14 @@ import com.example.metchu.ui.main.ProblemButton
 import com.example.metchu.ui.main.problemButton
 import com.example.metchu.ui.main.unavailableMessage
 import com.example.metchu.ui.result.Framing
+import com.example.metchu.ui.result.MapNotices
 import com.example.metchu.ui.result.Point
 import com.example.metchu.ui.result.framing
 import com.example.metchu.ui.result.mapLinks
 import com.example.metchu.ui.result.pinColor
 import com.example.metchu.ui.theme.Palette
+import com.naver.maps.map.app.LegalNoticeActivity
+import com.naver.maps.map.app.OpenSourceLicenseActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -90,6 +93,11 @@ class GroupStageTest {
 }
 
 class MapTest {
+
+    @Test
+    fun settingsOfferTheLegalNoticeAndLicencesNaverAsksForWithoutTheLogosTap() {
+        assertEquals(listOf(LegalNoticeActivity::class.java, OpenSourceLicenseActivity::class.java), MapNotices.map { it.second })
+    }
 
     @Test
     fun theMapCentresOnOneSpotAndBoxesSeveral() {
