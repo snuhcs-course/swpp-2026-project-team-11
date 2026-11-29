@@ -285,6 +285,15 @@ class GroupScreensTest {
     }
 
     @Test
+    fun theProgressBarSitsOnTheLineOfTheHomeIcon() {
+        showQuestion()
+        val bar = compose.onNodeWithTag("progress").getBoundsInRoot()
+        val leave = compose.onNodeWithTag("leave").getBoundsInRoot()
+        assertEquals((leave.top + leave.bottom).value / 2, (bar.top + bar.bottom).value / 2, 0.5f)
+        assertTrue(bar.right <= leave.left)
+    }
+
+    @Test
     fun continueSendsThePickThenTheScreenWaitsForTheOthers() {
         showQuestion()
         compose.onNodeWithTag("answer_yes").performClick()
