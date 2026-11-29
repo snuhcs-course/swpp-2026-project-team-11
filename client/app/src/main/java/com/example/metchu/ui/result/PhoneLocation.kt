@@ -2,6 +2,10 @@ package com.example.metchu.ui.result
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -16,19 +20,51 @@ import kotlin.coroutines.resume
 /**
  * The phone's position for the map's location dot, from Android's own location providers (no
  * Google Play services): the last known fix at once, then every new one while the map tracks it.
- * It goes to the map only, never to the server.
+ * While [heading] is on, each fix also carries the way the phone faces, from its rotation sensor,
+ * which the map turns to in its Face mode. It goes to the map only, never to the server.
  */
 internal class PhoneLocation(context: Context) : LocationSource {
     private val context = context.applicationContext
     private val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    private val sensors = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private var listener: LocationListener? = null
+    private var onChanged: LocationSource.OnLocationChangedListener? = null
+    private var last: Location? = null
+    private var bearing: Float? = null
+
+    private val compass = object : SensorEventListener {
+        private val rotation = FloatArray(9)
+        private val angles = FloatArray(3)
+
+        override fun onSensorChanged(event: SensorEvent) {
+            SensorManager.getRotationMatrixFromVector(rotation, event.values)
+            SensorManager.getOrientation(rotation, angles)
+            bearing = Math.toDegrees(angles[0].toDouble()).toFloat().mod(360f)
+            last?.let(::send)
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit
+    }
+
+    var heading: Boolean = false
+        set(on) {
+            if (field == on) return
+            field = on
+            val sensor = sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) ?: return
+            if (on) sensors.registerListener(compass, sensor, SensorManager.SENSOR_DELAY_UI)
+            else {
+                sensors.unregisterListener(compass)
+                bearing = null
+            }
+        }
 
     @SuppressLint("MissingPermission") // checked by hasLocationPermission()
     override fun activate(onChanged: LocationSource.OnLocationChangedListener) {
         if (!context.hasLocationPermission()) return
+        this.onChanged = onChanged
         val providers = manager.providers()
-        manager.lastKnown(providers)?.let(onChanged::onLocationChanged)
-        val updates = fixListener(onChanged::onLocationChanged)
+        manager.lastKnown(providers)?.let(::send)
+        val updates = fixListener(::send)
         providers.forEach { manager.requestLocationUpdates(it, UPDATE_MS, 0f, updates, Looper.getMainLooper()) }
         listener = updates
     }
@@ -36,6 +72,14 @@ internal class PhoneLocation(context: Context) : LocationSource {
     override fun deactivate() {
         listener?.let(manager::removeUpdates)
         listener = null
+        onChanged = null
+        heading = false
+    }
+
+    private fun send(fix: Location) {
+        last = fix
+        val turned = bearing?.let { Location(fix).apply { this.bearing = it } } ?: fix
+        onChanged?.onLocationChanged(turned)
     }
 }
 

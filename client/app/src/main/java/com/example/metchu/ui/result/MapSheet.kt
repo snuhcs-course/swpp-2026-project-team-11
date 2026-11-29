@@ -1,10 +1,16 @@
 package com.example.metchu.ui.result
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,6 +37,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,7 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -48,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -55,6 +64,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -64,6 +74,8 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -79,11 +91,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.metchu.R
 import com.example.metchu.data.location.LocationAnswer
+import com.example.metchu.data.location.hasLocationPermission
 import com.example.metchu.data.repository.AppContainer
 import com.example.metchu.data.telemetry.AppTelemetry
 import com.example.metchu.data.telemetry.Feature
@@ -111,12 +125,13 @@ import com.naver.maps.geometry.LatLngBounds
 import com.naver.maps.map.CameraAnimation
 import com.naver.maps.map.CameraPosition
 import com.naver.maps.map.CameraUpdate
+import com.naver.maps.map.CameraUpdateParams
 import com.naver.maps.map.LocationTrackingMode
 import com.naver.maps.map.NaverMap
 import com.naver.maps.map.NaverMapOptions
 import com.naver.maps.map.overlay.Align
 import com.naver.maps.map.overlay.Marker
-import com.naver.maps.map.util.MarkerIcons
+import com.naver.maps.map.overlay.OverlayImage
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.abs
@@ -129,11 +144,8 @@ import kotlinx.coroutines.launch
  * map of restaurants under a bar, and a white sheet of them that rests at three stops.
  */
 
-/**
- * A restaurant on the map; [id] tells apart two places of one name, such as a chain's branches.
- * [line] is what the folded sheet says under its name, shown under the pin while it is chosen.
- */
-data class MapPlace(val id: String, val name: String, val point: Point, val line: String? = null)
+/** A restaurant on the map; [id] tells apart two places of one name, such as a chain's branches. */
+data class MapPlace(val id: String, val name: String, val point: Point)
 
 /**
  * The map of [places] ([selected] in yellow; [focus] counts taps that bring it back to the
@@ -178,6 +190,7 @@ internal fun MapSheetScreen(
         val navPx = WindowInsets.navigationBars.getBottom(density).toFloat()
         val barPx = statusPx + with(density) { BarHeight.toPx() }
         val stops = SheetStops(full = barPx, half = height * 0.5f, peek = height - navPx - with(density) { PeekHeight.toPx() })
+        val lift = with(density) { 6.dp.toPx() }
         val scope = rememberCoroutineScope()
         var stop by remember { mutableStateOf(SheetStop.HALF) }
         val top = remember { Animatable(height) }
@@ -200,17 +213,17 @@ internal fun MapSheetScreen(
         }
 
         if (AppContainer.maps) {
-            // The map keeps clear of the sheet at its half stop, whatever the sheet does; 6 dp more lifts the logo off it.
+            // The map keeps clear of the sheet, down to its folded stop but no higher than half; 6 dp more lifts the logo off it.
             PlacesMap(
                 places, selected, focus,
                 top = barPx.roundToInt(),
-                bottom = (height - stops.half + with(density) { 6.dp.toPx() }).roundToInt(),
+                bottom = { (height - top.value.coerceIn(stops.half, stops.peek) + lift).roundToInt() },
                 onSelect = onSelect
             )
         }
 
         Sheet(
-            top = top.value,
+            top = { top.value },
             height = height,
             stops = stops,
             stop = stop,
@@ -272,27 +285,26 @@ internal fun MapBar(
     picking: Boolean = false
 ) {
     Column(Modifier.fillMaxWidth().background(Palette.Surface)) {
-        Box(Modifier.fillMaxWidth().statusBarsPadding().height(BarHeight)) {
-            TopBar(
-                start = onBack?.let { { NavButton(ThinIcons.Back, stringResource(R.string.back), it, Modifier.testTag("back")) } },
-                end = onHome?.let { { NavButton(ThinIcons.Home, stringResource(R.string.result_home), it, Modifier.testTag("home")) } },
-                center = {
-                    Row(
-                        Modifier
-                            .padding(top = 15.dp)
-                            .then(if (onPick != null) Modifier.clickable(role = Role.Button, onClickLabel = pickLabel, onClick = onPick) else Modifier)
-                            .testTag("pickToggle"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Crossfade(title, Modifier.weight(1f, fill = false), tween(COLOR_FADE_MS), label = "title") {
-                            Text(it, Modifier.testTag("title"), style = Type.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        if (onPick != null) Chevron(picking, Modifier.size(14.dp))
+        TopBar(
+            start = onBack?.let { { NavButton(ThinIcons.Back, stringResource(R.string.back), it, Modifier.testTag("back")) } },
+            end = onHome?.let { { NavButton(ThinIcons.Home, stringResource(R.string.result_home), it, Modifier.testTag("home")) } },
+            height = BarHeight,
+            center = {
+                Row(
+                    Modifier
+                        .height(BarHeight)
+                        .then(if (onPick != null) Modifier.clickable(role = Role.Button, onClickLabel = pickLabel, onClick = onPick) else Modifier)
+                        .testTag("pickToggle"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Crossfade(title, Modifier.weight(1f, fill = false), tween(COLOR_FADE_MS), label = "title") {
+                        Text(it, Modifier.testTag("title"), style = Type.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    if (onPick != null) Chevron(picking, Modifier.size(14.dp))
                 }
-            )
-        }
+            }
+        )
         Divider(Modifier.alpha(fadingAlpha(divider, "barLine")))
     }
 }
@@ -330,10 +342,13 @@ internal fun PickList(open: Boolean, labels: List<String>, viewing: Int, onClose
  * The white sheet from [top] to the bottom of the screen, [height] tall. Its grabber (or, folded,
  * the whole of it) drags it between [stops] and a tap moves it one stop on; pulled down from the
  * top of its list it follows the finger too. Up under the bar it has no grabber and no corners.
+ * Once its list is scrolled, the list fades out under white at the top. [top] is read only while
+ * laying out: the sheet keeps its full size and slides, running past the bottom of the screen, so
+ * its shadow is drawn once; only its list fits to what shows.
  */
 @Composable
 private fun Sheet(
-    top: Float,
+    top: () -> Float,
     height: Float,
     stops: SheetStops,
     stop: SheetStop,
@@ -345,8 +360,7 @@ private fun Sheet(
     peek: @Composable () -> Unit,
     list: @Composable () -> Unit
 ) {
-    val density = LocalDensity.current
-    val toFull = ((top - stops.full) / (stops.half - stops.full)).coerceIn(0f, 1f)
+    val toFull by remember(stops) { derivedStateOf { ((top() - stops.full) / (stops.half - stops.full)).coerceIn(0f, 1f) } }
     val shape = RoundedCornerShape(topStart = 20.dp * toFull, topEnd = 20.dp * toFull)
     val tap by rememberUpdatedState(onTap)
     val drag by rememberUpdatedState(onDrag)
@@ -385,11 +399,16 @@ private fun Sheet(
     val listIn by animateFloatAsState(if (folded) 0f else 1f, tween(COLOR_FADE_MS), label = "list")
     val handle by animateFloatAsState(if (stop == SheetStop.FULL) 0f else 1f, tween(COLOR_FADE_MS), label = "grabber")
     val toggle = stringResource(R.string.result_sheet_toggle)
+    val scroll = rememberScrollState()
+    val scrolled by remember { derivedStateOf { scroll.value > 0 } }
     Box(
         Modifier
-            .offset { IntOffset(0, top.roundToInt()) }
+            .layout { measurable, constraints ->
+                val tall = (height - stops.full).roundToInt()
+                val placeable = measurable.measure(constraints.copy(minHeight = tall, maxHeight = tall))
+                layout(placeable.width, placeable.height) { placeable.placeWithLayer(0, top().roundToInt()) }
+            }
             .fillMaxWidth()
-            .height(with(density) { (height - top).coerceAtLeast(0f).toDp() })
             .cssShadow(shape, (-2).dp, 12.dp, 0.08f * toFull)
             .clip(shape)
             .background(Palette.Surface)
@@ -398,14 +417,26 @@ private fun Sheet(
         if (listIn > 0f) {
             Column(
                 Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
+                    .layout { measurable, constraints ->
+                        val shows = (height - top()).roundToInt().coerceIn(0, constraints.maxHeight)
+                        val placeable = measurable.measure(constraints.copy(minHeight = shows, maxHeight = shows))
+                        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                    }
                     .alpha(listIn)
                     .nestedScroll(pull)
-                    .verticalScroll(rememberScrollState(), enabled = !folded)
+                    .verticalScroll(scroll, enabled = !folded)
                     .padding(start = 20.dp, end = 20.dp, top = contentTop - rowInset)
                     .navigationBarsPadding()
-                    .padding(bottom = 72.dp)
+                    .padding(bottom = ListBottom)
             ) { list() }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(contentTop)
+                    .alpha(listIn * fadingAlpha(scrolled, "topFade"))
+                    .background(Brush.verticalGradient(listOf(Palette.Surface, Palette.Surface.copy(alpha = 0f))))
+            )
         }
         if (listIn < 1f) {
             Box(grip.fillMaxSize().padding(start = 20.dp, end = 80.dp, top = contentTop).alpha(1f - listIn)) { peek() }
@@ -433,6 +464,28 @@ internal fun PeekRow(name: String, line: String?) {
             if (line != null) Text(line, style = Type.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
+}
+
+/** Below the sheet's list, room for the yellow + and the white under it. */
+private val ListBottom = 72.dp
+
+/**
+ * A row of the sheet's list that scrolls into view each time [on] turns true after it first
+ * shows, such as when its restaurant is chosen on the map: up from under the + and the
+ * navigation bar, or down from above the list's top.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun revealing(on: Boolean): Modifier {
+    val requester = remember { BringIntoViewRequester() }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    var shown by remember { mutableStateOf(false) }
+    val below = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this) + ListBottom.toPx() }
+    LaunchedEffect(on) {
+        if (on && shown) requester.bringIntoView(Rect(0f, 0f, size.width.toFloat(), size.height + below))
+        shown = true
+    }
+    return Modifier.bringIntoViewRequester(requester).onSizeChanged { size = it }
 }
 
 /** The colour of a restaurant's pin, in the sheet and on the map: yellow when chosen, else grey. */
@@ -616,42 +669,61 @@ internal fun MoreButton(open: Boolean, onOpen: () -> Unit, actions: List<MoreAct
 }
 
 /**
- * The NAVER map of [places], each a small pin named by the SDK's own caption: the chosen one a
- * larger yellow pin on top, named in full with its [MapPlace.line] under it, the others grey
- * pins whose names the SDK hides where they would collide (the pins stay). The map stands still
- * whatever the sheet does: its content padding keeps the bar ([top]) and the sheet at its half
- * stop ([bottom]) clear, so the camera fits the places above that stop, a chosen place glides to
- * the middle of it, and NAVER's logo stays just above it. So does the my-location button
- * ([LocateButton]), under the sheet when it is pulled up.
+ * The NAVER map of [places], each a small grey pin named by the SDK's own caption: the chosen one
+ * a larger yellow pin on top, always named, the others named where their names do not collide
+ * (the pins stay). Its content padding keeps the bar ([top]) and the sheet ([bottom], which
+ * follows the sheet down to its folded stop but stops at half) clear without moving the map, so
+ * the camera fits the places above the sheet, a chosen place glides to the middle of what shows,
+ * and NAVER's logo rides just above the sheet. So does the my-location button ([LocateButton]).
+ * With location allowed, the phone shows as NAVER's blue dot from the start; the position stays
+ * on the phone.
  */
 @Composable
-private fun PlacesMap(places: List<MapPlace>, selected: String?, focus: Int, top: Int, bottom: Int, onSelect: (String) -> Unit) {
+private fun PlacesMap(places: List<MapPlace>, selected: String?, focus: Int, top: Int, bottom: () -> Int, onSelect: (String) -> Unit) {
     val start = places.firstOrNull()?.point ?: CampusAddressPoint
+    val context = LocalContext.current
+    val phone = remember { PhoneLocation(context) }
     var map by remember { mutableStateOf<NaverMap?>(null) }
     var loaded by remember { mutableStateOf(false) }
-    var following by remember { mutableStateOf(false) }
+    var tracking by remember { mutableStateOf(LocationTrackingMode.None) }
     val density = LocalDensity.current
+    val pins = remember(density) { Pins(density) }
     val points = places.map { it.point }
     val frame = { naver: NaverMap -> framingUpdate(points, density)?.let { naver.moveCamera(it.animate(CameraAnimation.Easing, CAMERA_MS)) } }
 
     Box(Modifier.fillMaxSize()) {
         NaverMapView(
-            NaverMapOptions().camera(CameraPosition(start.latLng, PLACE_ZOOM)).contentPadding(0, top, 0, bottom)
+            NaverMapOptions().camera(CameraPosition(start.latLng, PLACE_ZOOM)).contentPadding(0, top, 0, bottom())
                 .tiltGesturesEnabled(false).rotateGesturesEnabled(false),
             Modifier.fillMaxSize().testTag("map")
         ) { naver ->
             naver.setBackgroundColor(Palette.SurfaceSoft.toArgb())
             naver.addOnLoadListener { loaded = true }
-            // The SDK stops following once the user moves the map.
-            naver.addOnOptionChangeListener { following = naver.locationTrackingMode == LocationTrackingMode.Follow }
+            // The SDK drops to NoFollow once the user moves the map; turned with the phone, the
+            // map then turns back upright, as it cannot be turned by hand.
+            naver.addOnOptionChangeListener {
+                val turned = tracking == LocationTrackingMode.Face
+                tracking = naver.locationTrackingMode
+                phone.heading = tracking == LocationTrackingMode.Face
+                if (turned && !phone.heading) naver.moveCamera(CameraUpdate.withParams(CameraUpdateParams().rotateTo(0.0)).animate(CameraAnimation.Easing, CAMERA_MS))
+            }
+            naver.locationSource = phone
+            if (context.hasLocationPermission()) naver.locationTrackingMode = LocationTrackingMode.NoFollow
             loaded = naver.isLoaded
             map = naver
         }
         val naver = map ?: return@Box
+        LaunchedEffect(naver) {
+            // Not fixed: the camera moves with the padding, so the map stays where it is under the sheet.
+            snapshotFlow(bottom).collect { naver.setContentPadding(0, top, 0, it, false) }
+        }
         LocateButton(
-            naver, following,
+            naver, tracking,
             onUnfollow = { frame(naver) },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = with(density) { bottom.toDp() } + 6.dp)
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 20.dp)
+                .offset { IntOffset(0, -bottom() - 6.dp.roundToPx()) }
         )
 
         LaunchedEffect(loaded, points.toSet()) { if (loaded) frame(naver) }
@@ -661,15 +733,15 @@ private fun PlacesMap(places: List<MapPlace>, selected: String?, focus: Int, top
         }
 
         places.forEach { place ->
-            key(place.id) { PlaceMarker(naver, place, place.id == selected, density) { onSelect(place.id) } }
+            key(place.id) { PlaceMarker(naver, place, place.id == selected, pins) { onSelect(place.id) } }
         }
     }
 }
 
-/** The camera move that shows [points], with room for the pins above their places and the captions beside and under them. */
+/** The camera move that shows [points] upright, with room for the pins above their places and the captions beside and under them. */
 private fun framingUpdate(points: List<Point>, density: Density): CameraUpdate? = when (val frame = framing(points)) {
     null -> null
-    is Framing.Around -> CameraUpdate.scrollAndZoomTo(frame.point.latLng, PLACE_ZOOM)
+    is Framing.Around -> CameraUpdate.toCameraPosition(CameraPosition(frame.point.latLng, PLACE_ZOOM))
     is Framing.Span -> with(density) {
         CameraUpdate.fitBounds(
             LatLngBounds(frame.southWest.latLng, frame.northEast.latLng),
@@ -679,21 +751,20 @@ private fun framingUpdate(points: List<Point>, density: Density): CameraUpdate? 
 }
 
 /**
- * The my-location button: a white circle, grey, or blue while [following]. The first tap asks
- * for location (or, once Android will not ask again, opens the app's settings page); allowed,
- * a tap shows the phone as NAVER's blue dot and follows it, and a tap while following stops and
- * glides back to the restaurants ([onUnfollow]). The position stays on the phone.
+ * The my-location button: a white circle with a grey target, blue while the map follows the
+ * phone, and a blue arrow while it also turns the way the phone faces. The first tap asks for
+ * location (or, once Android will not ask again, opens the app's settings page); allowed, taps go
+ * round: follow the phone, then turn with it, then stop and glide back to the restaurants
+ * ([onUnfollow]). Moving the map by hand stops following too.
  */
 @Composable
-private fun LocateButton(map: NaverMap, following: Boolean, onUnfollow: () -> Unit, modifier: Modifier) {
+private fun LocateButton(map: NaverMap, tracking: LocationTrackingMode, onUnfollow: () -> Unit, modifier: Modifier) {
     val context = LocalContext.current
-    val follow = {
-        if (map.locationSource == null) map.locationSource = PhoneLocation(context)
-        map.locationTrackingMode = LocationTrackingMode.Follow
-    }
-    val permission = rememberLocationPermission { if (it == LocationAnswer.GRANTED) follow() }
+    val permission = rememberLocationPermission { if (it == LocationAnswer.GRANTED) map.locationTrackingMode = LocationTrackingMode.Follow }
     DisposableEffect(map) { onDispose { map.locationTrackingMode = LocationTrackingMode.None } }
     val description = stringResource(R.string.result_my_location)
+    val facing = tracking == LocationTrackingMode.Face
+    val following = facing || tracking == LocationTrackingMode.Follow
     Box(
         modifier
             .size(40.dp)
@@ -701,21 +772,31 @@ private fun LocateButton(map: NaverMap, following: Boolean, onUnfollow: () -> Un
             .background(Palette.Surface)
             .border(1.dp, Palette.Divider, CircleShape)
             .clickable(role = Role.Button, onClickLabel = description) {
-                when {
-                    !permission.granted -> permission.askOrOpenSettings(context)
-                    following -> {
-                        map.locationTrackingMode = LocationTrackingMode.NoFollow
-                        onUnfollow()
-                    }
-                    else -> follow()
+                if (!permission.granted) permission.askOrOpenSettings(context)
+                else {
+                    val next = nextTracking(tracking)
+                    map.locationTrackingMode = next
+                    if (next == LocationTrackingMode.NoFollow) onUnfollow()
                 }
             }
             .semantics { contentDescription = description }
             .testTag("myLocation"),
         contentAlignment = Alignment.Center
     ) {
-        Image(ThinIcons.MyLocation, null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(fadingColor(if (following) Palette.Location else Palette.IconNav)))
+        Crossfade(facing, animationSpec = tween(COLOR_FADE_MS), label = "facing") {
+            Image(
+                if (it) ThinIcons.Heading else ThinIcons.MyLocation, null, Modifier.size(20.dp),
+                colorFilter = ColorFilter.tint(fadingColor(if (following) Palette.Location else Palette.IconNav))
+            )
+        }
     }
+}
+
+/** Where a tap on the my-location button moves the map's tracking: follow, then face, then stop. */
+internal fun nextTracking(from: LocationTrackingMode): LocationTrackingMode = when (from) {
+    LocationTrackingMode.Follow -> LocationTrackingMode.Face
+    LocationTrackingMode.Face -> LocationTrackingMode.NoFollow
+    else -> LocationTrackingMode.Follow
 }
 
 /** The zoom of a single place, and how long the camera glides. */
@@ -723,35 +804,28 @@ private const val PLACE_ZOOM = 16.0
 private const val CAMERA_MS = 600L
 
 /**
- * [place] on [map] as an SDK marker: a tinted pin with its name under it, yellow, larger and
- * always named when [on]; a tap on it runs [onClick].
+ * [place] on [map] as an SDK marker: a pin with its name under it, yellow, larger and always named
+ * when [on]; a tap on it runs [onClick]. It changes only when [on] or the name does, so the map
+ * redraws nothing while the screen around it moves.
  */
 @Composable
-private fun PlaceMarker(map: NaverMap, place: MapPlace, on: Boolean, density: Density, onClick: () -> Unit) {
+private fun PlaceMarker(map: NaverMap, place: MapPlace, on: Boolean, pins: Pins, onClick: () -> Unit) {
     val click by rememberUpdatedState(onClick)
     val marker = remember(map) {
-        Marker(place.point.latLng, MarkerIcons.BLACK).apply {
+        Marker(place.point.latLng).apply {
             isHideCollidedSymbols = true
             isHideCollidedCaptions = true
             // Under the pin, else beside or above it, where the name would collide there.
             setCaptionAligns(Align.Bottom, Align.Right, Align.Left, Align.Top)
             captionHaloColor = Palette.Surface.toArgb()
-            subCaptionHaloColor = Palette.Surface.toArgb()
-            subCaptionColor = Palette.TextSecondary.toArgb()
-            subCaptionTextSize = PIN_LINE_SP
-            subCaptionRequestedWidth = with(density) { 160.dp.roundToPx() }
             setOnClickListener { click(); true }
         }
     }
-    SideEffect {
-        val size = if (on) PinOn else PinOff
-        marker.width = with(density) { (size * PIN_WIDTH).roundToPx() }
-        marker.height = with(density) { size.roundToPx() }
-        marker.iconTintColor = pinColor(on).toArgb()
+    LaunchedEffect(marker, on, place.name) {
+        marker.icon = if (on) pins.on else pins.off
         marker.captionText = place.name
         marker.captionTextSize = if (on) PIN_NAME_ON_SP else PIN_NAME_SP
         marker.captionColor = (if (on) Palette.Text else Palette.TextSecondary).toArgb()
-        marker.subCaptionText = if (on) place.line.orEmpty() else ""
         marker.zIndex = if (on) 1 else 0
         marker.isForceShowIcon = on
         marker.isForceShowCaption = on
@@ -760,13 +834,50 @@ private fun PlaceMarker(map: NaverMap, place: MapPlace, on: Boolean, density: De
     DisposableEffect(marker) { onDispose { marker.map = null } }
 }
 
-/** The pins' heights (the SDK's pin is 4 wide to 5 tall) and their captions' sizes, in sp as the SDK takes them. */
+/** The markers' two pins, drawn once: [on] for the chosen place, [off] for the others. */
+private class Pins(density: Density) {
+    val on = with(density) { pin(pinColor(true), PinOn.toPx()) }
+    val off = with(density) { pin(pinColor(false), PinOff.toPx()) }
+}
+
+/**
+ * A [color] map pin [tall] px high (4 wide to 5 tall, its point at the bottom) with a round white
+ * hole, as beside the names in the sheet, and a faint dark edge so it shows on white roads.
+ */
+private fun pin(color: Color, tall: Float): OverlayImage {
+    val edge = 1f
+    val scale = (tall - 2 * edge) / 25f
+    val bitmap = Bitmap.createBitmap((20 * scale + 2 * edge).roundToInt(), tall.roundToInt(), Bitmap.Config.ARGB_8888)
+    // A 20 × 25 drop: a round head of radius 10 over a point at the bottom.
+    val drop = Path().apply {
+        moveTo(10f, 25f)
+        cubicTo(10f, 25f, 0f, 15.5f, 0f, 10f)
+        arcTo(RectF(0f, 0f, 20f, 20f), 180f, 180f)
+        cubicTo(20f, 15.5f, 10f, 25f, 10f, 25f)
+        close()
+    }
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    Canvas(bitmap).apply {
+        translate(edge, edge)
+        scale(scale, scale)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2 * edge / scale
+        paint.color = Color.Black.copy(alpha = 0.16f).toArgb()
+        drawPath(drop, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = color.toArgb()
+        drawPath(drop, paint)
+        paint.color = Palette.Surface.toArgb()
+        drawCircle(10f, 10f, 3.7f, paint)
+    }
+    return OverlayImage.fromBitmap(bitmap)
+}
+
+/** The pins' heights and their captions' sizes, in sp as the SDK takes them. */
 private val PinOn = 30.dp
 private val PinOff = 22.dp
-private const val PIN_WIDTH = 0.8f
-private const val PIN_NAME_ON_SP = 14f
+private const val PIN_NAME_ON_SP = 13f
 private const val PIN_NAME_SP = 12f
-private const val PIN_LINE_SP = 11f
 
 /** A restaurant's name in a sheet: 14 sp on 22. */
 internal val NameStyle = Type.Body.copy(lineHeight = 22.sp)

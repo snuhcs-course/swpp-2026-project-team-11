@@ -97,6 +97,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.metchu.R
@@ -330,15 +331,17 @@ fun NavButton(icon: ImageVector, description: String, onClick: () -> Unit, modif
 val TopBarHeight = 65.dp
 
 private val NavTouch = 44.dp
-private val NavTop = 5.dp
-
-/** How far below the [TopBar]'s top the middle of its [NavButton] icons is: a [TopBar] `center` lines up on it. */
-val TopBarIconCenter = NavTop + NavTouch / 2
 
 /**
- * The top bar. [center] takes the [title]'s place when the bar holds more than a word, such as a
- * progress bar: it spans from 20 dp past the icons (or the screen's 20 dp margin where there is
- * none) and from the bar's top.
+ * How far below the [TopBar]'s top the middle of its [NavButton] icons and title is: halfway
+ * down, so the bar has as much room above them as below. A [TopBar] `center` lines up on it.
+ */
+val TopBarIconCenter = TopBarHeight / 2
+
+/**
+ * The top bar, [height] tall, its icons and [title] halfway down. [center] takes the [title]'s
+ * place when the bar holds more than a word, such as a progress bar: it spans from 20 dp past the
+ * icons (or the screen's 20 dp margin where there is none) and from the bar's top.
  */
 @Composable
 fun TopBar(
@@ -346,12 +349,13 @@ fun TopBar(
     title: String? = null,
     start: (@Composable () -> Unit)? = null,
     end: (@Composable () -> Unit)? = null,
+    height: Dp = TopBarHeight,
     center: (@Composable () -> Unit)? = null
 ) {
-    Box(modifier.fillMaxWidth().statusBarsPadding().height(TopBarHeight)) {
-        Box(Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = NavTop)) { start?.invoke() }
+    Box(modifier.fillMaxWidth().statusBarsPadding().height(height)) {
+        Box(Modifier.align(Alignment.CenterStart).padding(start = 12.dp)) { start?.invoke() }
         if (title != null) {
-            Crossfade(title, Modifier.align(Alignment.TopCenter).padding(top = 15.dp, start = 64.dp, end = 64.dp), tween(COLOR_FADE_MS), label = "title") {
+            Crossfade(title, Modifier.align(Alignment.Center).padding(horizontal = 64.dp), tween(COLOR_FADE_MS), label = "title") {
                 Text(it, style = Type.Title, maxLines = 1)
             }
         }
@@ -361,7 +365,7 @@ fun TopBar(
                 contentAlignment = Alignment.TopCenter
             ) { center() }
         }
-        Box(Modifier.align(Alignment.TopEnd).padding(end = 12.dp, top = NavTop)) { end?.invoke() }
+        Box(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)) { end?.invoke() }
     }
 }
 
@@ -752,6 +756,8 @@ object ThinIcons {
         "myLocation",
         "M12 8C9.79 8 8 9.79 8 12C8 14.21 9.79 16 12 16C14.21 16 16 14.21 16 12C16 9.79 14.21 8 12 8ZM20.94 11C20.48 6.83 17.17 3.52 13 3.06V1H11V3.06C6.83 3.52 3.52 6.83 3.06 11H1V13H3.06C3.52 17.17 6.83 20.48 11 20.94V23H13V20.94C17.17 20.48 20.48 17.17 20.94 13H23V11H20.94ZM12 19C8.13 19 5 15.87 5 12C5 8.13 8.13 5 12 5C15.87 5 19 8.13 19 12C19 15.87 15.87 19 12 19Z"
     )
+    /** Material's navigation arrow: the map turns the way the phone faces. */
+    val Heading = fill("heading", "M12 2L4.5 20.29L5.21 21L12 18L18.79 21L19.5 20.29L12 2Z")
     /** Lucide's share: a box with an arrow up out of it. */
     val Share = stroke("share", 24f, 1.5f, "M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8", "M16 6l-4-4-4 4", "M12 2v13")
     /** A map pin with a hole, marking a restaurant beside its name. */
