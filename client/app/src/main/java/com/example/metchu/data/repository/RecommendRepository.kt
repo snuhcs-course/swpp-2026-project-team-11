@@ -32,7 +32,8 @@ class RecommendRepository(private val api: ApiService = RetrofitInstance.api) {
     ): SessionState =
         api.createSession(
             token?.let { "Token $it" },
-            CreateSessionRequest(meal, engine, allergies.map { it.id }.ifEmpty { null }, language, areas, priceLevels)
+            CreateSessionRequest(meal, engine, allergies.map { it.id }.ifEmpty { null }, language, areas, priceLevels,
+                appEvents = true)
         ).checked()
 
     suspend fun prewarm(meal: String?, allergies: List<Allergen>, areas: List<String>?) {

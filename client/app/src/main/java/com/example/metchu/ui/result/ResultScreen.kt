@@ -132,7 +132,7 @@ import kotlin.math.abs
  * "Find another" already leaves it behind. [bookmarked] holds the restaurants the signed-in
  * account saved, null for a guest, who has no bookmark button; [onBookmark] saves or removes
  * the cafeteria chosen, which is what the button shows. [onDirections] hears of each restaurant
- * whose walking directions are opened, as the map app starts.
+ * whose walking directions a map app or the browser opened; nothing when no app could.
  */
 @Composable
 fun ResultScreen(
@@ -537,8 +537,7 @@ private fun CafeteriaRow(cafeteria: Cafeteria, on: Boolean, onClick: () -> Unit,
         if (point != null) {
             val context = LocalContext.current
             RowIconButton(Icons.Directions, stringResource(R.string.result_directions), "directionsButton") {
-                onDirections()
-                context.openDirections(offer.restaurant, point)
+                if (context.openDirections(offer.restaurant, point)) onDirections()
             }
         }
         RowIconButton(Icons.Menu, stringResource(R.string.result_menu), "menuButton", onMenu)

@@ -24,6 +24,8 @@ import retrofit2.http.Query
  * sends no location. Without them the server falls back to the single `area` of older apps, which is
  * campus when missing, so the app always sends them.
  * [CreateSessionRequest.priceLevels] are the numbers of ₩ signs picked (1 to 3), or null for any price.
+ * [CreateSessionRequest.appEvents] tells the server's log that this app sends [EventRequest]s, so a
+ * session it never sends one for still counts; the repository always sets it.
  * Gson leaves a null field out of the body. The menu date is the server's decision, so
  * the phone does not send one.
  * A signed-in phone sends its "Token <token>" with the request, so the server records the
@@ -35,7 +37,8 @@ data class CreateSessionRequest(
     val allergies: List<String>?,
     val language: String? = null,
     val areas: List<String>? = null,
-    @SerializedName("price_levels") val priceLevels: List<Int>? = null
+    @SerializedName("price_levels") val priceLevels: List<Int>? = null,
+    @SerializedName("app_events") val appEvents: Boolean? = null
 )
 
 /** What a session with these fields reads, so the server builds it before Start. */

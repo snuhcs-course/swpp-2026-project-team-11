@@ -400,11 +400,10 @@ fun MetchuApp(
                         onMenu = viewModel::menu,
                         bookmarked = bookmarks?.takeIf { account != null },
                         onBookmark = { restaurant ->
-                            // Only saving tells the log; removing a bookmark is not choosing a place.
-                            if (bookmarks?.none { it.restaurant == restaurant } == true) {
-                                viewModel.track(EventRequest.BOOKMARK, restaurant)
-                            }
-                            accounts.toggleBookmark(restaurant)
+                            // Only a save the server kept tells the log, for the session on screen at the tap;
+                            // removing a bookmark is not choosing a place.
+                            val sessionId = current.sessionId
+                            accounts.toggleBookmark(restaurant) { viewModel.track(EventRequest.BOOKMARK, restaurant, sessionId) }
                         },
                         onDirections = { viewModel.track(EventRequest.DIRECTIONS, it) }
                     )

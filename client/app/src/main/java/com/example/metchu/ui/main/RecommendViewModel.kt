@@ -210,14 +210,14 @@ class RecommendViewModel(private val repository: RecommendRepository) : ViewMode
     }
 
     /**
-     * Tells the server's interaction log what the user did in the app with the session on screen:
-     * an [EventRequest] name, with the [restaurant] for directions and a bookmark. Without a session
-     * it sends nothing. It runs beside other requests and never shows an error or [loading]: a lost
+     * Tells the server's interaction log what the user did in the app with the session on screen,
+     * or with [sessionId] when the event comes later than the tap (a bookmark the server saved): an
+     * [EventRequest] name, with the [restaurant] for directions and a bookmark. Without a session it
+     * sends nothing. It runs beside other requests and never shows an error or [loading]: a lost
      * event only leaves a gap in the log.
      */
-    fun track(event: String, restaurant: String? = null) {
-        val sessionId = _session.value?.sessionId ?: return
-        send(sessionId, event, restaurant)
+    fun track(event: String, restaurant: String? = null, sessionId: String? = _session.value?.sessionId) {
+        send(sessionId ?: return, event, restaurant)
     }
 
     private fun send(sessionId: String, event: String, restaurant: String? = null) {
