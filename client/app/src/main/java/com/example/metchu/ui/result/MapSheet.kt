@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -80,6 +81,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.metchu.R
+import com.example.metchu.data.location.LocationAnswer
 import com.example.metchu.data.repository.AppContainer
 import com.example.metchu.ui.common.COLOR_FADE_MS
 import com.example.metchu.ui.common.Divider
@@ -90,9 +92,11 @@ import com.example.metchu.ui.common.NavButton
 import com.example.metchu.ui.common.SmallButton
 import com.example.metchu.ui.common.ThinIcons
 import com.example.metchu.ui.common.TopBar
+import com.example.metchu.ui.common.askOrOpenSettings
 import com.example.metchu.ui.common.cssShadow
 import com.example.metchu.ui.common.fadingColor
 import com.example.metchu.ui.common.pressScale
+import com.example.metchu.ui.common.rememberLocationPermission
 import com.example.metchu.ui.common.rememberMotion
 import com.example.metchu.ui.start.CampusCenter
 import com.example.metchu.ui.theme.Palette
@@ -101,6 +105,7 @@ import com.naver.maps.geometry.LatLngBounds
 import com.naver.maps.map.CameraAnimation
 import com.naver.maps.map.CameraPosition
 import com.naver.maps.map.CameraUpdate
+import com.naver.maps.map.LocationTrackingMode
 import com.naver.maps.map.NaverMap
 import com.naver.maps.map.NaverMapOptions
 import com.naver.maps.map.overlay.Align
@@ -550,50 +555,100 @@ internal fun MoreButton(open: Boolean, onOpen: () -> Unit, actions: List<MoreAct
  * pins whose names the SDK hides where they would collide (the pins stay). The map stands still
  * whatever the sheet does: its content padding keeps the bar ([top]) and the sheet at its half
  * stop ([bottom]) clear, so the camera fits the places above that stop, a chosen place glides to
- * the middle of it, and NAVER's logo stays just above it.
+ * the middle of it, and NAVER's logo stays just above it. So does the my-location button
+ * ([LocateButton]), under the sheet when it is pulled up.
  */
 @Composable
 private fun PlacesMap(places: List<MapPlace>, selected: String?, focus: Int, top: Int, bottom: Int, onSelect: (String) -> Unit) {
     val start = places.firstOrNull()?.point ?: CampusCenter
     var map by remember { mutableStateOf<NaverMap?>(null) }
     var loaded by remember { mutableStateOf(false) }
+    var following by remember { mutableStateOf(false) }
     val density = LocalDensity.current
-
-    NaverMapView(
-        NaverMapOptions().camera(CameraPosition(start.latLng, PLACE_ZOOM)).contentPadding(0, top, 0, bottom)
-            .tiltGesturesEnabled(false).rotateGesturesEnabled(false),
-        Modifier.fillMaxSize().testTag("map")
-    ) { naver ->
-        naver.setBackgroundColor(Palette.SurfaceSoft.toArgb())
-        naver.addOnLoadListener { loaded = true }
-        loaded = naver.isLoaded
-        map = naver
-    }
-    val naver = map ?: return
-
     val points = places.map { it.point }
-    LaunchedEffect(loaded, points.toSet()) {
-        if (!loaded) return@LaunchedEffect
-        val update = when (val frame = framing(points)) {
-            null -> return@LaunchedEffect
-            is Framing.Around -> CameraUpdate.scrollAndZoomTo(frame.point.latLng, PLACE_ZOOM)
-            // Room for the pins above their places and the captions beside and under them.
-            is Framing.Span -> with(density) {
-                CameraUpdate.fitBounds(
-                    LatLngBounds(frame.southWest.latLng, frame.northEast.latLng),
-                    64.dp.roundToPx(), 48.dp.roundToPx(), 64.dp.roundToPx(), 56.dp.roundToPx()
-                )
-            }
-        }
-        naver.moveCamera(update.animate(CameraAnimation.Easing, CAMERA_MS))
-    }
-    LaunchedEffect(focus) {
-        val point = places.firstOrNull { it.id == selected }?.point ?: return@LaunchedEffect
-        if (loaded && focus > 0) naver.moveCamera(CameraUpdate.scrollTo(point.latLng).animate(CameraAnimation.Easing, CAMERA_MS))
-    }
+    val frame = { naver: NaverMap -> framingUpdate(points, density)?.let { naver.moveCamera(it.animate(CameraAnimation.Easing, CAMERA_MS)) } }
 
-    places.forEach { place ->
-        key(place.id) { PlaceMarker(naver, place, place.id == selected, density) { onSelect(place.id) } }
+    Box(Modifier.fillMaxSize()) {
+        NaverMapView(
+            NaverMapOptions().camera(CameraPosition(start.latLng, PLACE_ZOOM)).contentPadding(0, top, 0, bottom)
+                .tiltGesturesEnabled(false).rotateGesturesEnabled(false),
+            Modifier.fillMaxSize().testTag("map")
+        ) { naver ->
+            naver.setBackgroundColor(Palette.SurfaceSoft.toArgb())
+            naver.addOnLoadListener { loaded = true }
+            // The SDK stops following once the user moves the map.
+            naver.addOnOptionChangeListener { following = naver.locationTrackingMode == LocationTrackingMode.Follow }
+            loaded = naver.isLoaded
+            map = naver
+        }
+        val naver = map ?: return@Box
+        LocateButton(
+            naver, following,
+            onUnfollow = { frame(naver) },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = with(density) { bottom.toDp() } + 6.dp)
+        )
+
+        LaunchedEffect(loaded, points.toSet()) { if (loaded) frame(naver) }
+        LaunchedEffect(focus) {
+            val point = places.firstOrNull { it.id == selected }?.point ?: return@LaunchedEffect
+            if (loaded && focus > 0) naver.moveCamera(CameraUpdate.scrollTo(point.latLng).animate(CameraAnimation.Easing, CAMERA_MS))
+        }
+
+        places.forEach { place ->
+            key(place.id) { PlaceMarker(naver, place, place.id == selected, density) { onSelect(place.id) } }
+        }
+    }
+}
+
+/** The camera move that shows [points], with room for the pins above their places and the captions beside and under them. */
+private fun framingUpdate(points: List<Point>, density: Density): CameraUpdate? = when (val frame = framing(points)) {
+    null -> null
+    is Framing.Around -> CameraUpdate.scrollAndZoomTo(frame.point.latLng, PLACE_ZOOM)
+    is Framing.Span -> with(density) {
+        CameraUpdate.fitBounds(
+            LatLngBounds(frame.southWest.latLng, frame.northEast.latLng),
+            64.dp.roundToPx(), 48.dp.roundToPx(), 64.dp.roundToPx(), 56.dp.roundToPx()
+        )
+    }
+}
+
+/**
+ * The my-location button: a white circle, grey, or blue while [following]. The first tap asks
+ * for location (or, once Android will not ask again, opens the app's settings page); allowed,
+ * a tap shows the phone as NAVER's blue dot and follows it, and a tap while following stops and
+ * glides back to the restaurants ([onUnfollow]). The position stays on the phone.
+ */
+@Composable
+private fun LocateButton(map: NaverMap, following: Boolean, onUnfollow: () -> Unit, modifier: Modifier) {
+    val context = LocalContext.current
+    val follow = {
+        if (map.locationSource == null) map.locationSource = PhoneLocation(context)
+        map.locationTrackingMode = LocationTrackingMode.Follow
+    }
+    val permission = rememberLocationPermission { if (it == LocationAnswer.GRANTED) follow() }
+    DisposableEffect(map) { onDispose { map.locationTrackingMode = LocationTrackingMode.None } }
+    val description = stringResource(R.string.result_my_location)
+    Box(
+        modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(Palette.Surface)
+            .border(1.dp, Palette.Divider, CircleShape)
+            .clickable(role = Role.Button, onClickLabel = description) {
+                when {
+                    !permission.granted -> permission.askOrOpenSettings(context)
+                    following -> {
+                        map.locationTrackingMode = LocationTrackingMode.NoFollow
+                        onUnfollow()
+                    }
+                    else -> follow()
+                }
+            }
+            .semantics { contentDescription = description }
+            .testTag("myLocation"),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(ThinIcons.MyLocation, null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(fadingColor(if (following) Palette.Location else Palette.IconNav)))
     }
 }
 

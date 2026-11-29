@@ -2,6 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Only for the blue dot on the result maps: the position stays on the phone and is
+         never sent to the server, which takes a picked area instead. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
     <!-- usesCleartextTraffic: the development server is plain http on the LAN.
          A Cloudflare Tunnel address (manage.py serve_public) is https. -->
