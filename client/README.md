@@ -168,7 +168,9 @@ whatever the sheet does: their content padding keeps the bar and the sheet clear
 sheet down to its folded stop, but no higher than its half stop, without moving the camera
 (`setContentPadding(..., false)`), so NAVER's logo and the my-location button ride just above the
 sheet (the sheet covers them when pulled up) while nothing on the map moves. The camera fits the
-restaurants above the sheet, and a chosen restaurant glides to the middle of what shows.
+restaurants above the sheet, and a chosen restaurant glides to the middle of what shows: the
+camera sets off at once and slows into it over 450 ms (`glide`, frame by frame; the SDK's own
+easing starts slowly), and stops if the map is moved by hand.
 Each restaurant is an SDK `Marker`: a pin drawn once per screen (`Pins`) with a round white hole,
 as beside the names in the sheet, 22 dp `LineStrong` grey, or 30 dp `Accent` yellow for the
 chosen restaurant (`pinColor`), with the name as the SDK's caption under it (12 sp grey, or 13 sp
@@ -178,7 +180,9 @@ collide (`isHideCollidedCaptions`), keeping every pin, and hides its own map sym
 pins (`isHideCollidedSymbols`); the chosen marker is on top and always shows its pin and caption.
 A marker changes only when it is chosen or unchosen, so moving the sheet or the camera redraws no
 marker. Two restaurants at one spot (자하연 2층 and 3층, 3식당 and 두레미담) share one pin, the
-chosen one's. A tap on a pin chooses it and scrolls the sheet's list to its row (`revealing`).
+chosen one's. A tap on a pin chooses it as soon as the finger lifts (`detectPlaceTaps` finds the
+marker with `pickAll`; the SDK's own marker clicks wait about 300 ms to rule out a double tap)
+and scrolls the sheet's list to its row (`revealing`).
 
 ### Google sign-in (optional)
 
@@ -339,7 +343,8 @@ The five circles send `no`, `probably_no`, `any`, `probably_yes` and `yes`, left
 to right; the app no longer offers `unknown` (the frames have no "I'm not sure"; a
 silent group member still gets it from the server). The scale is drawn by the app for the
 answer IDs the engines share (`AnswerId`); a circle whose ID the server does
-not offer is dimmed. Each change of pick gives a firmer tick than before (the 03-session memo
+not offer, and every circle while an answer is on its way, is dimmed: its outline and icon
+fade to 30 % while its white stays solid, so the line behind does not show through. Each change of pick gives a firmer tick than before (the 03-session memo
 asked for stronger haptics) and Continue a confirm. An answer sent is dropped if Back
 moved the session meanwhile. The progress bar fills by `1 − 0.72^answers` (at least answers ÷
 `max_questions` when the server caps them), up to 95 %.
@@ -413,7 +418,8 @@ folds it), All menus, an open group restaurant, a login or account problem, the 
 password field, and a member joining or leaving the lobby. Grey placeholder rows crossfade into
 what they wait for. A result sheet's first line stands as far below its top at half as folded
 (24 dp; 18 in a room), so folding it only hides what is under that line. The sheet keeps its
-full size and slides (its shadow is drawn once), and only its list fits to what shows. Every top
+full size and slides (its shadow is drawn once), and only its list fits to what shows; folded,
+the list stays composed but hidden, so unfolding builds no rows. Every top
 bar puts its icons and title halfway down the bar (`TopBar`, 65 dp; 57 dp on the maps), with as
 much room above them as below. A typed room code digit pops in, and an answered member's check pops onto
 their chip. With the system's animations off all of this is instant.
