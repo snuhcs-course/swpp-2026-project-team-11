@@ -99,7 +99,7 @@ class GroupScreensTest {
     }
 
     @Test
-    fun theShownRestaurantHasTheYellowPinAndItsAddressWhenKnown() {
+    fun theShownRestaurantHasTheYellowPinAndACafeteriaTheCampusAddress() {
         val room = found(0, 0)
         showResult(room.copy(picks = room.picks!!.mapIndexed { i, pick -> pick.copy(address = "서울 관악구 낙성대역길 8".takeIf { i == 1 }) }))
 
@@ -108,7 +108,8 @@ class GroupScreensTest {
         pin(true, 0).assertExists()
         pin(false, 1).assertExists()
         compose.onNode(hasText("서울 관악구 낙성대역길 8") and hasAnyAncestor(hasTestTag("pick_1")), useUnmergedTree = true).assertIsDisplayed()
-        compose.onAllNodesWithText("서울", substring = true, useUnmergedTree = true).assertCountEquals(1)
+        compose.onNode(hasText("서울 관악구 관악로 1") and hasAnyAncestor(hasTestTag("pick_0")), useUnmergedTree = true).assertIsDisplayed()
+        compose.onAllNodesWithText("서울", substring = true, useUnmergedTree = true).assertCountEquals(2)
         compose.onNode(hasTestTag("placeName") and hasAnyAncestor(hasTestTag("pick_1")), useUnmergedTree = true).performClick()
         pin(false, 0).assertExists()
         pin(true, 1).assertExists()

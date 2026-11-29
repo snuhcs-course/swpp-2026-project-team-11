@@ -40,8 +40,8 @@ class SavedRowTest {
     }
 
     @Test
-    fun aBookmarkWithoutAnAddressHasNoDetailLine() {
-        assertEquals(SavedRow("학생회관 식당", null), bookmarkRow(Bookmark("학생회관 식당")))
+    fun aBookmarkWithoutAnAddressShowsTheCampusAddress() {
+        assertEquals(SavedRow("학생회관 식당", "서울 관악구 관악로 1"), bookmarkRow(Bookmark("학생회관 식당")))
     }
 
     @Test
@@ -51,18 +51,18 @@ class SavedRowTest {
             bookmarkPlace(Bookmark("자하연식당>2층", "서울 관악구 관악로 1", lat = 37.46, lng = 126.95))
         )
         val bare = bookmarkPlace(Bookmark("학생회관 식당"))
-        assertEquals(emptyList<String>(), bare.lines)
+        assertEquals(listOf("서울 관악구 관악로 1"), bare.lines)
         assertNull(bare.point)
     }
 
     @Test
     fun aHistoryEntryOpensUnderItsDishWithTheServersAddressAndPlace() {
         assertEquals(
-            SavedPlace(SavedList.HISTORY, "학생회관 식당", "제육볶음", listOf("제육볶음"), null),
+            SavedPlace(SavedList.HISTORY, "학생회관 식당", "제육볶음", listOf("제육볶음", "서울 관악구 관악로 1"), null),
             historyPlace(entry("2026-11-07T04:23:10.391Z"))
         )
-        val located = entry("2026-11-07T04:23:10.391Z").copy(address = "서울 관악구 관악로 1", lat = 37.46, lng = 126.95)
-        assertEquals(listOf("제육볶음", "서울 관악구 관악로 1"), historyPlace(located).lines)
+        val located = entry("2026-11-07T04:23:10.391Z").copy(address = "서울 관악구 낙성대역길 8", lat = 37.46, lng = 126.95)
+        assertEquals(listOf("제육볶음", "서울 관악구 낙성대역길 8"), historyPlace(located).lines)
         assertEquals(Point(37.46, 126.95), historyPlace(located).point)
         assertNull(historyPlace(located.copy(lng = null)).point)
     }
