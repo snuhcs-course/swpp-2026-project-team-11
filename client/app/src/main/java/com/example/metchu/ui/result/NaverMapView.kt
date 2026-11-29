@@ -2,6 +2,8 @@ package com.example.metchu.ui.result
 
 import android.content.ComponentCallbacks
 import android.content.res.Configuration
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -24,7 +26,8 @@ import com.naver.maps.map.app.OpenSourceLicenseActivity
 /**
  * A NAVER map made with [options] ([plainOptions]), following the screen's lifecycle as the SDK
  * asks; [onMap] once it is ready. It draws through a TextureView, so Compose can clip, fade and
- * blur it like any other content.
+ * blur it like any other content. Once it leaves the screen it shuts down a moment later, so the
+ * work does not stall the screen change under way.
  */
 @Composable
 internal fun NaverMapView(options: NaverMapOptions, modifier: Modifier, onMap: (NaverMap) -> Unit) {
@@ -58,13 +61,20 @@ internal fun NaverMapView(options: NaverMapOptions, modifier: Modifier, onMap: (
         onDispose {
             lifecycle.removeObserver(observer)
             context.unregisterComponentCallbacks(memory)
-            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) view.onPause()
-            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) view.onStop()
-            view.onDestroy()
+            val resumed = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            val started = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (resumed) view.onPause()
+                if (started) view.onStop()
+                view.onDestroy()
+            }, TEARDOWN_DELAY_MS)
         }
     }
     AndroidView({ view }, modifier)
 }
+
+/** How long a map that left the screen waits before it shuts down, so a screen change finishes first. */
+private const val TEARDOWN_DELAY_MS = 600L
 
 /**
  * [options] drawn through a TextureView, with none of the SDK's own controls and a logo that

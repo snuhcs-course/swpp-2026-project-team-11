@@ -75,7 +75,7 @@ fun ResultScreen(
     val food = step.food ?: return
     val dish = step.group?.displayName ?: food.displayName
     val cafeterias = remember(food) { cafeteriaList(food) }
-    var selected by remember(food) { mutableStateOf(cafeterias.firstOrNull()?.offer?.restaurant) }
+    var selected by remember(food) { mutableStateOf(cafeterias.firstOrNull()?.restaurant) }
     // Counts taps on a restaurant, so tapping the one already chosen brings the map back to it.
     var focus by remember { mutableIntStateOf(0) }
     val select = { restaurant: String -> selected = restaurant; focus += 1 }
@@ -84,11 +84,9 @@ fun ResultScreen(
     var moreOpen by remember { mutableStateOf(false) }
     BackHandler(historyOpen || moreOpen) { historyOpen = false; moreOpen = false }
 
-    val chosen = cafeterias.firstOrNull { it.offer.restaurant == selected } ?: cafeterias.firstOrNull()
+    val chosen = cafeterias.firstOrNull { it.restaurant == selected } ?: cafeterias.firstOrNull()
     MapSheetScreen(
-        places = cafeterias.distinctBy { it.offer.restaurant }.mapNotNull { c ->
-            c.point?.let { MapPlace(c.offer.restaurant, placeName(c.offer.restaurant), it, dishLine(c, dish)) }
-        },
+        places = cafeterias.mapNotNull { c -> c.point?.let { MapPlace(c.restaurant, placeName(c.restaurant), it) } },
         selected = selected,
         focus = focus,
         onSelect = select,
@@ -103,7 +101,7 @@ fun ResultScreen(
                 picking = historyOpen
             )
         },
-        peek = { chosen?.let { PeekRow(placeName(it.offer.restaurant), dishLine(it, dish)) } },
+        peek = { chosen?.let { PeekRow(placeName(it.restaurant), dishLines(it, dish).joinToString(", ")) } },
         overlay = {
             if (moreOpen) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { moreOpen = false } })
             if (current.type == Step.GUESS) {
@@ -122,13 +120,13 @@ fun ResultScreen(
         }
     ) {
         cafeterias.forEachIndexed { index, cafeteria ->
-            val restaurant = cafeteria.offer.restaurant
-            key(restaurant, cafeteria.offer.meal, cafeteria.offer.menuName) {
+            val restaurant = cafeteria.restaurant
+            key(restaurant) {
                 PlaceRow(
                     cafeteria = cafeteria,
                     dish = dish,
                     foodId = food.foodId,
-                    on = restaurant == chosen?.offer?.restaurant,
+                    on = restaurant == chosen?.restaurant,
                     bookmarked = bookmarked?.let { list -> list.any { it.restaurant == restaurant } },
                     menuOpen = menuOpen == restaurant,
                     menu = menus[restaurant],
@@ -148,15 +146,17 @@ fun ResultScreen(
     }
 }
 
+/** What [cafeteria] sells the dish as and for how much, a line for each menu and price. */
 @Composable
-private fun dishLine(cafeteria: Cafeteria, dish: String) =
-    stringResource(R.string.offer_line, cafeteria.offer.menuName ?: dish, priceText(cafeteria.offer.price))
+private fun dishLines(cafeteria: Cafeteria, dish: String): List<String> =
+    cafeteria.offers.map { stringResource(R.string.offer_line, it.menuName ?: dish, priceText(it.price)) }.distinct()
 
 /**
- * A restaurant in the sheet: its name and pin (yellow when chosen), the dish's line, its address
- * when known and, signed in, a star; then All menus, Directions and Open in maps. All menus turns
- * yellow and opens the restaurant's dishes at this meal under it, the dish found in yellow. A tap
- * on the row chooses the restaurant. Rows are parted by a line, but not after the last.
+ * A restaurant in the sheet: its name and pin (yellow when chosen), a line for each menu it sells
+ * the dish as, its address when known and, signed in, a star; then All menus, Directions and Open
+ * in maps. All menus turns yellow and opens the restaurant's dishes at these meals under it, the
+ * dish found in yellow. A tap on the row chooses the restaurant, and choosing it on the map scrolls
+ * the list to it. Rows are parted by a line, but not after the last.
  */
 @Composable
 private fun PlaceRow(
@@ -174,14 +174,13 @@ private fun PlaceRow(
     onDirections: () -> Unit,
     onMenu: () -> Unit
 ) {
-    val offer = cafeteria.offer
-    val name = placeName(offer.restaurant)
-    Column(Modifier.fillMaxWidth().testTag("place")) {
-        PlaceHeader(name, on, listOfNotNull(dishLine(cafeteria, dish), offer.address), onSelect, Modifier.padding(top = 16.dp)) {
+    val name = placeName(cafeteria.restaurant)
+    Column(Modifier.fillMaxWidth().then(revealing(on)).testTag("place")) {
+        PlaceHeader(name, on, dishLines(cafeteria, dish) + listOfNotNull(cafeteria.address), onSelect, Modifier.padding(top = 16.dp)) {
             Fading(bookmarked != null) { BookmarkStar(bookmarked == true, onBookmark) }
         }
         PlaceActions(name, cafeteria.point, menuOpen, onMenu, "solo", Modifier.padding(top = 12.dp), onDirections)
-        val dishes = menu?.filter { it.meal == offer.meal }
+        val dishes = menu?.filter { it.meal in cafeteria.meals }?.distinctBy { it.displayName to it.price }
         // A menu on its way shows nothing for a moment, then grey rows.
         val slow = rememberSlow(menuOpen && dishes == null && menuLoading)
         Unfolding(menuOpen && (dishes != null || !menuLoading || slow)) {

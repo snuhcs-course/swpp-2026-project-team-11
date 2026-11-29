@@ -12,13 +12,16 @@ import com.example.metchu.ui.group.orIntro
 import com.example.metchu.ui.main.ProblemButton
 import com.example.metchu.ui.main.problemButton
 import com.example.metchu.ui.main.unavailableMessage
+import com.example.metchu.ui.result.CompassSwitch
 import com.example.metchu.ui.result.Framing
 import com.example.metchu.ui.result.MapNotices
 import com.example.metchu.ui.result.Point
 import com.example.metchu.ui.result.framing
 import com.example.metchu.ui.result.mapLinks
+import com.example.metchu.ui.result.nextTracking
 import com.example.metchu.ui.result.pinColor
 import com.example.metchu.ui.theme.Palette
+import com.naver.maps.map.LocationTrackingMode
 import com.naver.maps.map.app.LegalNoticeActivity
 import com.naver.maps.map.app.OpenSourceLicenseActivity
 import org.junit.Assert.assertEquals
@@ -115,6 +118,14 @@ class MapTest {
     }
 
     @Test
+    fun theLocationButtonFollowsThenFacesThenStops() {
+        assertEquals(LocationTrackingMode.Follow, nextTracking(LocationTrackingMode.None))
+        assertEquals(LocationTrackingMode.Follow, nextTracking(LocationTrackingMode.NoFollow))
+        assertEquals(LocationTrackingMode.Face, nextTracking(LocationTrackingMode.Follow))
+        assertEquals(LocationTrackingMode.NoFollow, nextTracking(LocationTrackingMode.Face))
+    }
+
+    @Test
     fun aPlaceOpensInNaverMapThenAnyMapAppThenKakaoMapOnTheWeb() {
         val links = mapLinks("학생회관 식당", Point(37.46, 126.95), "com.example.metchu")
         assertTrue(links[0].startsWith("nmap://place?lat=37.46&lng=126.95&name=%ED%95%99"))
@@ -157,5 +168,30 @@ class ProblemsTest {
         assertEquals(R.string.unavailable_no_priced_menu, unavailableMessage("empty_candidates", priced = true, hasAllergies = true))
         assertEquals(R.string.unavailable_no_safe_menu, unavailableMessage("empty_candidates", priced = false, hasAllergies = true))
         assertEquals(R.string.unavailable_no_menu, unavailableMessage("empty_candidates", priced = false, hasAllergies = false))
+    }
+}
+
+class CompassSwitchTest {
+
+    private val calls = mutableListOf<String>()
+    private val switch = CompassSwitch(start = { calls += "start" }, stop = { calls += "stop" })
+
+    @Test
+    fun theCompassListensOnlyWhileWantedAndActive() {
+        switch.wanted = true
+        assertEquals(emptyList<String>(), calls)
+        switch.active = true
+        switch.wanted = false
+        assertEquals(listOf("start", "stop"), calls)
+    }
+
+    @Test
+    fun aFaceMapThatStopsAndStartsListensAgain() {
+        switch.wanted = true
+        switch.active = true
+        switch.active = false
+        switch.active = true
+        assertEquals(listOf("start", "stop", "start"), calls)
+        assertEquals(true, switch.wanted)
     }
 }

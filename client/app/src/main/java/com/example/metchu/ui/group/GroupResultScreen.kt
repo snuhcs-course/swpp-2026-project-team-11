@@ -52,6 +52,7 @@ import com.example.metchu.ui.result.Point
 import com.example.metchu.ui.result.RowToggle
 import com.example.metchu.ui.result.placeName
 import com.example.metchu.ui.result.priceText
+import com.example.metchu.ui.result.revealing
 import com.example.metchu.ui.theme.Palette
 import com.example.metchu.ui.theme.Type
 
@@ -95,7 +96,7 @@ fun GroupResultScreen(
     BackHandler(listOpen || moreOpen) { listOpen = false; moreOpen = false }
 
     MapSheetScreen(
-        places = order.mapNotNull { i -> picks[i].point()?.let { MapPlace("$i", placeName(picks[i].restaurant), it, agreeLine(picks[i], decided)) } },
+        places = order.mapNotNull { i -> picks[i].point()?.let { MapPlace("$i", placeName(picks[i].restaurant), it) } },
         selected = "$at",
         focus = focus,
         onSelect = { show(it.toInt()) },
@@ -169,7 +170,7 @@ private fun PickRow(
 ) {
     val decided = room.decided != null
     val name = placeName(pick.restaurant)
-    Column(Modifier.fillMaxWidth().testTag("pick_$index")) {
+    Column(Modifier.fillMaxWidth().then(revealing(on)).testTag("pick_$index")) {
         PlaceHeader(name, on, listOfNotNull(pick.address), onToggle, Modifier.padding(top = 12.dp), expanded = open.takeUnless { decided }) {
             if (!decided) {
                 RowToggle(pick.voted, if (pick.voted) ThinIcons.HeartFilled else ThinIcons.Heart, stringResource(R.string.group_agree_action), onVote, Modifier.testTag("agree_$index")) {
@@ -219,7 +220,7 @@ private fun PickRow(
     }
 }
 
-/** A pick's votes until the host decides, as its folded row and its pin say them. */
+/** A pick's votes until the host decides, as its folded row says them. */
 @Composable
 private fun agreeLine(pick: RoomPick, decided: Boolean): String? = if (decided) null else stringResource(R.string.group_agree, pick.votes)
 

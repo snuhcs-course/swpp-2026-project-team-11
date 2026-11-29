@@ -6,14 +6,20 @@ import com.example.metchu.data.model.Offer
 /** A place on the map, in degrees. */
 data class Point(val lat: Double, val lng: Double)
 
-/** One cafeteria serving the dish at one meal. */
-data class Cafeteria(val offer: Offer) {
-    val point: Point? get() = if (offer.lat != null && offer.lng != null) Point(offer.lat, offer.lng) else null
+/**
+ * One restaurant serving the dish: each meal and sales menu it sells the dish at (times and
+ * prices can differ), in the server's order.
+ */
+data class Cafeteria(val offers: List<Offer>) {
+    val restaurant: String get() = offers.first().restaurant
+    val point: Point? get() = offers.first().let { if (it.lat != null && it.lng != null) Point(it.lat, it.lng) else null }
+    val address: String? get() = offers.firstNotNullOfOrNull { it.address }
+    val meals: Set<String> get() = offers.mapTo(mutableSetOf()) { it.meal }
 }
 
 /**
- * The cafeterias serving [food], one line per cafeteria, meal and sales menu (times and
- * prices can differ), in the server's order. The session already holds only the picked area.
+ * The restaurants serving [food], one item each in the server's order, holding each of its
+ * meals and sales menus once. The session already holds only the picked area.
  */
 fun cafeteriaList(food: Food): List<Cafeteria> =
-    food.offers.distinctBy { Triple(it.restaurant, it.meal, it.menuName) }.map(::Cafeteria)
+    food.offers.distinctBy { Triple(it.restaurant, it.meal, it.menuName) }.groupBy { it.restaurant }.values.map(::Cafeteria)

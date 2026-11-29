@@ -334,6 +334,9 @@ fun MetchuApp(
                     initialState == Screen.RESULT || initialState == Screen.GROUP_RESULT ->
                         (EnterTransition.None togetherWith fadeOut(tween(Motion.MAP_OUT_MS, delayMillis = Motion.SHEET_DOWN_MS)))
                             .apply { targetContentZIndex = -1f }
+                    // Home stays (unseen) until the next screen is in, so its map goes after Churi has landed.
+                    initialState == Screen.HOME && targetState !in Bubbleless ->
+                        enter() togetherWith (fadeOut(tween(180)) + ExitTransition.KeepUntilTransitionsFinished)
                     targetState !in Bubbleless -> enter() togetherWith fadeOut(tween(180))
                     initialState in QuickScreens && targetState in QuickScreens -> quickFade()
                     // Otherwise one screen fades out before the next fades in, so two never show through each other.
@@ -342,9 +345,10 @@ fun MetchuApp(
             },
             label = "screen"
         ) { target -> ChuriStaged(hidden = splashing) {
-            // A leaving screen keeps the session or room it showed, so it fades out whole (and its Churi can fly on).
+            // A leaving screen keeps the session, dishes or room it showed, so it fades out whole (and its Churi can fly on).
             val current = keptWhileLeaving(session)
             val shownRoom = keptWhileLeaving(room)
+            val shownSteps = keptWhileLeaving(shown)
             when (target) {
                 Screen.GREETING -> GreetingScreen(onNext = { advance(Setup.GREETING.next) })
                 Screen.LANGUAGE -> SetupStep(Setup.LANGUAGE, advance) { back, next -> LanguageScreen(back, next) }
@@ -456,7 +460,7 @@ fun MetchuApp(
                     LaunchedEffect(account?.token, current) { if (account != null && bookmarks == null) accounts.loadBookmarks() }
                     ResultScreen(
                         session = current,
-                        shown = shown,
+                        shown = shownSteps,
                         menus = menus,
                         loading = loading,
                         leaving = transition.targetState == EnterExitState.PostExit,

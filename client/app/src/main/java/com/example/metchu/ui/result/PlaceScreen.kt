@@ -28,7 +28,7 @@ fun PlaceScreen(
 ) {
     val name = placeName(restaurant)
     MapSheetScreen(
-        places = listOfNotNull(point?.let { MapPlace(restaurant, name, it, lines.firstOrNull()) }),
+        places = listOfNotNull(point?.let { MapPlace(restaurant, name, it) }),
         selected = restaurant,
         focus = 0,
         onSelect = {},
