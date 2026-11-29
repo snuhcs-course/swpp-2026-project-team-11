@@ -1,11 +1,12 @@
 """Current policy contracts, independent of any frozen v20 question trace."""
 import copy
 import json
+from unittest import mock
 import numpy as np
 import pytest
 from menus.personal.catalog import canonical_foods
 from question_engines.rl import RLEngine
-from question_engines.rl.policy import FEATURE_KEYS, MANIFEST
+from question_engines.rl.policy import FEATURE_KEYS, MANIFEST, model
 
 
 def menu():
@@ -15,12 +16,26 @@ def menu():
 
 
 def test_model_manifest_and_dynamic_candidates():
-    assert MANIFEST['parameters']==562123
+    network, _ = model()
+    assert MANIFEST['parameters'] == sum(p.numel() for p in network.parameters()) == 561813
+    assert network.predictor.answer_embedding.num_embeddings == 6
+    assert network.predictor.response_head[-1].out_features == 5
     for count in [1,12,267]:
         rows=copy.deepcopy(list(canonical_foods().values())[:count])
         e=RLEngine(rows)
         assert e.start()['type']==('guess' if count==1 else 'question')
         e.recommend_now();assert e.next_step()['type']=='guess'
+
+
+def test_legacy_unsure_matches_neutral_with_identical_rng():
+    rows = menu()
+    engine = RLEngine(rows, language="ko")
+    question = engine.start()
+    assert [option["id"] for option in question["options"]][-2:] == ["no", "unknown"]
+    restored = RLEngine.from_snapshot(rows, engine.snapshot())
+    assert engine.answer(question["question_id"], "unknown") == restored.answer(question["question_id"], "any")
+    assert engine.snapshot() == restored.snapshot()
+    assert engine.answered()[0]["answer_id"] == "any"
 
 
 def test_restore_and_undo_preserve_pending_choices_and_rng():
@@ -63,7 +78,7 @@ def test_new_campus_candidate_is_not_classified_and_offer_count_does_not_change_
 def test_masks_and_catalogue_permutation():
     rows=menu();a=RLEngine(rows);b=RLEngine(rows[::-1])
     answers=np.full(53,-1,dtype=np.int8);answers[0]=0
-    pa,_=a.world.probabilities(answers,np.zeros(12,dtype=bool));pb,_=b.world.probabilities(answers,np.zeros(12,dtype=bool))
+    pa,_,_=a.world.probabilities(answers,np.zeros(12,dtype=bool));pb,_,_=b.world.probabilities(answers,np.zeros(12,dtype=bool))
     assert np.allclose(pa['acceptance_probability'].numpy(),pb['acceptance_probability'].numpy()[:,::-1],atol=1e-6)
 
 
@@ -72,3 +87,30 @@ def test_restore_rejects_foreign_policy_and_catalogue():
     for change in [{'engine_version':'old'}, {'pending':['guess',-1]}]:
         with pytest.raises(ValueError):RLEngine.from_snapshot(rows,s|change)
     with pytest.raises(ValueError):RLEngine.from_snapshot(rows[::-1],s)
+
+
+
+def test_question_cap_skips_lookahead_for_rejected_proposals():
+    engine = RLEngine(menu(), max_questions=1)
+    question = engine.start()
+    # Serve forced guesses from the current scores without evaluating future questions.
+    with mock.patch("question_engines.rl.planner.question_gains", side_effect=AssertionError("unneeded lookahead")):
+        first = engine.answer(question["question_id"], "any")
+        second = engine.feedback(first["guess_id"], False)
+    assert first["type"] == second["type"] == "guess"
+    assert first["guess_id"] != second["guess_id"]
+
+
+def test_branch_scores_match_the_full_predictor_with_rejected_candidates():
+    import torch
+
+    world = RLEngine(menu()).world
+    answers = torch.zeros(5, len(FEATURE_KEYS), dtype=torch.long)
+    answers[:, 0] = torch.arange(1, 6)
+    feedback = torch.zeros(5, 12, dtype=torch.long)
+    feedback[:, 0] = 1
+    with torch.inference_mode():
+        reference = world.network.predictor(world.mean, world.std, world.mask, world.prior, answers, feedback)
+        branches = world._predict(answers, feedback, acceptance_only=True)
+    torch.testing.assert_close(branches, reference["acceptance_probability"], atol=1e-6, rtol=1e-5)
+    assert (branches[:, 0] == 0).all()

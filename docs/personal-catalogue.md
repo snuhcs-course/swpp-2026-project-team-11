@@ -60,11 +60,13 @@ schema and translated question definitions; **group mode remains DT-only**.
 
 ## Frozen personal model
 
-- Model: `personal.53.1`, 562,123 parameters.
-- Chosen checkpoint: PPO iteration 42,759, highest recorded training-window score
-  when selected for this PR. It is fixed, not a moving best-model pointer.
-- Monitoring-window score: -11.8749627266. This is a synthetic training score,
-  not measured human satisfaction or an independent validation result.
+- Model: `personal.53.3`, 561,813 parameters. The acceptance and response
+  predictors and the PPO policy train together through a shared dialogue representation.
+- Checkpoint: PPO iteration 37,733. It scored 30.91 on the fixed 1,024-profile
+  synthetic validation panel and passed all three directional regression cases.
+- The RL learner uses five answers. With existing clients, personal RL treats
+  “Not sure” as “Doesn't matter.” The other engines keep their existing answer
+  semantics, including group timeouts.
 - The checked-in NPZ contains only weights and the canonical acceptance priors;
   `assets/manifest.json` identifies the source checkpoint and SHA-256 checksums.
 - The model runs in PyTorch on **CPU**. A shared encoder handles variable candidate
@@ -73,8 +75,10 @@ schema and translated question definitions; **group mode remains DT-only**.
   its own identity/features and gets a smooth prior from the eight nearest known
   sensory profiles (`exp(-8 * mean absolute difference)`, jointly known axes).
   This prior transfer is an explicit serving assumption; calibration on actual
-  campus choices is not established by the synthetic training score.
-- Questions use softmax of DT value plus the learned correction. PPO controls
+  campus choices has not been measured.
+- DT values compare the expected gain in acceptance across the five responses
+  against the question cost. Softmax samples the questions from these values plus
+  the learned correction. PPO controls
   question selection and proposal timing. Food selection is acceptance argmax.
 - After **20 answered questions/proposal decisions in total**, serving switches
   to proposal-only mode. Rejections remove candidates; it proposes the next best

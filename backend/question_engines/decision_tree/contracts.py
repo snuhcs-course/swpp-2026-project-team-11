@@ -20,6 +20,10 @@ ANSWER_OPTIONS = (
     {"id": Answer.UNKNOWN.value, "label": "Not sure"},
 )
 
+# The personal RL learner uses the five answer levels on the scale.
+PERSONAL_ANSWER_IDS = ("yes", "probably_yes", "any", "probably_no", "no")
+
+
 LANGUAGES = ("en", "ko")
 GUESS_TEXT = "Is this what you feel like eating?"
 RECOMMENDATION_TEXT = "Enjoy your meal."

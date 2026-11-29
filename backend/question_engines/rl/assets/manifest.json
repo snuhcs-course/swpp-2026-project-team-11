@@ -1,9 +1,9 @@
 {
-  "version": "personal.53.1",
-  "checkpoint_iteration": 42759,
-  "score": -11.874962726622137,
-  "checkpoint_sha256": "1801670d7dfb652e5d42c49c6beff0d0e1d726fd9058845fc16827d558d3f554",
-  "weights_sha256": "d0cff88cd927f0a1dd9430c4bec40a5558801f68d092f206dfda443811993873",
+  "version": "personal.53.3",
+  "checkpoint_iteration": 37733,
+  "score": 30.908203125,
+  "checkpoint_sha256": "1a794be4b242fc65c368183c720752889327d3f2f4efe4e4e17e56414b6b304c",
+  "weights_sha256": "53a3102cd7ebe857f885408c15651aee827a5e73ebf91a74ed0d950c208d9b5b",
   "food_ids": [
     "food_001",
     "food_002",
@@ -328,11 +328,20 @@
     "동남아",
     "인도"
   ],
-  "parameters": 562123,
-  "source": "posterior-v10; coherent-400k-v5 synthetic population",
+  "parameters": 561813,
+  "source": "posterior-v13-joint; coherent-400k-v6-five synthetic population",
   "score_formula": "100*accepted - 5*questions - 20*offers - 100*cap_failure",
-  "score_scope": "training-session monitoring window; synthetic users, not human UX",
+  "score_scope": "fixed 1,024-profile synthetic validation set; checkpoint selection",
   "catalogue_sha256": "9470fb6b95517040a6e2e8ee3b287f27e3dd58be409cd3442c88b5d19159cd1f",
   "prompt_semantics_sha256": "65e11510a44479dfda92ae2a258c9e7d0abed736394097b01578b872f51bf07e",
-  "feature_version": "v3"
+  "feature_version": "v3",
+  "architecture": "posterior-v13-joint",
+  "answer_ids": [
+    "yes",
+    "probably_yes",
+    "any",
+    "probably_no",
+    "no"
+  ],
+  "dataset_report_sha256": "47d3448ea947550c1fa98625b600e908bfa4a507ce309a9800f7a0eb2c971725"
 }
