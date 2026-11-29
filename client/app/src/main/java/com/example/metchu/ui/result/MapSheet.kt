@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,7 +37,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -56,6 +58,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -70,7 +73,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,8 +82,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.metchu.BuildConfig
 import com.example.metchu.R
+import com.example.metchu.data.location.LocationAnswer
+import com.example.metchu.data.repository.AppContainer
 import com.example.metchu.ui.common.COLOR_FADE_MS
 import com.example.metchu.ui.common.Divider
 import com.example.metchu.ui.common.ListBox
@@ -92,24 +95,26 @@ import com.example.metchu.ui.common.SmallButton
 import com.example.metchu.ui.common.ThinIcons
 import com.example.metchu.ui.common.TopBar
 import com.example.metchu.ui.common.Unfolding
+import com.example.metchu.ui.common.askOrOpenSettings
 import com.example.metchu.ui.common.cssShadow
 import com.example.metchu.ui.common.fadingAlpha
 import com.example.metchu.ui.common.fadingColor
 import com.example.metchu.ui.common.pressScale
+import com.example.metchu.ui.common.rememberLocationPermission
 import com.example.metchu.ui.common.rememberMotion
-import com.example.metchu.ui.start.CampusCenter
+import com.example.metchu.ui.start.CampusAddressPoint
 import com.example.metchu.ui.theme.Palette
 import com.example.metchu.ui.theme.Type
-import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.LatLng
-import com.google.android.gms.maps.model.LatLngBounds
-import com.google.maps.android.compose.CameraPositionState
-import com.google.maps.android.compose.GoogleMap
-import com.google.maps.android.compose.MapUiSettings
-import com.google.maps.android.compose.MarkerComposable
-import com.google.maps.android.compose.MarkerState
-import com.google.maps.android.compose.rememberCameraPositionState
+import com.naver.maps.geometry.LatLngBounds
+import com.naver.maps.map.CameraAnimation
+import com.naver.maps.map.CameraPosition
+import com.naver.maps.map.CameraUpdate
+import com.naver.maps.map.LocationTrackingMode
+import com.naver.maps.map.NaverMap
+import com.naver.maps.map.NaverMapOptions
+import com.naver.maps.map.overlay.Align
+import com.naver.maps.map.overlay.Marker
+import com.naver.maps.map.util.MarkerIcons
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.abs
@@ -122,8 +127,11 @@ import kotlinx.coroutines.launch
  * map of restaurants under a bar, and a white sheet of them that rests at three stops.
  */
 
-/** A restaurant on the map; [id] tells apart two places of one name, such as a chain's branches. */
-data class MapPlace(val id: String, val name: String, val point: Point)
+/**
+ * A restaurant on the map; [id] tells apart two places of one name, such as a chain's branches.
+ * [line] is what the folded sheet says under its name, shown under the pin while it is chosen.
+ */
+data class MapPlace(val id: String, val name: String, val point: Point, val line: String? = null)
 
 /**
  * The map of [places] ([selected] in yellow; [focus] counts taps that bring it back to the
@@ -189,12 +197,12 @@ internal fun MapSheetScreen(
             settle(draggedStop(stop, stops.nearest(top.value), down = moved > 0, far = abs(moved) > with(density) { 40.dp.toPx() }))
         }
 
-        if (BuildConfig.HAS_MAPS_KEY) {
-            // The padding follows the resting sheet, not the finger, so the map does not slide while dragging.
+        if (AppContainer.maps) {
+            // The map keeps clear of the sheet at its half stop, whatever the sheet does; 6 dp more lifts the logo off it.
             PlacesMap(
                 places, selected, focus,
-                top = with(density) { barPx.toDp() },
-                bottom = with(density) { (height - stops.top(stop)).toDp() },
+                top = barPx.roundToInt(),
+                bottom = (height - stops.half + with(density) { 6.dp.toPx() }).roundToInt(),
                 onSelect = onSelect
             )
         }
@@ -593,92 +601,157 @@ internal fun MoreButton(open: Boolean, onOpen: () -> Unit, actions: List<MoreAct
 }
 
 /**
- * Google's map with each place's name on a pill, the chosen one yellow. When the names would
- * overlap, only the chosen one keeps its name and the others are yellow dots until the map is
- * zoomed in far enough. The camera fits the places clear of the bar ([top]) and the sheet
- * ([bottom]); a chosen place glides to the middle. Google's logo stays visible.
+ * The NAVER map of [places], each a small pin named by the SDK's own caption: the chosen one a
+ * larger yellow pin on top, named in full with its [MapPlace.line] under it, the others grey
+ * pins whose names the SDK hides where they would collide (the pins stay). The map stands still
+ * whatever the sheet does: its content padding keeps the bar ([top]) and the sheet at its half
+ * stop ([bottom]) clear, so the camera fits the places above that stop, a chosen place glides to
+ * the middle of it, and NAVER's logo stays just above it. So does the my-location button
+ * ([LocateButton]), under the sheet when it is pulled up.
  */
 @Composable
-private fun PlacesMap(places: List<MapPlace>, selected: String?, focus: Int, top: Dp, bottom: Dp, onSelect: (String) -> Unit) {
-    val start = places.firstOrNull()?.point ?: CampusCenter
-    val camera = rememberCameraPositionState { position = CameraPosition.fromLatLngZoom(LatLng(start.lat, start.lng), 16f) }
+private fun PlacesMap(places: List<MapPlace>, selected: String?, focus: Int, top: Int, bottom: Int, onSelect: (String) -> Unit) {
+    val start = places.firstOrNull()?.point ?: CampusAddressPoint
+    var map by remember { mutableStateOf<NaverMap?>(null) }
     var loaded by remember { mutableStateOf(false) }
-    val points = places.map { LatLng(it.point.lat, it.point.lng) }
+    var following by remember { mutableStateOf(false) }
     val density = LocalDensity.current
-    val measurer = rememberTextMeasurer()
+    val points = places.map { it.point }
+    val frame = { naver: NaverMap -> framingUpdate(points, density)?.let { naver.moveCamera(it.animate(CameraAnimation.Easing, CAMERA_MS)) } }
 
-    LaunchedEffect(loaded, points.toSet()) {
-        if (!loaded || points.isEmpty()) return@LaunchedEffect
-        val update = if (points.toSet().size == 1) CameraUpdateFactory.newLatLngZoom(points.first(), 16f)
-        else {
-            val bounds = LatLngBounds.builder().apply { points.forEach { include(it) } }.build()
-            CameraUpdateFactory.newLatLngBounds(bounds, with(density) { 48.dp.roundToPx() })
+    Box(Modifier.fillMaxSize()) {
+        NaverMapView(
+            NaverMapOptions().camera(CameraPosition(start.latLng, PLACE_ZOOM)).contentPadding(0, top, 0, bottom)
+                .tiltGesturesEnabled(false).rotateGesturesEnabled(false),
+            Modifier.fillMaxSize().testTag("map")
+        ) { naver ->
+            naver.setBackgroundColor(Palette.SurfaceSoft.toArgb())
+            naver.addOnLoadListener { loaded = true }
+            // The SDK stops following once the user moves the map.
+            naver.addOnOptionChangeListener { following = naver.locationTrackingMode == LocationTrackingMode.Follow }
+            loaded = naver.isLoaded
+            map = naver
         }
-        camera.animate(update, 600)
-    }
-    LaunchedEffect(focus) {
-        val point = places.firstOrNull { it.id == selected }?.point ?: return@LaunchedEffect
-        if (loaded && focus > 0) camera.animate(CameraUpdateFactory.newLatLng(LatLng(point.lat, point.lng)), 600)
-    }
-    val crowded = loaded && !camera.isMoving && crowded(camera, places, measurer, density)
+        val naver = map ?: return@Box
+        LocateButton(
+            naver, following,
+            onUnfollow = { frame(naver) },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = with(density) { bottom.toDp() } + 6.dp)
+        )
 
-    GoogleMap(
-        modifier = Modifier.fillMaxSize().testTag("map"),
-        cameraPositionState = camera,
-        contentPadding = PaddingValues(start = 14.dp, top = top, bottom = bottom + 6.dp),
-        uiSettings = MapUiSettings(mapToolbarEnabled = false, myLocationButtonEnabled = false, zoomControlsEnabled = false),
-        onMapLoaded = { loaded = true }
-    ) {
-        places.forEachIndexed { index, place ->
-            val on = place.id == selected
-            val named = on || !crowded
-            key(place.id) {
-                MarkerComposable(
-                    place.id, on, named,
-                    state = remember { MarkerState(points[index]) },
-                    anchor = Offset(0.5f, 0.5f),
-                    zIndex = if (on) 2f else if (named) 1f else 0f,
-                    onClick = { onSelect(place.id); true }
-                ) {
-                    if (named) PinLabel(place.name, on) else PinDot()
+        LaunchedEffect(loaded, points.toSet()) { if (loaded) frame(naver) }
+        LaunchedEffect(focus) {
+            val point = places.firstOrNull { it.id == selected }?.point ?: return@LaunchedEffect
+            if (loaded && focus > 0) naver.moveCamera(CameraUpdate.scrollTo(point.latLng).animate(CameraAnimation.Easing, CAMERA_MS))
+        }
+
+        places.forEach { place ->
+            key(place.id) { PlaceMarker(naver, place, place.id == selected, density) { onSelect(place.id) } }
+        }
+    }
+}
+
+/** The camera move that shows [points], with room for the pins above their places and the captions beside and under them. */
+private fun framingUpdate(points: List<Point>, density: Density): CameraUpdate? = when (val frame = framing(points)) {
+    null -> null
+    is Framing.Around -> CameraUpdate.scrollAndZoomTo(frame.point.latLng, PLACE_ZOOM)
+    is Framing.Span -> with(density) {
+        CameraUpdate.fitBounds(
+            LatLngBounds(frame.southWest.latLng, frame.northEast.latLng),
+            64.dp.roundToPx(), 48.dp.roundToPx(), 64.dp.roundToPx(), 56.dp.roundToPx()
+        )
+    }
+}
+
+/**
+ * The my-location button: a white circle, grey, or blue while [following]. The first tap asks
+ * for location (or, once Android will not ask again, opens the app's settings page); allowed,
+ * a tap shows the phone as NAVER's blue dot and follows it, and a tap while following stops and
+ * glides back to the restaurants ([onUnfollow]). The position stays on the phone.
+ */
+@Composable
+private fun LocateButton(map: NaverMap, following: Boolean, onUnfollow: () -> Unit, modifier: Modifier) {
+    val context = LocalContext.current
+    val follow = {
+        if (map.locationSource == null) map.locationSource = PhoneLocation(context)
+        map.locationTrackingMode = LocationTrackingMode.Follow
+    }
+    val permission = rememberLocationPermission { if (it == LocationAnswer.GRANTED) follow() }
+    DisposableEffect(map) { onDispose { map.locationTrackingMode = LocationTrackingMode.None } }
+    val description = stringResource(R.string.result_my_location)
+    Box(
+        modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(Palette.Surface)
+            .border(1.dp, Palette.Divider, CircleShape)
+            .clickable(role = Role.Button, onClickLabel = description) {
+                when {
+                    !permission.granted -> permission.askOrOpenSettings(context)
+                    following -> {
+                        map.locationTrackingMode = LocationTrackingMode.NoFollow
+                        onUnfollow()
+                    }
+                    else -> follow()
                 }
             }
-        }
-    }
-}
-
-/** Whether the names of [places] would overlap where the camera now shows them. */
-private fun crowded(camera: CameraPositionState, places: List<MapPlace>, measurer: TextMeasurer, density: Density): Boolean {
-    val projection = camera.projection ?: return false
-    val pad = with(density) { 20.dp.toPx() }
-    val tall = with(density) { 30.dp.toPx() }
-    return labelsOverlap(places.map { place ->
-        val at = projection.toScreenLocation(LatLng(place.point.lat, place.point.lng))
-        LabelBox(at.x.toFloat(), at.y.toFloat(), measurer.measure(place.name, PinStyle).size.width + pad, tall)
-    })
-}
-
-private val PinStyle = Type.Caption
-
-@Composable
-private fun PinLabel(name: String, on: Boolean) {
-    Box(
-        Modifier
-            .height(30.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (on) Palette.Accent else Palette.SurfaceSoft)
-            .padding(horizontal = 10.dp),
+            .semantics { contentDescription = description }
+            .testTag("myLocation"),
         contentAlignment = Alignment.Center
     ) {
-        Text(name, style = PinStyle, color = if (on) Palette.OnAccent else Palette.TextSecondary, maxLines = 1)
+        Image(ThinIcons.MyLocation, null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(fadingColor(if (following) Palette.Location else Palette.IconNav)))
     }
 }
 
-/** A place whose name does not fit: a yellow dot ringed in white. */
+/** The zoom of a single place, and how long the camera glides. */
+private const val PLACE_ZOOM = 16.0
+private const val CAMERA_MS = 600L
+
+/**
+ * [place] on [map] as an SDK marker: a tinted pin with its name under it, yellow, larger and
+ * always named when [on]; a tap on it runs [onClick].
+ */
 @Composable
-private fun PinDot() {
-    Box(Modifier.size(16.dp).clip(CircleShape).background(Palette.Surface).padding(2.dp).clip(CircleShape).background(Palette.Accent))
+private fun PlaceMarker(map: NaverMap, place: MapPlace, on: Boolean, density: Density, onClick: () -> Unit) {
+    val click by rememberUpdatedState(onClick)
+    val marker = remember(map) {
+        Marker(place.point.latLng, MarkerIcons.BLACK).apply {
+            isHideCollidedSymbols = true
+            isHideCollidedCaptions = true
+            // Under the pin, else beside or above it, where the name would collide there.
+            setCaptionAligns(Align.Bottom, Align.Right, Align.Left, Align.Top)
+            captionHaloColor = Palette.Surface.toArgb()
+            subCaptionHaloColor = Palette.Surface.toArgb()
+            subCaptionColor = Palette.TextSecondary.toArgb()
+            subCaptionTextSize = PIN_LINE_SP
+            subCaptionRequestedWidth = with(density) { 160.dp.roundToPx() }
+            setOnClickListener { click(); true }
+        }
+    }
+    SideEffect {
+        val size = if (on) PinOn else PinOff
+        marker.width = with(density) { (size * PIN_WIDTH).roundToPx() }
+        marker.height = with(density) { size.roundToPx() }
+        marker.iconTintColor = pinColor(on).toArgb()
+        marker.captionText = place.name
+        marker.captionTextSize = if (on) PIN_NAME_ON_SP else PIN_NAME_SP
+        marker.captionColor = (if (on) Palette.Text else Palette.TextSecondary).toArgb()
+        marker.subCaptionText = if (on) place.line.orEmpty() else ""
+        marker.zIndex = if (on) 1 else 0
+        marker.isForceShowIcon = on
+        marker.isForceShowCaption = on
+        if (marker.map == null) marker.map = map
+    }
+    DisposableEffect(marker) { onDispose { marker.map = null } }
 }
+
+/** The pins' heights (the SDK's pin is 4 wide to 5 tall) and their captions' sizes, in sp as the SDK takes them. */
+private val PinOn = 30.dp
+private val PinOff = 22.dp
+private const val PIN_WIDTH = 0.8f
+private const val PIN_NAME_ON_SP = 14f
+private const val PIN_NAME_SP = 12f
+private const val PIN_LINE_SP = 11f
 
 /** A restaurant's name in a sheet: 14 sp on 22. */
 internal val NameStyle = Type.Body.copy(lineHeight = 22.sp)

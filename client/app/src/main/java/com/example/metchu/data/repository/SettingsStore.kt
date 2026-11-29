@@ -1,6 +1,8 @@
 package com.example.metchu.data.repository
 
 import android.content.Context
+import com.example.metchu.data.location.LocationAnswer
+import com.example.metchu.data.location.storedLocationAnswer
 import com.example.metchu.data.model.Engine
 import com.example.metchu.data.network.RoomApi
 
@@ -43,10 +45,11 @@ private fun Set<Enum<*>>.joined(): String = sortedBy { it.ordinal }.joinToString
 
 /**
  * How far the first launch has got, in order: Churi's greeting, the language, Churi confirming
- * it, the allergies and a last word. Stored by name, so a step added here does not shift the others.
+ * it, the location (the ask, then Churi's answer to it), the allergies and a last word. Stored by
+ * name, so a step added here does not shift the others.
  */
 enum class Setup {
-    GREETING, LANGUAGE, LANGUAGE_SET, ALLERGIES, READY, DONE;
+    GREETING, LANGUAGE, LANGUAGE_SET, MY_LOCATION, MY_LOCATION_SET, ALLERGIES, READY, DONE;
 
     /** The step after this one. */
     val next: Setup get() = entries[minOf(ordinal + 1, DONE.ordinal)]
@@ -57,13 +60,25 @@ enum class Setup {
 
 /**
  * The step stored as [name]. Steps of older versions that came after the language (an account,
- * location) are gone, so those go on to the allergies, and the start screen's tip that came last
- * is done; anything else unknown starts over.
+ * the location they sent to the server) are gone, so those go on to today's location step, and the
+ * start screen's tip that came last is done; anything else unknown starts over. An install already
+ * at the allergies or past them goes on from there and never sees the location step.
  */
 fun storedSetup(name: String?): Setup = when (name) {
-    "ACCOUNT", "LOCATION" -> Setup.ALLERGIES
+    "ACCOUNT", "LOCATION" -> Setup.MY_LOCATION
     "TIP" -> Setup.DONE
     else -> Setup.entries.firstOrNull { it.name == name } ?: Setup.GREETING
+}
+
+/**
+ * The step to show on the way from [from] to [to]: while location is allowed there is nothing to
+ * ask, so the location ask is passed over, to Churi's yes going forward and to the step before
+ * it going back.
+ */
+fun setupStep(to: Setup, from: Setup, locationAllowed: Boolean): Setup = when {
+    to != Setup.MY_LOCATION || !locationAllowed -> to
+    from < to -> Setup.MY_LOCATION_SET
+    else -> Setup.MY_LOCATION.previous
 }
 
 /** RL unless the decision tree was picked: the LLM engine is switched off, so a stored choice of it falls back too. */
@@ -100,8 +115,13 @@ class SettingsStore(context: Context) {
         get() = storedSetup(prefs.getString(SETUP, null))
         set(value) = prefs.edit().putString(SETUP, value.name).apply()
 
-    /** Forgets every choice and the first launch's progress. */
-    fun clear() = prefs.edit().clear().apply()
+    /** How the last request for location ended, or null before the first; see locationAnswer. */
+    var locationAnswer: LocationAnswer?
+        get() = storedLocationAnswer(prefs.getString(LOCATION_ANSWER, null))
+        set(value) = prefs.edit().putString(LOCATION_ANSWER, value?.name).apply()
+
+    /** Forgets every choice and the first launch's progress, at once, so a restart right after keeps that. */
+    fun clear() = prefs.edit().clear().commit()
 
     private companion object {
         const val FILE = "settings"
@@ -113,5 +133,6 @@ class SettingsStore(context: Context) {
         const val LEGACY_PRICE = "price"
         const val ROUND_SECONDS = "round_seconds"
         const val SETUP = "setup"
+        const val LOCATION_ANSWER = "location_answer"
     }
 }

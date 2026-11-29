@@ -29,6 +29,8 @@ object Palette {
     val Divider = Color(0xFFE6E6E6)
     val SurfaceSoft = Color(0xFFF7F7F7)
     val Surface = Color.White
+    /** The my-location button while the map follows the user. */
+    val Location = Color(0xFF4597F8)
 }
 
 /** Pretendard, subset to KS X 1001 Hangul and Latin and renamed as the OFL requires. */

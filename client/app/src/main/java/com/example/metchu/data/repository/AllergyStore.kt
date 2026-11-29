@@ -15,6 +15,9 @@ class AllergyStore(context: Context) {
         }
         set(value) = prefs.edit().putStringSet(KEY, value.map { it.id }.toSet()).apply()
 
+    /** Forgets the allergies at once, so a restart right after keeps that. */
+    fun clear() = prefs.edit().clear().commit()
+
     private companion object {
         const val FILE = "profile"
         const val KEY = "allergies"

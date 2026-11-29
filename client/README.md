@@ -133,23 +133,50 @@ METCHU_PUBLIC_URL=https://metchu.example.com
 built once with `metchu.baseUrl=https://metchu.example.com/`. The token is a
 secret like the API key: keep it in `.env` only.
 
-### Maps (Google Maps key)
+### Maps (NAVER Maps client ID)
 
-Home shows a still map (lite mode) in a circle around the first picked area, and
-the result screen shows the cafeterias serving the dish on a Google map, in
-Google's own map style. Both need a Google Maps API key with **Maps SDK for
-Android** enabled (Google Cloud Console > APIs & Services). Put it in the
-untracked `client/local.properties` and rebuild:
+Home shows a still map in a circle around the phone or the campus, and the result screens
+show the restaurants on a map; both are NAVER maps (`com.naver.maps:map-sdk`, from NAVER's
+own Maven repository, `settings.gradle.kts`). They need the client ID of a NAVER Cloud Platform
+**Maps** application (console > Application Services > Maps > Application) with **Dynamic Map**
+selected and the Android package `com.example.metchu` registered. Put it in the untracked
+`client/local.properties` and rebuild:
 
 ```properties
-metchu.mapsApiKey=AIza...
+metchu.naverMapClientId=...
 ```
 
-Without the key the app works and leaves both maps out (a plain grey area on
-the result screen). The key ends up inside the APK, so restrict it to Android
-apps (package `com.example.metchu` and your signing certificate's SHA-1) in the
-console; never commit it. The Maps terms require Google's logo to stay visible; the
-result map keeps it just above the sheet with map padding.
+A build without `local.properties` (CI) reads it from the `METCHU_NAVER_MAP_CLIENT_ID`
+environment variable instead. The manifest hands it to the SDK as `com.naver.maps.map.NCP_KEY_ID`.
+Without the ID the app works and draws no map: a grey circle on home, a plain grey area on the
+result screens, and the launch splash does not wait for a map. With a wrong ID, or one without
+the package registered, the SDK shows a toast with the error code (401 the ID or package, 429
+Dynamic Map not selected or over quota) and the maps stay grey. The ID ends up inside the APK;
+the package registered in the console is what restricts it. Never commit it. NAVER's terms
+require its logo to stay uncovered and as provided (the SDK has no other colours of it): home
+keeps it inside the circle with a logo margin, and the result maps keep it just above the sheet's
+half stop. The logo takes no tap on any map (`logoClickEnabled(false)`, `plainOptions` in
+`ui/result/NaverMapView.kt`): a tap would open the SDK's dialog with its legend, legal notice
+and open source licences. NAVER's guide
+asks an app that turns the tap off to offer the legal notice and the open source licences in a
+menu of its own, so Settings has a box with "NAVER Map legal notice" (네이버 지도 법적 공지) and
+"Open source licences" (오픈소스 라이선스) that open the SDK's own screens,
+`com.naver.maps.map.app.LegalNoticeActivity` and `OpenSourceLicenseActivity` (`MapNotices`).
+
+The result maps (a solo result, a room's restaurants, one saved restaurant) stand still
+whatever the sheet does: their content padding keeps the bar and the sheet at its half stop
+clear, set once, so dragging or snapping the sheet moves nothing on the map. The camera fits the
+restaurants above the half stop, a chosen restaurant glides to the middle of that area, and the
+logo and the my-location button stay just above it (the sheet covers them when pulled up).
+Each restaurant is an SDK `Marker`: a small pin (`MarkerIcons.BLACK` tinted `LineStrong` grey, or a
+larger `Accent` yellow one for the chosen restaurant: `pinColor`, the same colours as the pins
+beside the names in the sheet) with the name as the SDK's caption (12 sp grey, or 14 sp
+dark for the chosen one, which also has "dish · price", "Agree n" or the saved place's first line
+as its sub-caption) on a white halo. The SDK places a caption under the pin, else beside or
+above it, and hides the captions that would still collide (`isHideCollidedCaptions`), keeping
+every pin, and hides its own map symbols under the pins (`isHideCollidedSymbols`); the chosen
+marker is on top and always shows its pin and caption. Two restaurants at one spot (자하연 2층
+and 3층, 3식당 and 두레미담) share one pin, the chosen one's. A tap on a pin chooses it.
 
 ### Google sign-in (optional)
 
@@ -184,14 +211,37 @@ The device needs Google Play services and a Google account (an emulator with a P
 image works once you sign in to Google on it). Google shows its own account picker; closing
 it changes nothing.
 
-The app has no location permission and never reads or sends the phone's position
-(i5-A1). The filter picks where to eat instead, one or more of: on campus (the
+The phone's position stays on the phone (i5-A19): it is only drawn as NAVER's blue dot on the
+result maps, and no request carries it (`NoLocationSentTest` checks the session, prewarm and room
+bodies). The first launch asks for location once (allowing it is optional), and the result maps'
+my-location button (a white 40 dp circle at the bottom right, above the half stop) asks again on
+its first tap, or opens the app's system settings once Android will not ask any more; allowed, a
+tap moves the map to the phone and follows it (the icon turns blue, `Palette.Location`), and a
+tap while following stops and glides back to the restaurants (moving the map also stops
+following). The position comes from Android's own `LocationManager` (`ui/result/PhoneLocation.kt`),
+so the app needs no Google Play location library. Home's map only centres on it, with no dot:
+it opens at once on the last known fix, of any age (`lastFix`), or without location or a fix on
+the point of the SNU Gwanak campus's address (서울특별시 관악구 관악로 1, 37.459882,
+126.951905; `CampusAddressPoint`; `homeCenter`). With location allowed it
+then listens for one new fix within 100 m for up to 10 s (`freshFix`) and, once the map has
+first drawn, glides there over 700 ms at the same zoom; the reveal does not run again and the
+splash does not wait for the fix. Settings shows
+whether location is allowed and its row asks for it, or opens the system settings to change it.
+An app cannot take back its own location permission (`revokeSelfPermissionsOnKill` and a
+restart took nothing back on an Android 15 phone), so with location allowed the developer
+menu's reset first opens the app's page in the system settings (`AppContainer.openAppSettings`,
+which UI tests replace) for the user to turn location off there, and resets once the app is back
+on screen (`ON_RESUME`; the pending reset is saved state, so it also survives the process Android
+ends when the permission is taken back). Without location it resets at once. While location is
+allowed the first launch passes over the location ask (`setupStep`), going forward and back, and
+shows Churi's yes in its place.
+
+The filter picks where to eat instead of a position (i5-A1), one or more of: on campus (the
 cafeterias), near 서울대입구역 and near 낙성대역 (i5-A7); the server keeps only the restaurants
 of those areas (backend/README.md, "Areas", which also gives the rollout order: the server
-before the APK). The home map centers on the first picked area: the campus or the
-station. The result and group maps show the restaurants only: no user dot, distances,
-walking times or locate button. Walking directions pass only the destination, and the
-map app picks the start itself.
+before the APK). The home map centres on the phone or the campus (see above), whatever is picked. The maps show
+no distances or walking times. Walking directions pass only the destination, and the map app
+picks the start itself.
 
 ## Screens
 
@@ -199,18 +249,18 @@ The app stays in portrait: it does not turn with the phone.
 
 | When | Screen | Actions |
 | --- | --- | --- |
-| first launch | After the "metchu!" splash, Churi says hello (in both languages), asks the language (Korean or English, asked in both), confirms it in that language ("Let’s talk in English!", 한국어로 얘기해요!), asks about allergies (a four-column grid of round toggles that scrolls, a note that they change in Settings; English names in 12 sp), then, still at the top right, "Great! Shall we find something to eat today?" | each step is a full screen; its continue button turns yellow once Churi has finished talking; a language switches the app at once; ‹ returns to the step before; Start goes home; an older install that stopped at the removed account or location step goes on at Allergies, and one that stopped at the removed start-screen tip goes home |
-| no session | Home: the "metchu!" wordmark, "A few questions, and I'll pick your meal.", Churi on a round map of the first picked area (the SNU administration building for campus, else the station, at zoom 15; a grey circle without a Maps key), "Find my meal", and "Create a room" and "Join by code" side by side | "Find my meal" opens the filter; the two room buttons open the room's screens (a guest names themselves first); the gear (top-right) opens Settings; while a session was left with home, an underlined grey "Back to your last session" (지난 추천으로 돌아가기) centred just above "Find my meal" returns to it, fading in and out |
+| first launch | After the "metchu!" splash, Churi says hello (in both languages), asks the language (Korean or English, asked in both), confirms it in that language ("Let’s talk in English!", 한국어로 얘기해요!), asks for location (Figma intro4-location: "To show where you are on the map, I need your location!" over a drawing of Android's dialog with "While using the app" ringed in yellow, a white "Not now" over a yellow "Allow location") and answers (intro4-granted "Nice! Now you can see where you are on the map.", shown in place of the ask when location is allowed already, or intro4-denied "No problem! You can allow it later in Settings." with a white "Allow location" over Continue), asks about allergies (a four-column grid of round toggles that scrolls, a note that they change in Settings; English names in 12 sp), then, still at the top right, "Great! Shall we find something to eat today?" | each step is a full screen; its continue button turns yellow once Churi has finished talking; a language switches the app at once; ‹ returns to the step before; Start goes home; Allow location shows Android's dialog, and Not now or a refusal goes on to the denied line; an install that stopped at the removed account or old location step (both after the language) goes on at the location step, and one already at Allergies or past them goes on without it, and one that stopped at the removed start-screen tip goes home |
+| no session | Home: the "metchu!" wordmark, "A few questions, and I'll pick your meal.", Churi on a round map around the phone's last known place, or the campus's address point (관악로 1) without location or a fix, which glides to a fresh fix when one comes (zoom 15.5, no gestures, no location dot; a grey circle without a NAVER Maps client ID), "Find my meal", and "Create a room" and "Join by code" side by side | "Find my meal" opens the filter; the two room buttons open the room's screens (a guest names themselves first); the gear (top-right) opens Settings; while a session was left with home, an underlined grey "Back to your last session" (지난 추천으로 돌아가기) centred just above "Find my meal" returns to it, fading in and out |
 | Find my meal | Filter: Churi asks "What kind of meal are we after?" over a box with rows Meal (Breakfast / Lunch / Dinner), Place (Campus / SNU Stn / Nakseongdae; 교내 / 서울대입구 / 낙성대; English picks in 12 sp so the row fits on a 360 dp phone) and Price (₩ / ₩₩ / ₩₩₩), a two-line note (pick every place and price range; what each ₩ covers) and Start | the meal is one pick and starts at the next one the cafeterias serve; places and price ranges take one or more, each tap turning one on or off, and are kept for the next launch; with no place or no price range Start turns grey, does not start and reads "Pick a place" or "Pick a price range" (장소를 선택해주세요, 가격을 선택해주세요); Start sends the session, Churi nods and says "Hang on, I'm looking for your meal!" while the button stays grey (at least 0.7 s), then the question fades in; ‹ or Back goes home |
 | Create a room, Join by code (guest) | Name: Churi asks "What should I call you?", a name field, a note that everyone in the room sees it and signing in uses the account name | "Next" needs a name and goes on to the room's screen; the name is offered again next time; ‹ goes home |
 | Create a room | The filter's rows plus Time limit (10, 15, 30 or 60 s; 15 at first), the note and "Create a room" | the choices work and are kept as on the filter; the button is grey and takes no taps while the room is created; a failure covers the screen (see "Problems" below); ‹ returns to the name (a guest) or home |
 | Join by code | Four round code places filled from an in-app number pad with round keys (the next place ringed in yellow) | "Join" turns yellow once four digits are there and is grey while joining; a wrong, started or full room, too many attempts or no server cover the screen (see "a failed request" below), and "Go back" returns to the code; ‹ returns to the name (a guest) or home |
-| gear | Settings: the account row (signed out: "Not signed in"; signed in: the username), one box with Bookmarks, History, Allergies and Language (what is picked on the right), the Developer menu in its own box, and the team's names | every change is kept at once; the account row opens Log in (one box for the username and password, "Log in", "Continue with Google" when built with it, and "No account yet? Sign up" under them, whose underlined link adds the confirmation) or, signed in, Account (username, Google link, "Log out"); a guest who opens Bookmarks or History logs in first and then sees the list; Allergies is the first launch's grid with the AI note; Language checks the one shown; the Developer menu picks the engine (an engine that is off is greyed out and says so), resets the app to its first launch (choices, allergies, language and a session left with home forgotten, still signed in) and deletes all bookmarks or all history (signed in only; the row then says "Deleted") |
+| gear | Settings: the account row (signed out: "Not signed in"; signed in: the username), a box with Bookmarks and History, one with Allergies, Location permission ("Allowed" / "Not allowed") and Language (what is picked or allowed on the right), a box with "NAVER Map legal notice" and "Open source licences" (the SDK's screens; see "Maps"), the Developer menu in its own box, and the team's names | every change is kept at once; the account row opens Log in (one box for the username and password, "Log in", "Continue with Google" when built with it, and "No account yet? Sign up" under them, whose underlined link adds the confirmation) or, signed in, Account (username, Google link, "Log out"); a guest who opens Bookmarks or History logs in first and then sees the list; Allergies is the first launch's grid with the AI note; Language checks the one shown; the Developer menu picks the engine (an engine that is off is greyed out and says so), resets the app to its first launch (choices, allergies, language and a session left with home forgotten, still signed in; with location allowed, the app's system settings page opens first so the user can turn location off, and the reset follows on the way back) and deletes all bookmarks or all history (signed in only; the row then says "Deleted") |
 | Bookmarks, History | The account's saved restaurants (name, the address under it when the server knows one, since the campus cafeterias have none, and a yellow star) or the dishes it was recommended (name, then restaurant and the local time, e.g. "26/11/07 오후 1:23" or "11/07/26 1:23 PM"), newest first | ‹ returns to Settings; a list that takes more than a moment shows pulsing grey rows until it comes; an empty list says so in a grey line ("No bookmarks yet." / "No recommendations yet."); only a failed load offers "Try again"; a row opens its restaurant alone on the map (Figma 즐겨찾기 → 식당, 추천 기록 → 식당): the bar names the restaurant (a bookmark) or the dish it was recommended (history), with ‹ only; the sheet has the restaurant with its yellow pin, its address when the server knows one (under the dish, for history), its star, and Directions and Open in maps; no home, no chevron, no + and no All menus (there is no session to read the menu from); ‹ or Back returns to the list. The map, the pin and the two buttons use the `lat` and `lng` the list's item carries (i5-A16); an item without them opens on campus with no pin and no buttons |
 | Account | Log in or Create an account: username, password (twice to create one), the rules, "Continue with Google" in a build with a Google client ID | "No account yet? Sign up" / "Already have an account? Log in" under the buttons switches between the two (only the underlined word is a link); a problem shows in yellow under the line below the fields (the rules, when signing up), which stays; the token is kept in its own preferences file, which backup leaves out |
 | `question` | Churi in the middle asks the question in its bubble (typed in); the progress bar across the top between ‹ and home, on the line of their icons, with the phase right under it and "Recommend now" once there is an answer; the answer picked in words under Churi; the five-circle slider (✕ … ✓) under "No", "Doesn't matter" and "Yes"; Continue | a tap or a finger drawn along the slider picks an answer (letting go well off the row keeps the earlier pick) and the yellow fill glides to it; Continue waits for an answer and for Churi to finish typing, then sends it while Churi nods, and stays grey until the reply; ‹ or Back undoes (on the first question, leaves for the filter); home leaves |
 | `guess`, `recommendation`, before the map | The reveal (Figma result · 째릿, 안내 1, 안내 2): the question fades, Churi hops with a "!" and glares, then says "For lunch today… how about **dish**?" and, after Continue, why: the server's reason, "Working out why this suits you…" while it is written, or a short line when there is none | Continue is grey while Churi types; on the session's first dish (a `guess`) Churi adds "Fancy something else? Tap + on the map."; Continue on the reason fades the map in over Churi and slides its sheet up; ‹ goes from the reason to the dish and from the dish back to the last question |
-| `guess`, `recommendation`, map | The dish in the bar (with a chevron that lists the dishes found so far when there are several), a 1 dp line under it, a Google map with each restaurant's name on a pill (the chosen one yellow; when names would overlap, only the chosen one keeps its name and the others are yellow dots until the map is zoomed in), and a sheet listing the restaurants: the name (always dark) with a 16 dp pin 2 dp after it (yellow for the chosen restaurant, grey `LineStrong` for the others, fading over 150 ms; Figma 04-result, C2), "dish · price", the address when the server knows one (none for the campus cafeterias), a star when signed in, and All menus / Directions / Open in maps; the folded sheet keeps the chosen name with its yellow pin | the sheet rests at half, up under the bar (no grabber, no corners) or down to the chosen restaurant's line; its grabber drags it or a tap moves it one stop, and its list scrolls at every stop but the lowest; a row or pin chooses the restaurant and glides the map to it; the star saves or removes the restaurant (A4); All menus is outlined in yellow and opens the restaurant's dishes at this meal under it, the dish found in yellow (pulsing grey rows while they take more than a moment); Directions opens a walking route in Naver Map, else Kakao Map's web link, with only the destination; Open in maps shows the place in Naver Map, any map app (`geo:`) or Kakao Map's web link; the yellow + opens into "Find another" and a tap on that turns the dish down and asks on, a tap elsewhere closes it; leaving (‹, which undoes, Find another or home) drops the sheet and fades the map out blurring (API 31+) |
+| `guess`, `recommendation`, map | The dish in the bar (with a chevron that lists the dishes found so far when there are several), a 1 dp line under it, a NAVER map with a grey pin and name for each restaurant (the chosen one a larger yellow pin with "dish · price" under its name; names that would collide are hidden by the SDK, the pins stay; see "Maps") and the my-location button, and a sheet listing the restaurants: the name (always dark) with a 16 dp pin 2 dp after it (yellow for the chosen restaurant, grey `LineStrong` for the others, fading over 150 ms; Figma 04-result, C2), "dish · price", the address when the server knows one (none for the campus cafeterias), a star when signed in, and All menus / Directions / Open in maps; the folded sheet keeps the chosen name with its yellow pin | the sheet rests at half, up under the bar (no grabber, no corners) or down to the chosen restaurant's line; its grabber drags it or a tap moves it one stop, and its list scrolls at every stop but the lowest; a row or pin chooses the restaurant and glides the map to it; the star saves or removes the restaurant (A4); All menus is outlined in yellow and opens the restaurant's dishes at this meal under it, the dish found in yellow (pulsing grey rows while they take more than a moment); Directions opens a walking route in Naver Map, else Kakao Map's web link, with only the destination; Open in maps shows the place in Naver Map, any map app (`geo:`) or Kakao Map's web link; the yellow + opens into "Find another" and a tap on that turns the dish down and asks on, a tap elsewhere closes it; leaving (‹, which undoes, Find another or home) drops the sheet and fades the map out blurring (API 31+) |
 | room `lobby` | Churi asks the host to share the code (others: it waits for the host; a full room: "The room is full! Shall we start?"), the code in four round places, "n here · up to 8" ("8 here" once full) over a list of who is here (this phone's row in yellow with "(you)", "Host" and allergies on the right, then "Waiting for friends to join" until the room is full), a note on the time limit and private answers, and at the bottom a round share button (Android's share sheet; always there) left of the main button | the host's "Start · N" is grey while the host is alone or the room is starting (TalkBack then reads it as loading); others have a grey "We'll start when the host does" in its place; a full list scrolls inside its box; ‹ or Back leaves the room and goes home |
 | room `asking` | The progress bar across the top on the line of the home icon (no ‹), with "Question n / max · phase" under it; the members' initials over Churi's bubble, this phone's first, four to a row with a second row above (yellow ring and check once answered, never what); the shared question in the bubble; "Answer within N s" under Churi (`round_seconds`, the host's pick) until an answer is picked; the slider and Continue as on a solo question | Continue sends the answer picked, which is final; the button then reads "Waiting for the others"; a press still held when the round moves on picks nothing; in the last 5 s without an answer the phone ticks once; at 0 the server answers "not sure" for the silent; home or Back asks before leaving on a full screen (Churi: "Leave the room? You can't come back in.", "Leave" / "Stay"), since nobody can come back |
 | room `done`, before the list | The reveal as on a solo result, without ‹: "For lunch today… how about A or B?" (A이나/A나 B by A's last sound), then why (the engine's reason kind: balanced, or no one unhappy) | Continue on the reason opens the restaurants |
@@ -267,10 +317,13 @@ one: a small grey note under the top bar until the next request.
 Screens are white under a transparent navigation bar; scrolling ones fade into
 white above it. Every cold start shows the "metchu!" splash for at least 0.7 s over the first screen; when
 that is home, the splash stays until home's map has drawn (2.5 s at most), then fades. Android
-12+ shows a plain white system splash before it. The first time home comes in (after the splash,
-or after the first launch's steps, during which the map is started unseen so it is ready), its
-round map opens out from the centre as a growing circle (600 ms, once the screen has come in
-and the map has drawn), the map itself staying still. Screens change with short fades,
+12+ shows a plain white system splash before it. Every time home comes in (after the splash or
+the first launch's steps, during which the map is started unseen so it is ready, back from the
+settings, a session, a room or a result), its round map
+opens out from the centre as a growing circle (600 ms) once the screen has come in and the map
+has drawn a full, settled frame with its labels (2.5 s at most), the map itself staying still.
+The map is drawn while still clipped away, since a TextureView map that is not drawn stops
+rendering. Screens change with short fades,
 but Churi does not fade between two screens that both show it: there is one Churi
 (`ui/common/ChuriStage.kt`), and each screen only marks where it stands (`ChuriSpot`). Churi
 flies there from the last screen's spot (420 ms) above both screens, keeping its breath, blinks,
@@ -315,6 +368,7 @@ data/repository/RecommendRepository.kt   the session requests; with RoomReposito
 data/repository/RoomRepository.kt   the room requests, with the member token
 data/repository/AllergyStore.kt     the user's allergies, on this device
 data/repository/SettingsStore.kt    the engine, areas, price ranges and round time choices and the first launch's progress, on this device
+data/location/LocationPermission.kt the location permissions and how a request for them ended (local only)
 ui/main/MainActivity.kt             hosts the Compose app
 ui/main/MetchuApp.kt                picks the screen for the session's step; the problem screens over it
 ui/main/Problems.kt                 which button each failure's screen gets, and why nothing can be recommended
@@ -324,7 +378,7 @@ ui/setup/                           the first launch's steps
 ui/settings/                        the settings and their pages: allergies, language, developer menu
 ui/account/                         log in, the account, bookmarks and history, AccountViewModel
 ui/question/                        the question screen and its reveal (SessionStage), the answer slider, progress
-ui/result/                          the map-and-sheet screens (a result, a saved restaurant), map labels, directions and map links
+ui/result/                          the map-and-sheet screens (a result, a saved restaurant), their markers, framing and my-location button, directions and map links
 ui/group/                           group mode: name, new room, join, lobby, shared question, restaurants, the decision and leaving; GroupViewModel polls the room
 ui/common/                          shared buttons, pills, sheets; Kit.kt and ChuriScreen.kt hold the metchu-new kit
 ui/theme/Theme.kt                   colors, font and text sizes of the design foundation board

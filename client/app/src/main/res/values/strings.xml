@@ -39,6 +39,15 @@
     <string name="intro_allergies">Any allergies, or anything you can’t eat?</string>
     <string name="intro_allergies_note">You can change these later in Settings.\nPlease double-check ingredients with the restaurant.</string>
     <string name="intro_ready">Great! Shall we find something to eat today?</string>
+    <string name="intro_location">To show where you are on the map, I need your location!</string>
+    <string name="intro_location_allow">Allow location</string>
+    <string name="intro_location_later">Not now</string>
+    <string name="intro_location_granted">Nice! Now you can see where you are on the map.</string>
+    <string name="intro_location_denied">No problem! You can allow it later in Settings.</string>
+    <string name="intro_location_dialog">Allow metchu! to access this device’s location?</string>
+    <string name="intro_location_precise">Precise</string>
+    <string name="intro_location_approximate">Approximate</string>
+    <string name="intro_location_while_using">While using the app</string>
 
     <!-- account -->
     <string name="account_username">Username</string>
@@ -88,6 +97,11 @@
     <string name="engine_llm">LLM engine</string>
     <string name="engine_unavailable">Not available now</string>
     <string name="allergies_none">None</string>
+    <string name="settings_location">Location permission</string>
+    <string name="settings_location_on">Allowed</string>
+    <string name="settings_location_off">Not allowed</string>
+    <string name="settings_map_legal">NAVER Map legal notice</string>
+    <string name="settings_map_licences">Open source licences</string>
     <string name="settings_developer">Developer menu</string>
     <string name="settings_credits">Team 11 · 구본재, 김신서, 이민규, 이승호</string>
     <string name="dev_reset">Reset the app</string>
@@ -140,6 +154,7 @@
     <string name="result_home">Start over</string>
     <string name="result_more">Find another</string>
     <string name="result_sheet_toggle">Show more or fewer cafeterias</string>
+    <string name="result_my_location">My location</string>
     <string name="price_won">%1$s won</string>
     <string name="price_unknown">Price not listed</string>
     <string name="offer_none">No cafeteria listed</string>

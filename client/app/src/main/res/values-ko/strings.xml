@@ -27,6 +27,15 @@
     <string name="intro_allergies">혹시 알러지가 있거나 못 먹는 재료가 있나요?</string>
     <string name="intro_allergies_note">알러지 정보는 나중에 설정에서 바꿀 수 있어요.\n정확한 식재료 정보는 식당에서 한 번 더 확인해 주세요.</string>
     <string name="intro_ready">좋아요! 이제 오늘 먹을 메뉴를 찾아볼까요?</string>
+    <string name="intro_location">지도에 현재 위치를 표시하려면 위치 정보가 필요해요!</string>
+    <string name="intro_location_allow">위치 허용하기</string>
+    <string name="intro_location_later">나중에</string>
+    <string name="intro_location_granted">잘했어요! 이제 지도에서 현재 위치를 볼 수 있어요.</string>
+    <string name="intro_location_denied">괜찮아요! 위치 권한은 나중에 설정에서 허용할 수 있어요.</string>
+    <string name="intro_location_dialog">metchu!에서 이 기기의 위치 정보에 액세스하도록 허용할까요?</string>
+    <string name="intro_location_precise">정확한 위치</string>
+    <string name="intro_location_approximate">대략적인 위치</string>
+    <string name="intro_location_while_using">앱 사용 중에만 허용</string>
 
     <string name="account_username">아이디</string>
     <string name="account_password">비밀번호</string>
@@ -74,6 +83,11 @@
     <string name="engine_llm">LLM 엔진</string>
     <string name="engine_unavailable">지금은 사용할 수 없어요</string>
     <string name="allergies_none">없음</string>
+    <string name="settings_location">위치 권한</string>
+    <string name="settings_location_on">허용됨</string>
+    <string name="settings_location_off">허용 안 됨</string>
+    <string name="settings_map_legal">네이버 지도 법적 공지</string>
+    <string name="settings_map_licences">오픈소스 라이선스</string>
     <string name="settings_developer">개발자 메뉴</string>
     <string name="settings_credits">팀 11 구본재, 김신서, 이민규, 이승호</string>
     <string name="dev_reset">앱 처음 상태로 되돌리기</string>
@@ -124,6 +138,7 @@
     <string name="result_home">처음으로</string>
     <string name="result_more">메뉴 더 찾기</string>
     <string name="result_sheet_toggle">식당 목록 펼치거나 접기</string>
+    <string name="result_my_location">내 위치</string>
     <string name="price_won">%1$s원</string>
     <string name="price_unknown">가격 정보 없음</string>
     <string name="offer_none">이 메뉴를 파는 식당 정보가 없어요</string>

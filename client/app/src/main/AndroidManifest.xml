@@ -2,6 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Only for the blue dot on the result maps: the position stays on the phone and is
+         never sent to the server, which takes a picked area instead. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
     <!-- usesCleartextTraffic: the development server is plain http on the LAN.
          A Cloudflare Tunnel address (manage.py serve_public) is https. -->
@@ -18,8 +22,8 @@
         android:usesCleartextTraffic="true">
 
         <meta-data
-            android:name="com.google.android.geo.API_KEY"
-            android:value="${mapsApiKey}" />
+            android:name="com.naver.maps.map.NCP_KEY_ID"
+            android:value="${naverMapClientId}" />
 
         <!-- configChanges: a language switch redraws the screen in place, so it keeps its
              transitions instead of the activity restarting. adjustResize: a screen with a field

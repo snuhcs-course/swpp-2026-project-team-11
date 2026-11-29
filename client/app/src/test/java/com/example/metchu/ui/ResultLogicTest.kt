@@ -12,14 +12,18 @@ import com.example.metchu.ui.group.orIntro
 import com.example.metchu.ui.main.ProblemButton
 import com.example.metchu.ui.main.problemButton
 import com.example.metchu.ui.main.unavailableMessage
-import com.example.metchu.ui.result.LabelBox
+import com.example.metchu.ui.result.Framing
+import com.example.metchu.ui.result.MapNotices
 import com.example.metchu.ui.result.Point
-import com.example.metchu.ui.result.labelsOverlap
+import com.example.metchu.ui.result.framing
 import com.example.metchu.ui.result.mapLinks
 import com.example.metchu.ui.result.pinColor
 import com.example.metchu.ui.theme.Palette
+import com.naver.maps.map.app.LegalNoticeActivity
+import com.naver.maps.map.app.OpenSourceLicenseActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -88,28 +92,26 @@ class GroupStageTest {
     }
 }
 
-class MapLabelsTest {
+class MapTest {
+
+    @Test
+    fun settingsOfferTheLegalNoticeAndLicencesNaverAsksForWithoutTheLogosTap() {
+        assertEquals(listOf(LegalNoticeActivity::class.java, OpenSourceLicenseActivity::class.java), MapNotices.map { it.second })
+    }
+
+    @Test
+    fun theMapCentresOnOneSpotAndBoxesSeveral() {
+        val a = Point(37.46, 126.95)
+        val b = Point(37.48, 126.94)
+        assertNull(framing(emptyList()))
+        assertEquals(Framing.Around(a), framing(listOf(a, a)))
+        assertEquals(Framing.Span(Point(37.46, 126.94), Point(37.48, 126.95)), framing(listOf(a, b, a)))
+    }
 
     @Test
     fun theChosenRestaurantsPinIsYellowAndTheOthersGrey() {
         assertEquals(Palette.Accent, pinColor(true))
         assertEquals(Palette.LineStrong, pinColor(false))
-    }
-
-    @Test
-    fun labelsThatTouchOverlapAndLabelsApartDoNot() {
-        val a = LabelBox(100f, 100f, 80f, 30f)
-        assertTrue(labelsOverlap(listOf(a, LabelBox(170f, 110f, 80f, 30f))))
-        assertFalse(labelsOverlap(listOf(a, LabelBox(181f, 100f, 80f, 30f))))
-        assertFalse(labelsOverlap(listOf(a, LabelBox(100f, 131f, 80f, 30f))))
-        assertFalse(labelsOverlap(listOf(a)))
-    }
-
-    @Test
-    fun anyOverlappingPairCrowdsTheMap() {
-        val apart = listOf(LabelBox(0f, 0f, 50f, 30f), LabelBox(200f, 0f, 50f, 30f), LabelBox(400f, 0f, 50f, 30f))
-        assertFalse(labelsOverlap(apart))
-        assertTrue(labelsOverlap(apart + LabelBox(420f, 10f, 50f, 30f)))
     }
 
     @Test

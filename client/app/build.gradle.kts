@@ -29,11 +29,12 @@ android {
         val baseUrl = localProperties.getProperty("metchu.baseUrl") ?: "https://theology-panning-custody.ngrok-free.dev/"
         buildConfigField("String", "BASE_URL", "\"$baseUrl\"")
 
-        // A Google Maps key with "Maps SDK for Android" enabled. Without one the
-        // result screen leaves the map out.
-        val mapsApiKey = localProperties.getProperty("metchu.mapsApiKey").orEmpty()
-        manifestPlaceholders["mapsApiKey"] = mapsApiKey
-        buildConfigField("boolean", "HAS_MAPS_KEY", mapsApiKey.isNotBlank().toString())
+        // A NAVER Cloud Platform Maps client ID (local.properties, else the environment, as on CI).
+        // Without one the app draws no map: grey areas where the maps would be.
+        val naverMapClientId = localProperties.getProperty("metchu.naverMapClientId")
+            ?: System.getenv("METCHU_NAVER_MAP_CLIENT_ID").orEmpty()
+        manifestPlaceholders["naverMapClientId"] = naverMapClientId
+        buildConfigField("boolean", "HAS_NAVER_MAP_KEY", naverMapClientId.isNotBlank().toString())
 
         // The client ID of the team's web OAuth client (the server's METCHU_GOOGLE_CLIENT_ID).
         // Google addresses the sign-in token to it. Without one the app hides Google sign-in.
@@ -88,7 +89,6 @@ dependencies {
     implementation(libs.material)
     implementation(libs.androidx.activity)
     implementation(libs.androidx.constraintlayout)
-    implementation(libs.play.services.maps)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.foundation)
@@ -98,8 +98,8 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.naver.map.sdk)
     implementation(libs.androidx.lifecycle.process)
-    implementation(libs.maps.compose)
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services.auth)
     implementation(libs.googleid)

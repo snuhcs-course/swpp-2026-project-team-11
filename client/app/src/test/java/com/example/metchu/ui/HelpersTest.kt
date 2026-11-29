@@ -12,10 +12,9 @@ import com.example.metchu.ui.result.Point
 import com.example.metchu.ui.result.cafeteriaList
 import com.example.metchu.ui.result.directionsLinks
 import com.example.metchu.ui.result.openFirst
-import com.example.metchu.ui.start.CampusCenter
+import com.example.metchu.ui.start.CampusAddressPoint
 import com.example.metchu.ui.start.Meal
-import com.example.metchu.ui.start.center
-import com.example.metchu.ui.start.mapCenter
+import com.example.metchu.ui.start.homeCenter
 import com.example.metchu.ui.start.startBlocker
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -101,17 +100,12 @@ class AreaTest {
     }
 
     @Test
-    fun theHomeMapCentersOnTheCampusOrTheStation() {
-        assertEquals(CampusCenter, Area.CAMPUS.center())
-        assertEquals(Point(37.481247, 126.952739), Area.SNU_STATION.center())
-        assertEquals(Point(37.476930, 126.963693), Area.NAKSEONGDAE.center())
-    }
-
-    @Test
-    fun theHomeMapCentersOnTheFirstPickedArea() {
-        assertEquals(CampusCenter, mapCenter(Area.entries.toSet()))
-        assertEquals(Area.SNU_STATION.center(), mapCenter(setOf(Area.NAKSEONGDAE, Area.SNU_STATION)))
-        assertEquals(CampusCenter, mapCenter(emptySet()))
+    fun theHomeMapOpensOnThePhonesLastFixWhenAllowedElseOnTheCampusAddress() {
+        val phone = Point(37.4769, 126.9637)
+        assertEquals(phone, homeCenter(allowed = true, last = phone))
+        assertEquals(Point(37.459882, 126.951905), homeCenter(allowed = true, last = null))
+        assertEquals(CampusAddressPoint, homeCenter(allowed = false, last = phone))
+        assertEquals(CampusAddressPoint, homeCenter(allowed = false, last = null))
     }
 }
 

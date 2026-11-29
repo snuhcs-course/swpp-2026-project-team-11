@@ -43,18 +43,22 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.metchu.BuildConfig
 import com.example.metchu.R
 import com.example.metchu.data.auth.GoogleTokenSource
+import com.example.metchu.data.location.hasLocationPermission
 import com.example.metchu.data.model.Allergen
 import com.example.metchu.data.model.RoomState
 import com.example.metchu.data.model.SessionState
 import com.example.metchu.data.model.Step
 import com.example.metchu.data.network.EventRequest
 import com.example.metchu.data.repository.AllergyStore
+import com.example.metchu.data.repository.AppContainer
 import com.example.metchu.data.repository.Price
 import com.example.metchu.data.repository.SettingsStore
 import com.example.metchu.data.repository.Setup
+import com.example.metchu.data.repository.setupStep
 import com.example.metchu.data.repository.ids
 import com.example.metchu.data.repository.levels
 import com.example.metchu.ui.account.AccountScreen
@@ -71,9 +75,11 @@ import com.example.metchu.ui.common.BoxShape
 import com.example.metchu.ui.common.ChuriStage
 import com.example.metchu.ui.common.ChuriStaged
 import com.example.metchu.ui.common.Motion
+import com.example.metchu.ui.common.askOrOpenSettings
 import com.example.metchu.ui.common.followSystemLanguage
 import com.example.metchu.ui.common.keptWhileLeaving
 import com.example.metchu.ui.common.lastNonNull
+import com.example.metchu.ui.common.rememberLocationPermission
 import com.example.metchu.ui.common.shownLanguage
 import com.example.metchu.ui.group.CreateRoomScreen
 import com.example.metchu.ui.group.DecideScreen
@@ -97,6 +103,8 @@ import com.example.metchu.ui.setup.AllergyPickScreen
 import com.example.metchu.ui.setup.GreetingScreen
 import com.example.metchu.ui.setup.LanguageScreen
 import com.example.metchu.ui.setup.LanguageSetScreen
+import com.example.metchu.ui.setup.LocationAskScreen
+import com.example.metchu.ui.setup.LocationSetScreen
 import com.example.metchu.ui.setup.ReadyScreen
 import com.example.metchu.ui.start.Entry
 import com.example.metchu.ui.start.FilterScreen
@@ -115,13 +123,13 @@ import kotlinx.coroutines.flow.first
  * In a group room: the room's stage, ahead of everything else.
  */
 internal enum class Screen {
-    GREETING, LANGUAGE, LANGUAGE_SET, ALLERGIES, READY, HOME, FILTER, NAME, CREATE, JOIN, SETTINGS,
+    GREETING, LANGUAGE, LANGUAGE_SET, ALLERGIES, MY_LOCATION, MY_LOCATION_SET, READY, HOME, FILTER, NAME, CREATE, JOIN, SETTINGS,
     QUESTION, RESULT, UNAVAILABLE, LOBBY, GROUP_QUESTION, GROUP_RESULT, GROUP_NONE, GROUP_DECIDED
 }
 
 /** The screens before a session: each fades quickly into the next. */
 private val QuickScreens = setOf(
-    Screen.GREETING, Screen.LANGUAGE, Screen.LANGUAGE_SET, Screen.ALLERGIES, Screen.READY, Screen.HOME, Screen.FILTER, Screen.NAME, Screen.CREATE,
+    Screen.GREETING, Screen.LANGUAGE, Screen.LANGUAGE_SET, Screen.ALLERGIES, Screen.MY_LOCATION, Screen.MY_LOCATION_SET, Screen.READY, Screen.HOME, Screen.FILTER, Screen.NAME, Screen.CREATE,
     Screen.JOIN, Screen.SETTINGS
 )
 
@@ -161,6 +169,8 @@ private fun soloScreenOf(session: SessionState?, setup: Setup, settingsOpen: Boo
         setup == Setup.LANGUAGE -> Screen.LANGUAGE
         setup == Setup.LANGUAGE_SET -> Screen.LANGUAGE_SET
         setup == Setup.ALLERGIES -> Screen.ALLERGIES
+        setup == Setup.MY_LOCATION -> Screen.MY_LOCATION
+        setup == Setup.MY_LOCATION_SET -> Screen.MY_LOCATION_SET
         setup == Setup.READY -> Screen.READY
         settingsOpen -> Screen.SETTINGS
         else -> when (entry) {
@@ -208,9 +218,14 @@ fun MetchuApp(
     val roomBusy by group.busy.observeAsState(false)
     val roomError by group.error.observeAsState()
 
+    val context = LocalContext.current
     // Stored at once, so a launch picks up where the last one stopped.
-    var setup by remember { mutableStateOf(settings.setup) }
-    val advance = { next: Setup -> setup = next; settings.setup = next }
+    var setup by remember { mutableStateOf(setupStep(settings.setup, Setup.GREETING, context.hasLocationPermission())) }
+    val advance = { next: Setup ->
+        val step = setupStep(next, setup, context.hasLocationPermission())
+        setup = step
+        settings.setup = step
+    }
     // The settings' page while they are open.
     var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     var allergies by remember { mutableStateOf(allergyStore.allergies) }
@@ -267,14 +282,13 @@ fun MetchuApp(
     else screenOf(session, room, room?.code == roomRevealed, room?.code == announced, setup, settingsPage != null, entry, revealed)
     // Home from a session's screen; Back from its first step goes to the filter it started from.
     val goHome = { entry = Entry.HOME; viewModel.startOver() }
-    // Home's map opens out the first time home comes in, after the splash or the first launch's steps, once it has drawn.
-    var revealHome by rememberSaveable { mutableStateOf(true) }
+    // Whether home's map has drawn, which the launch splash waits for.
     var mapLoaded by remember { mutableStateOf(false) }
     // Back to the first launch, signed in as before.
     val resetApp = {
         settings.clear()
         viewModel.forgetParked()
-        allergyStore.allergies = emptyList()
+        allergyStore.clear()
         followSystemLanguage()
         allergies = emptyList()
         engine = settings.engine
@@ -282,9 +296,24 @@ fun MetchuApp(
         prices = settings.prices
         roundSeconds = settings.roundSeconds
         setup = settings.setup
-        revealHome = true
         settingsPage = null
         entry = Entry.HOME
+    }
+    // An app cannot take back its own location permission, so with location allowed the reset first
+    // opens the app's settings page for the user to turn it off, and runs once they come back. Kept
+    // through the process's end, which Android brings about when the permission is taken back.
+    var resetOnReturn by rememberSaveable { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (resetOnReturn) {
+            resetOnReturn = false
+            resetApp()
+        }
+    }
+    val askReset = {
+        if (context.hasLocationPermission()) {
+            resetOnReturn = true
+            AppContainer.openAppSettings(context)
+        } else resetApp()
     }
 
     // The launch splash shows once, over the first screen, which it uncovers as it fades.
@@ -292,7 +321,7 @@ fun MetchuApp(
 
     ChuriStage(Modifier.fillMaxSize().background(Palette.Surface)) {
         // Maps start during the first launch's steps, so home's map opens at once after them.
-        if (setup != Setup.DONE) HomeMapPreload(areas, Modifier.fillMaxWidth().aspectRatio(1f))
+        if (setup != Setup.DONE) HomeMapPreload(Modifier.fillMaxWidth().aspectRatio(1f))
         AnimatedContent(
             targetState = screen,
             transitionSpec = {
@@ -323,12 +352,14 @@ fun MetchuApp(
                 Screen.ALLERGIES -> SetupStep(Setup.ALLERGIES, advance) { back, next ->
                     AllergyPickScreen(allergies, { allergies = it; allergyStore.allergies = it }, back, next)
                 }
+                Screen.MY_LOCATION -> SetupStep(Setup.MY_LOCATION, advance) { back, next -> LocationAskScreen(back, next) }
+                Screen.MY_LOCATION_SET -> SetupStep(Setup.MY_LOCATION_SET, advance) { back, next ->
+                    val location = rememberLocationPermission()
+                    LocationSetScreen(location.granted, { location.askOrOpenSettings(context) }, back, next)
+                }
                 Screen.READY -> SetupStep(Setup.READY, advance) { back, next -> ReadyScreen(back, next) }
                 Screen.HOME -> HomeScreen(
-                    areas = areas,
-                    reveal = revealHome,
                     onMapLoaded = { mapLoaded = true },
-                    onRevealed = { revealHome = false },
                     onFind = { entry = Entry.FILTER },
                     onCreate = { enterRoom(Entry.CREATE) },
                     onJoin = { enterRoom(Entry.JOIN) },
@@ -403,7 +434,7 @@ fun MetchuApp(
                         onAllergies = { allergies = it; allergyStore.allergies = it },
                         engine = engine,
                         onEngine = { engine = it; settings.engine = it },
-                        onReset = resetApp
+                        onReset = askReset
                     )
                 }
                 Screen.QUESTION -> if (current != null) {

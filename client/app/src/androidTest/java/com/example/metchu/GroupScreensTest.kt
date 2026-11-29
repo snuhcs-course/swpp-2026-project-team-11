@@ -35,6 +35,7 @@ import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.metchu.data.model.RoomState
+import com.example.metchu.data.repository.AppContainer
 import com.example.metchu.ui.group.DecideScreen
 import com.example.metchu.ui.group.DecidedScreen
 import com.example.metchu.ui.group.GroupQuestionScreen
@@ -42,6 +43,7 @@ import com.example.metchu.ui.group.GroupResultScreen
 import com.example.metchu.ui.group.LobbyScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,6 +58,12 @@ class GroupScreensTest {
             val assets = InstrumentationRegistry.getInstrumentation().context.assets
             Fixtures.read = { path -> assets.open(path).bufferedReader().use { it.readText() } }
         }
+    }
+
+    /** The result screens draw no NAVER map, so nothing waits for one or reaches the network. */
+    @Before
+    fun noMaps() {
+        AppContainer.maps = false
     }
 
     /** A room after finds in [batches], one restaurant per entry, named "식당 0", "식당 1", ... */

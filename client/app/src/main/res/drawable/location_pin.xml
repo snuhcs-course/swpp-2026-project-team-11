@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Figma 00-intro "location icon": the pin of the illustrated location dialog. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20.4dp"
+    android:height="20.4dp"
+    android:viewportWidth="20.4"
+    android:viewportHeight="20.4">
+    <path
+        android:fillColor="#767676"
+        android:pathData="M10.2 1.7C6.91045 1.7 4.24995 4.3605 4.24995 7.65C4.24995 12.1125 10.2 18.7 10.2 18.7C10.2 18.7 16.15 12.1125 16.15 7.65C16.15 4.3605 13.4895 1.7 10.2 1.7ZM10.2 9.775C9.63637 9.775 9.09586 9.55112 8.69735 9.1526C8.29883 8.75409 8.07495 8.21359 8.07495 7.65C8.07495 7.08642 8.29883 6.54591 8.69735 6.1474C9.09586 5.74888 9.63637 5.525 10.2 5.525C10.7635 5.525 11.304 5.74888 11.7026 6.1474C12.1011 6.54591 12.325 7.08642 12.325 7.65C12.325 8.21359 12.1011 8.75409 11.7026 9.1526C11.304 9.55112 10.7635 9.775 10.2 9.775Z" />
+</vector>
