@@ -83,7 +83,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from menus.allergens import ALLERGEN_KEYS
-from question_engines.decision_tree.contracts import LANGUAGES
+from question_engines.decision_tree.contracts import LANGUAGES, normalize_user_answer
 
 from accounts import history
 from accounts.tokens import user_for
@@ -435,7 +435,7 @@ def start_room(request, code: str):
 @require_POST
 def answer_room(request, code: str):
     return _room_request(request, code, lambda room, member, body:
-                         room.answer(member, body["question_id"], body["answer_id"]))
+                         room.answer(member, body["question_id"], normalize_user_answer(body["answer_id"])))
 
 
 @csrf_exempt

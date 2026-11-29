@@ -20,6 +20,15 @@ ANSWER_OPTIONS = (
     {"id": Answer.UNKNOWN.value, "label": "Not sure"},
 )
 
+# The app still offers its sixth button until the UI update. This is the
+# learning contract, while the room timer keeps UNKNOWN for missing replies.
+PERSONAL_ANSWER_IDS = ("yes", "probably_yes", "any", "probably_no", "no")
+
+
+def normalize_user_answer(answer_id: str) -> str:
+    return Answer.ANY.value if answer_id == Answer.UNKNOWN.value else answer_id
+
+
 LANGUAGES = ("en", "ko")
 GUESS_TEXT = "Is this what you feel like eating?"
 RECOMMENDATION_TEXT = "Enjoy your meal."
