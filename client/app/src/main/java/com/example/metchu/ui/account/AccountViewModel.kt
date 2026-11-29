@@ -56,7 +56,8 @@ class AccountViewModel(private val repository: AuthRepository) : ViewModel() {
 
     private val _cleared = MutableLiveData<Map<SavedList, Clearing>>(emptyMap())
     val cleared: LiveData<Map<SavedList, Clearing>> = _cleared
-    private var clears = 0
+    /** Goes up for a list each time it is cleared, so a load that started before then is dropped. */
+    private val generations = mutableMapOf<SavedList, Int>()
 
     private val pending = mutableSetOf<String>()
 
@@ -115,10 +116,10 @@ class AccountViewModel(private val repository: AuthRepository) : ViewModel() {
 
     fun loadBookmarks() {
         val since = changes
-        load(_bookmarks, { list -> withChanges(list, since) }) { repository.bookmarks() }
+        load(SavedList.BOOKMARKS, _bookmarks, { list -> withChanges(list, since) }) { repository.bookmarks() }
     }
 
-    fun loadHistory() = load(_history, { it }) { repository.history() }
+    fun loadHistory() = load(SavedList.HISTORY, _history, { it }) { repository.history() }
 
     /** [list] as loaded, with the changes made here since [since] or still on their way laid over it. */
     private fun withChanges(list: List<Bookmark>, since: Int): List<Bookmark> {
@@ -177,10 +178,10 @@ class AccountViewModel(private val repository: AuthRepository) : ViewModel() {
         val token = _account.value?.token ?: return
         if (_cleared.value?.get(list) == Clearing.WORKING) return
         setCleared(list, Clearing.WORKING)
-        clears++
         viewModelScope.launch {
             val result = try {
                 if (list == SavedList.BOOKMARKS) repository.clearBookmarks() else repository.clearHistory()
+                generations[list] = (generations[list] ?: 0) + 1
                 if (_account.value?.token == token) {
                     if (list == SavedList.BOOKMARKS) {
                         changed.clear()
@@ -210,14 +211,14 @@ class AccountViewModel(private val repository: AuthRepository) : ViewModel() {
         _cleared.value = _cleared.value.orEmpty() + (list to state)
     }
 
-    private fun <T> load(target: MutableLiveData<List<T>?>, adjust: (List<T>) -> List<T>, call: suspend () -> List<T>) {
+    private fun <T> load(list: SavedList, target: MutableLiveData<List<T>?>, adjust: (List<T>) -> List<T>, call: suspend () -> List<T>) {
         val token = _account.value?.token ?: return
-        val clearsBefore = clears
+        val generation = generations[list]
         _savedFailed.value = false
         viewModelScope.launch {
             try {
-                val list = call()
-                if (_account.value?.token == token && clears == clearsBefore) target.value = adjust(list)
+                val loaded = call()
+                if (_account.value?.token == token && generations[list] == generation) target.value = adjust(loaded)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
