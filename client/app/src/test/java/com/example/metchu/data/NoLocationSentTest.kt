@@ -2,6 +2,7 @@ package com.example.metchu.data
 
 import com.example.metchu.Fixtures
 import com.example.metchu.data.model.Allergen
+import com.example.metchu.data.network.EventRequest
 import com.example.metchu.data.network.RetrofitInstance
 import com.example.metchu.data.repository.RecommendRepository
 import com.example.metchu.data.repository.RoomRepository
@@ -18,7 +19,8 @@ import org.junit.Test
 
 /**
  * The map shows the phone's location, but it stays on the phone: every request that opens a
- * session or a room, or prepares one, is sent with every field it has and carries no position.
+ * session or a room, prepares one or reports what the user did in it is sent with every field
+ * it has and carries no position.
  */
 class NoLocationSentTest {
 
@@ -39,7 +41,7 @@ class NoLocationSentTest {
     }
 
     @Test
-    fun sessionRoomAndPrewarmBodiesCarryNoPosition() = runTest {
+    fun sessionRoomPrewarmAndEventBodiesCarryNoPosition() = runTest {
         val sessions = RecommendRepository(RetrofitInstance.create(server.url("/").toString()))
         val rooms = RoomRepository(RetrofitInstance.createRooms(server.url("/").toString()))
         reply("question", 201)
@@ -50,15 +52,17 @@ class NoLocationSentTest {
         rooms.create(null, "민지", listOf(Allergen.EGG), "ko", "LU", listOf("campus"), listOf(1))
         reply("room_created", 201)
         rooms.join(null, "1234", "서연", listOf(Allergen.EGG), "ko")
+        server.enqueue(MockResponse().setResponseCode(204))
+        sessions.event("s1", EventRequest.DIRECTIONS, "학생회관식당")
 
         val paths = mutableListOf<String>()
-        repeat(4) {
+        repeat(5) {
             val request = server.takeRequest()
             paths += request.path!!
             val sent = keys(JsonParser().parse(request.body.readUtf8()))
             assertTrue("${request.path} sent $sent", sent.none { it in PositionKeys })
         }
-        assertEquals(listOf("/api/sessions/", "/api/sessions/prewarm/", "/api/rooms/", "/api/rooms/join/"), paths)
+        assertEquals(listOf("/api/sessions/", "/api/sessions/prewarm/", "/api/rooms/", "/api/rooms/join/", "/api/sessions/s1/event/"), paths)
     }
 
     private companion object {
