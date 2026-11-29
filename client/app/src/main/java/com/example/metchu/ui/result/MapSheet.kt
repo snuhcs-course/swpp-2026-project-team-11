@@ -102,7 +102,7 @@ import com.example.metchu.ui.common.fadingColor
 import com.example.metchu.ui.common.pressScale
 import com.example.metchu.ui.common.rememberLocationPermission
 import com.example.metchu.ui.common.rememberMotion
-import com.example.metchu.ui.start.CampusCenter
+import com.example.metchu.ui.start.CampusAddressPoint
 import com.example.metchu.ui.theme.Palette
 import com.example.metchu.ui.theme.Type
 import com.naver.maps.geometry.LatLngBounds
@@ -611,7 +611,7 @@ internal fun MoreButton(open: Boolean, onOpen: () -> Unit, actions: List<MoreAct
  */
 @Composable
 private fun PlacesMap(places: List<MapPlace>, selected: String?, focus: Int, top: Int, bottom: Int, onSelect: (String) -> Unit) {
-    val start = places.firstOrNull()?.point ?: CampusCenter
+    val start = places.firstOrNull()?.point ?: CampusAddressPoint
     var map by remember { mutableStateOf<NaverMap?>(null) }
     var loaded by remember { mutableStateOf(false) }
     var following by remember { mutableStateOf(false) }

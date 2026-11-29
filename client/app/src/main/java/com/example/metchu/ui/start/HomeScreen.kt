@@ -85,14 +85,14 @@ import kotlinx.coroutines.withTimeoutOrNull
  * Home and the filter (Figma 01-home): what the user can do, then what they are looking for.
  */
 
-/** The SNU administration building (Building 60). */
-val CampusCenter = Point(37.4600, 126.9520)
+/** The point of the SNU Gwanak campus's address (서울대학교 관악캠퍼스, 관악로 1). */
+val CampusAddressPoint = Point(37.459882, 126.951905)
 
 /**
  * Where home's map opens: on the phone's [last] known fix when location is [allowed] and has one,
- * else on [CampusCenter]. A fresh fix moves it later ([freshFix]).
+ * else on [CampusAddressPoint]. A fresh fix moves it later ([freshFix]).
  */
-fun homeCenter(allowed: Boolean, last: Point?): Point = if (allowed && last != null) last else CampusCenter
+fun homeCenter(allowed: Boolean, last: Point?): Point = if (allowed && last != null) last else CampusAddressPoint
 
 /** What the start button reads instead of starting while no area or no price range is picked, or null. */
 @StringRes
@@ -245,8 +245,8 @@ internal const val MAP_WAIT_MS = 2_500L
 private const val FIX_WAIT_MS = 10_000L
 private const val MOVE_MS = 700L
 
-/** One step out from the street level, so the map shows the area around the centre. */
-private const val MAP_ZOOM = 15.0
+/** Half a step out from the street level, so the map shows the area around the centre. */
+private const val MAP_ZOOM = 15.5
 
 /**
  * The filter: Churi asks what to look for over the meal, places and price ranges ([FilterList]),
