@@ -100,12 +100,12 @@ class AreaTest {
     }
 
     @Test
-    fun theHomeMapCentresOnThePhoneWhenAllowedAndFixedElseOnTheAdministrationBuilding() {
+    fun theHomeMapOpensOnThePhonesLastFixWhenAllowedElseOnTheAdministrationBuilding() {
         val phone = Point(37.4769, 126.9637)
-        assertEquals(phone, homeCenter(allowed = true, fix = phone))
-        assertEquals(Point(37.4600, 126.9520), homeCenter(allowed = true, fix = null))
-        assertEquals(CampusCenter, homeCenter(allowed = false, fix = phone))
-        assertEquals(CampusCenter, homeCenter(allowed = false, fix = null))
+        assertEquals(phone, homeCenter(allowed = true, last = phone))
+        assertEquals(Point(37.4600, 126.9520), homeCenter(allowed = true, last = null))
+        assertEquals(CampusCenter, homeCenter(allowed = false, last = phone))
+        assertEquals(CampusCenter, homeCenter(allowed = false, last = null))
     }
 }
 
