@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -23,6 +24,8 @@ import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.width
@@ -100,6 +103,17 @@ class GroupScreensTest {
         compose.onNodeWithTag("pickToggle").performClick()
         compose.onAllNodesWithTag("pickRow")[2].performClick()
         title().assertTextEquals("식당 1")
+    }
+
+    @Test
+    fun theFirstLineStaysPutAsTheSheetFolds() {
+        showResult(found(0, 0))
+
+        fun below(node: SemanticsNodeInteraction) = (node.getBoundsInRoot().top - compose.onNodeWithTag("sheet").getBoundsInRoot().top).value
+        assertEquals(18f, below(compose.onAllNodes(hasTestTag("placeName"), useUnmergedTree = true)[0]), 0.5f)
+        compose.onNodeWithTag("grabber").performTouchInput { swipeDown(startY = centerY, endY = centerY + 300f, durationMillis = 400) }
+        compose.waitForIdle()
+        assertEquals(18f, below(compose.onNodeWithTag("peek", useUnmergedTree = true)), 0.5f)
     }
 
     @Test
