@@ -4,9 +4,12 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PointF
 import android.graphics.RectF
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -15,6 +18,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -68,11 +73,14 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -81,6 +89,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -121,6 +130,7 @@ import com.example.metchu.ui.common.rememberMotion
 import com.example.metchu.ui.start.CampusAddressPoint
 import com.example.metchu.ui.theme.Palette
 import com.example.metchu.ui.theme.Type
+import com.naver.maps.geometry.LatLng
 import com.naver.maps.geometry.LatLngBounds
 import com.naver.maps.map.CameraAnimation
 import com.naver.maps.map.CameraPosition
@@ -134,6 +144,7 @@ import com.naver.maps.map.overlay.Marker
 import com.naver.maps.map.overlay.OverlayImage
 import java.text.NumberFormat
 import java.util.Locale
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -401,6 +412,7 @@ private fun Sheet(
     val toggle = stringResource(R.string.result_sheet_toggle)
     val scroll = rememberScrollState()
     val scrolled by remember { derivedStateOf { scroll.value > 0 } }
+    val topFade = fadingAlpha(scrolled, "topFade")
     Box(
         Modifier
             .layout { measurable, constraints ->
@@ -414,7 +426,8 @@ private fun Sheet(
             .background(Palette.Surface)
             .testTag("sheet")
     ) {
-        if (listIn > 0f) {
+        // The list stays composed while folded, only hidden, so unfolding builds no rows.
+        Box(Modifier.then(if (folded) Modifier.clearAndSetSemantics {} else Modifier)) {
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -423,7 +436,7 @@ private fun Sheet(
                         val placeable = measurable.measure(constraints.copy(minHeight = shows, maxHeight = shows))
                         layout(placeable.width, placeable.height) { placeable.place(0, 0) }
                     }
-                    .alpha(listIn)
+                    .graphicsLayer { alpha = listIn }
                     .nestedScroll(pull)
                     .verticalScroll(scroll, enabled = !folded)
                     .padding(start = 20.dp, end = 20.dp, top = contentTop - rowInset)
@@ -434,7 +447,7 @@ private fun Sheet(
                 Modifier
                     .fillMaxWidth()
                     .height(contentTop)
-                    .alpha(listIn * fadingAlpha(scrolled, "topFade"))
+                    .graphicsLayer { alpha = listIn * topFade }
                     .background(Brush.verticalGradient(listOf(Palette.Surface, Palette.Surface.copy(alpha = 0f))))
             )
         }
@@ -682,6 +695,7 @@ internal fun MoreButton(open: Boolean, onOpen: () -> Unit, actions: List<MoreAct
 private fun PlacesMap(places: List<MapPlace>, selected: String?, focus: Int, top: Int, bottom: () -> Int, onSelect: (String) -> Unit) {
     val start = places.firstOrNull()?.point ?: CampusAddressPoint
     val context = LocalContext.current
+    val select by rememberUpdatedState(onSelect)
     val phone = remember { PhoneLocation(context) }
     var map by remember { mutableStateOf<NaverMap?>(null) }
     var loaded by remember { mutableStateOf(false) }
@@ -695,7 +709,10 @@ private fun PlacesMap(places: List<MapPlace>, selected: String?, focus: Int, top
         NaverMapView(
             NaverMapOptions().camera(CameraPosition(start.latLng, PLACE_ZOOM)).contentPadding(0, top, 0, bottom())
                 .tiltGesturesEnabled(false).rotateGesturesEnabled(false),
-            Modifier.fillMaxSize().testTag("map")
+            Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) { detectPlaceTaps({ map }, select) }
+                .testTag("map")
         ) { naver ->
             naver.setBackgroundColor(Palette.SurfaceSoft.toArgb())
             naver.addOnLoadListener { loaded = true }
@@ -729,12 +746,49 @@ private fun PlacesMap(places: List<MapPlace>, selected: String?, focus: Int, top
         LaunchedEffect(loaded, points.toSet()) { if (loaded) frame(naver) }
         LaunchedEffect(focus) {
             val point = places.firstOrNull { it.id == selected }?.point ?: return@LaunchedEffect
-            if (loaded && focus > 0) naver.moveCamera(CameraUpdate.scrollTo(point.latLng).animate(CameraAnimation.Easing, CAMERA_MS))
+            if (loaded && focus > 0) glide(naver, point.latLng)
         }
 
         places.forEach { place ->
-            key(place.id) { PlaceMarker(naver, place, place.id == selected, pins) { onSelect(place.id) } }
+            key(place.id) { PlaceMarker(naver, place, place.id == selected, pins) }
         }
+    }
+}
+
+/**
+ * Runs [onSelect] with the place whose pin a tap on the map lands on, as soon as the finger lifts:
+ * the SDK's own marker clicks wait to rule out a double tap first. A drag, a long press or a
+ * second finger is no tap.
+ */
+private suspend fun PointerInputScope.detectPlaceTaps(map: () -> NaverMap?, onSelect: (String) -> Unit) = awaitEachGesture {
+    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+    var tap = true
+    while (true) {
+        val event = awaitPointerEvent(PointerEventPass.Initial)
+        if (event.changes.size > 1) tap = false
+        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+        if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) tap = false
+        if (change.pressed) continue
+        if (tap && change.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) {
+            val hit = map()?.pickAll(PointF(change.position.x, change.position.y))?.firstNotNullOfOrNull { (it as? Marker)?.tag as? String }
+            hit?.let(onSelect)
+        }
+        break
+    }
+}
+
+/**
+ * Moves [map]'s camera to [to] at once and slows down into it, frame by frame (the SDK's own
+ * easing starts slowly, so a short glide looked like a pause and then a jump). It stops when
+ * the map is moved by hand.
+ */
+private suspend fun glide(map: NaverMap, to: LatLng) {
+    val from = map.cameraPosition.target
+    var last = from
+    animate(0f, 1f, animationSpec = tween(GLIDE_MS, easing = LinearOutSlowInEasing)) { t, _ ->
+        if (map.cameraPosition.target.distanceTo(last) > 1.0) throw CancellationException("moved by hand")
+        last = LatLng(from.latitude + (to.latitude - from.latitude) * t, from.longitude + (to.longitude - from.longitude) * t)
+        map.moveCamera(CameraUpdate.scrollTo(last))
     }
 }
 
@@ -799,26 +853,28 @@ internal fun nextTracking(from: LocationTrackingMode): LocationTrackingMode = wh
     else -> LocationTrackingMode.Follow
 }
 
-/** The zoom of a single place, and how long the camera glides. */
+/** The zoom of a single place, how long the camera frames the places, and how long it glides to one. */
 private const val PLACE_ZOOM = 16.0
 private const val CAMERA_MS = 600L
+private const val GLIDE_MS = 450
 
 /**
- * [place] on [map] as an SDK marker: a pin with its name under it, yellow, larger and always named
- * when [on]; a tap on it runs [onClick]. It changes only when [on] or the name does, so the map
- * redraws nothing while the screen around it moves.
+ * [place] on [map] as an SDK marker tagged with its id: a pin with its name under it, yellow,
+ * larger and always named when [on]. It changes only when [on] or the name does, so the map
+ * redraws nothing while the screen around it moves. Taps on it are [detectPlaceTaps]'.
  */
 @Composable
-private fun PlaceMarker(map: NaverMap, place: MapPlace, on: Boolean, pins: Pins, onClick: () -> Unit) {
-    val click by rememberUpdatedState(onClick)
+private fun PlaceMarker(map: NaverMap, place: MapPlace, on: Boolean, pins: Pins) {
     val marker = remember(map) {
         Marker(place.point.latLng).apply {
+            tag = place.id
             isHideCollidedSymbols = true
             isHideCollidedCaptions = true
             // Under the pin, else beside or above it, where the name would collide there.
             setCaptionAligns(Align.Bottom, Align.Right, Align.Left, Align.Top)
             captionHaloColor = Palette.Surface.toArgb()
-            setOnClickListener { click(); true }
+            // Taken, so the tap goes no further; detectPlaceTaps has already chosen the place.
+            setOnClickListener { true }
         }
     }
     LaunchedEffect(marker, on, place.name) {
@@ -889,3 +945,4 @@ internal fun placeName(restaurant: String): String = restaurant.replace('>', ' '
 internal fun priceText(price: Int?): String =
     price?.let { stringResource(R.string.price_won, NumberFormat.getIntegerInstance(Locale.US).format(it)) }
         ?: stringResource(R.string.price_unknown)
+

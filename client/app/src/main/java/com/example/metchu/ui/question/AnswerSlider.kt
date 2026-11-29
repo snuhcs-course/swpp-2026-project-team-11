@@ -177,20 +177,23 @@ private fun Captions(centers: List<Float>) {
     }
 }
 
-/** One answer at rest: a white circle on the line, an outer one with its icon. */
+/**
+ * One answer at rest: a white circle on the line, an outer one with its icon. Disabled, only its
+ * outline and icon fade; the white stays solid so the line does not show through.
+ */
 @Composable
 private fun Circle(level: Level, center: Float, enabled: Boolean, on: Boolean, onPick: () -> Unit) {
     val description = stringResource(level.label)
     val half = with(LocalDensity.current) { level.size.toPx() / 2 }
+    val ink = if (enabled) 1f else DISABLED_INK
     Box(
         Modifier
             .offset { IntOffset((center - half).roundToInt(), 0) }
             .padding(top = (64.dp - level.size) / 2)
             .size(level.size)
-            .alpha(if (enabled) 1f else 0.3f)
             .clip(CircleShape)
             .background(Palette.Surface)
-            .border(1.dp, Palette.Divider, CircleShape)
+            .border(1.dp, Palette.Divider.copy(alpha = ink), CircleShape)
             .semantics {
                 role = Role.RadioButton
                 contentDescription = description
@@ -200,9 +203,12 @@ private fun Circle(level: Level, center: Float, enabled: Boolean, on: Boolean, o
             .testTag("answer_${level.id}"),
         contentAlignment = Alignment.Center
     ) {
-        LevelIcon(level, Palette.LineStrong)
+        LevelIcon(level, Palette.LineStrong.copy(alpha = ink))
     }
 }
+
+/** How strong a disabled circle's outline and icon stay. */
+private const val DISABLED_INK = 0.3f
 
 /**
  * The picked answer's fill. It appears where the first pick is, then glides from circle to circle,
