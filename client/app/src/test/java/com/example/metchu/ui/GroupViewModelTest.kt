@@ -121,6 +121,19 @@ class GroupViewModelTest {
     }
 
     @Test
+    fun tryAgainAfterAFailedBotFetchesTheLobbyInsteadOfAddingAnother() {
+        create()
+        val lobby = Fixtures.room("room_lobby").copy(me = 0)
+        api.fail(java.io.IOException("reply lost"))
+        viewModel.addBot()
+        assertEquals(R.string.error_no_server, viewModel.error.value!!.message)
+        api.reply(lobby)
+        viewModel.retry()
+        assertEquals(listOf("bots $code member-token", "state $code member-token"), api.calls.takeLast(2))
+        assertEquals(lobby, viewModel.room.value)
+    }
+
+    @Test
     fun theRoomIsPolledEverySecond() {
         create()
         api.reply(asking)
