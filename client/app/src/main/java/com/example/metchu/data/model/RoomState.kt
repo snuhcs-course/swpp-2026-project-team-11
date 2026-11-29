@@ -14,6 +14,8 @@ data class RoomState(
     val me: Int,
     val host: Int,
     val members: List<RoomMember>,
+    /** How many of [members] are test bots; their room is kept out of the telemetry. */
+    val bots: Int,
     val round: Int,
     @SerializedName("max_rounds") val maxRounds: Int,
     // asking

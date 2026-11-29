@@ -20,6 +20,7 @@ In the lobby the host may add test bots ("Bot 1", "봇 1", ...), members without
 or allergies. At the start each bot picks a random dish of the room's and from then on
 answers every question at once, as the decision-tree benchmark's ResponseOracle would for
 that dish; bots never vote, host, or leave, and a room whose people have all left ends.
+The state counts them (`bots`), so every phone can keep a test room out of its own telemetry.
 
 Every round asks all members the same question (question_engines/group). A member who
 has not answered the room's round time after the round began answers "unknown" (not sure), which
@@ -391,6 +392,7 @@ class Room:
             "host": self.host_id,
             "members": [{"id": m.id, "name": m.name, "allergies": sorted(m.allergies), "left": m.left,
                          "answered": asking and m.id not in pending} for m in self.members],
+            "bots": sum(m.bot for m in self.members),
             "round": self.engine.round if self.engine else self.rounds,
             "max_rounds": MAX_ROUNDS,
             "question": question,
