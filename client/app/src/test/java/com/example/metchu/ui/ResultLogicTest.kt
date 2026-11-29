@@ -17,8 +17,10 @@ import com.example.metchu.ui.result.MapNotices
 import com.example.metchu.ui.result.Point
 import com.example.metchu.ui.result.framing
 import com.example.metchu.ui.result.mapLinks
+import com.example.metchu.ui.result.nextTracking
 import com.example.metchu.ui.result.pinColor
 import com.example.metchu.ui.theme.Palette
+import com.naver.maps.map.LocationTrackingMode
 import com.naver.maps.map.app.LegalNoticeActivity
 import com.naver.maps.map.app.OpenSourceLicenseActivity
 import org.junit.Assert.assertEquals
@@ -112,6 +114,14 @@ class MapTest {
     fun theChosenRestaurantsPinIsYellowAndTheOthersGrey() {
         assertEquals(Palette.Accent, pinColor(true))
         assertEquals(Palette.LineStrong, pinColor(false))
+    }
+
+    @Test
+    fun theLocationButtonFollowsThenFacesThenStops() {
+        assertEquals(LocationTrackingMode.Follow, nextTracking(LocationTrackingMode.None))
+        assertEquals(LocationTrackingMode.Follow, nextTracking(LocationTrackingMode.NoFollow))
+        assertEquals(LocationTrackingMode.Face, nextTracking(LocationTrackingMode.Follow))
+        assertEquals(LocationTrackingMode.NoFollow, nextTracking(LocationTrackingMode.Face))
     }
 
     @Test

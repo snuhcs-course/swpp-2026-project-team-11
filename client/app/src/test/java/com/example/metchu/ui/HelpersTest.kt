@@ -75,20 +75,31 @@ class CafeteriasTest {
     @Test
     fun cafeteriasKeepTheServersOrderAndAnUnlocatedOneHasNoPoint() {
         val list = cafeteriaList(food.copy(offers = listOf(unlocated, hall)))
-        assertEquals(listOf(unlocated, hall), list.map { it.offer })
+        assertEquals(listOf(listOf(unlocated), listOf(hall)), list.map { it.offers })
         assertEquals(listOf(null, Point(37.46451, 126.95424)), list.map { it.point })
     }
 
     @Test
-    fun aCafeteriaServingSeveralMealsGetsALineForEach() {
+    fun aRestaurantServingSeveralMealsIsOneItemHoldingEach() {
         val dinner = hall.copy(meal = "DN", price = 6500)
-        assertEquals(listOf(hall, dinner), cafeteriaList(food.copy(offers = listOf(hall, dinner, hall))).map { it.offer })
+        val list = cafeteriaList(food.copy(offers = listOf(hall, dinner, hall)))
+        assertEquals(listOf(listOf(hall, dinner)), list.map { it.offers })
+        assertEquals(setOf("LU", "DN"), list.single().meals)
     }
 
     @Test
-    fun aRestaurantSellingSeveralVariantsGetsALineForEach() {
-        val variants = listOf(hall.copy(menuName = "치즈피자"), hall.copy(menuName = "페퍼로니피자", price = 7000))
-        assertEquals(variants, cafeteriaList(food.copy(offers = variants)).map { it.offer })
+    fun aRestaurantSellingSeveralVariantsIsOneItemInTheServersOrder() {
+        val cheese = hall.copy(menuName = "치즈피자")
+        val pepperoni = hall.copy(menuName = "페퍼로니피자", price = 7000)
+        val list = cafeteriaList(food.copy(offers = listOf(cheese, unlocated, pepperoni)))
+        assertEquals(listOf(hall.restaurant, unlocated.restaurant), list.map { it.restaurant })
+        assertEquals(listOf(cheese, pepperoni), list.first().offers)
+    }
+
+    @Test
+    fun aRestaurantsAddressComesFromAnyOfItsOffers() {
+        val list = cafeteriaList(food.copy(offers = listOf(hall.copy(menuName = "A"), hall.copy(menuName = "B", address = "관악로 1"))))
+        assertEquals("관악로 1", list.single().address)
     }
 }
 
