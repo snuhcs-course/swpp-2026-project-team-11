@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -51,7 +52,6 @@ import com.example.metchu.data.repository.AllergyStore
 import com.example.metchu.data.repository.AppContainer
 import com.example.metchu.data.repository.Area
 import com.example.metchu.data.repository.AuthRepository
-import com.example.metchu.data.repository.PlaceStore
 import com.example.metchu.data.repository.RecommendRepository
 import com.example.metchu.data.repository.RoomRepository
 import com.example.metchu.data.repository.SettingsStore
@@ -678,6 +678,26 @@ class MainActivityTest {
     }
 
     @Test
+    fun theChosenRestaurantHasTheYellowPinAndItsAddressShowsWhenKnown() {
+        val food = guess.step.food!!
+        val cafeteria = food.offers.single()
+        val station = cafeteria.copy(restaurant = "홍콩반점 낙성대점", lat = 37.4769, lng = 126.9637, address = "서울 관악구 낙성대역길 8")
+        startWith(guess.copy(step = guess.step.copy(food = food.copy(offers = listOf(station, cafeteria)))))
+        toMap()
+        fun pin(on: Boolean, restaurant: String) = compose.onNode(
+            hasTestTag(if (on) "pinOn" else "pinOff") and hasAnyAncestor(hasTestTag("place") and hasAnyDescendant(hasText(restaurant.replace('>', ' ')))),
+            useUnmergedTree = true
+        )
+        pin(true, station.restaurant).assertExists()
+        pin(false, cafeteria.restaurant).assertExists()
+        compose.onNodeWithText("서울 관악구 낙성대역길 8").assertIsDisplayed()
+        compose.onAllNodesWithText("서울", substring = true).assertCountEquals(1)
+        compose.onAllNodes(hasTestTag("placeName"), useUnmergedTree = true)[1].performClick()
+        pin(false, station.restaurant).assertExists()
+        pin(true, cafeteria.restaurant).assertExists()
+    }
+
+    @Test
     fun churiSaysTheReasonWhenTheServerSendsOne() {
         api.reason = Reason(guess.step.food!!.foodId, "Spicy, as you wanted.")
         startWith(guess)
@@ -862,14 +882,14 @@ class MainActivityTest {
 
     @Test
     fun aBookmarkOpensOnItsOwnMapAndBackReturnsToTheList() {
-        PlaceStore(context).remember("홍콩반점 낙성대점", 37.4769, 126.9637)
         tap("settings")
         logIn()
-        authApi.reply(BookmarksReply(listOf(Bookmark("홍콩반점 낙성대점", "서울 관악구 낙성대역길 8", id = 1))))
+        authApi.reply(BookmarksReply(listOf(Bookmark("홍콩반점 낙성대점", "서울 관악구 낙성대역길 8", id = 1, lat = 37.4769, lng = 126.9637))))
         tap("settingsBookmarks")
         tap("savedRow")
         compose.onNodeWithTag("title", useUnmergedTree = true).assertTextEquals("홍콩반점 낙성대점")
         compose.onNodeWithText("서울 관악구 낙성대역길 8").assertIsDisplayed()
+        compose.onNodeWithTag("pinOn", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithContentDescription(text(R.string.result_unbookmark)).assertExists()
         compose.onNodeWithTag("directionsButton").assertIsDisplayed()
         compose.onNodeWithTag("home").assertDoesNotExist()
@@ -880,7 +900,7 @@ class MainActivityTest {
     }
 
     @Test
-    fun aHistoryEntryOpensUnderItsDishWithNoWayToAPlaceNeverShown() {
+    fun aHistoryEntryOpensUnderItsDishAtTheServersPlaceAndOneWithoutHasNoDirections() {
         tap("settings")
         logIn()
         val history = RetrofitInstance.gson.fromJson(Fixtures.json("history"), HistoryReply::class.java).history
@@ -890,9 +910,14 @@ class MainActivityTest {
         compose.onAllNodesWithTag("savedRow")[0].performClick()
         compose.onNodeWithTag("title", useUnmergedTree = true).assertTextEquals(history[0].displayName)
         compose.onNodeWithContentDescription(text(R.string.result_bookmark)).assertExists()
-        compose.onNodeWithTag("directionsButton").assertDoesNotExist()
+        compose.onNodeWithTag("directionsButton").assertIsDisplayed()
         Espresso.pressBack()
         compose.onAllNodesWithTag("savedRow").assertCountEquals(history.size)
+        authApi.reply(HistoryReply(listOf(history[0].copy(lat = null, lng = null))))
+        Espresso.pressBack()
+        tap("settingsHistory")
+        compose.onNodeWithTag("savedRow").performClick()
+        compose.onNodeWithTag("directionsButton").assertDoesNotExist()
     }
 
     // --- group rooms ---

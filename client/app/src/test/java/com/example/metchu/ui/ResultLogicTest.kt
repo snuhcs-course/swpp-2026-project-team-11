@@ -16,6 +16,8 @@ import com.example.metchu.ui.result.LabelBox
 import com.example.metchu.ui.result.Point
 import com.example.metchu.ui.result.labelsOverlap
 import com.example.metchu.ui.result.mapLinks
+import com.example.metchu.ui.result.pinColor
+import com.example.metchu.ui.theme.Palette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -87,6 +89,12 @@ class GroupStageTest {
 }
 
 class MapLabelsTest {
+
+    @Test
+    fun theChosenRestaurantsPinIsYellowAndTheOthersGrey() {
+        assertEquals(Palette.Accent, pinColor(true))
+        assertEquals(Palette.LineStrong, pinColor(false))
+    }
 
     @Test
     fun labelsThatTouchOverlapAndLabelsApartDoNot() {
