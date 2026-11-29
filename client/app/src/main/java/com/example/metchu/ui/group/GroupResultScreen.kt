@@ -1,6 +1,7 @@
 package com.example.metchu.ui.group
 
-import androidx.compose.animation.animateContentSize
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -36,6 +37,7 @@ import com.example.metchu.ui.common.Divider
 import com.example.metchu.ui.common.ListBox
 import com.example.metchu.ui.common.ListRow
 import com.example.metchu.ui.common.ThinIcons
+import com.example.metchu.ui.common.Unfolding
 import com.example.metchu.ui.common.fadingColor
 import com.example.metchu.ui.result.MapBar
 import com.example.metchu.ui.result.MapPlace
@@ -90,6 +92,7 @@ fun GroupResultScreen(
     var menuOpen by remember(restaurants) { mutableStateOf<Int?>(null) }
     var listOpen by remember { mutableStateOf(false) }
     var moreOpen by remember { mutableStateOf(false) }
+    BackHandler(listOpen || moreOpen) { listOpen = false; moreOpen = false }
 
     MapSheetScreen(
         places = order.mapNotNull { i -> picks[i].point()?.let { MapPlace("$i", placeName(picks[i].restaurant), it) } },
@@ -103,7 +106,8 @@ fun GroupResultScreen(
                 placeName(picks[at].restaurant), divider,
                 onHome = onHome,
                 onPick = { listOpen = true }.takeIf { order.size > 1 },
-                pickLabel = stringResource(R.string.group_pick_list)
+                pickLabel = stringResource(R.string.group_pick_list),
+                picking = listOpen
             )
         },
         peek = { PeekRow(placeName(picks[at].restaurant), if (decided) null else stringResource(R.string.group_agree, picks[at].votes)) },
@@ -120,11 +124,9 @@ fun GroupResultScreen(
                     modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = 16.dp)
                 )
             }
-            if (listOpen) {
-                PickList(order.map { placeName(picks[it].restaurant) }, order.indexOf(at), onClose = { listOpen = false }) {
-                    show(order[it])
-                    listOpen = false
-                }
+            PickList(listOpen, order.map { placeName(picks[it].restaurant) }, order.indexOf(at), onClose = { listOpen = false }) {
+                show(order[it])
+                listOpen = false
             }
         }
     ) {
@@ -165,43 +167,48 @@ private fun PickRow(
 ) {
     val decided = room.decided != null
     val name = placeName(pick.restaurant)
-    Column(Modifier.fillMaxWidth().animateContentSize(tween(COLOR_FADE_MS * 2)).testTag("pick_$index")) {
+    Column(Modifier.fillMaxWidth().testTag("pick_$index")) {
         PlaceHeader(name, on, emptyList(), onToggle, Modifier.padding(top = 12.dp), expanded = open.takeUnless { decided }) {
             if (!decided) {
                 RowToggle(pick.voted, if (pick.voted) ThinIcons.HeartFilled else ThinIcons.Heart, stringResource(R.string.group_agree_action), onVote, Modifier.testTag("agree_$index")) {
-                    Text(
-                        stringResource(R.string.group_agree, pick.votes),
-                        Modifier.testTag("votes_$index"),
-                        style = Type.Caption.copy(fontWeight = if (pick.voted) FontWeight.Bold else FontWeight.Normal),
-                        color = fadingColor(if (pick.voted) Palette.Accent else Palette.TextSecondary)
-                    )
+                    val color = fadingColor(if (pick.voted) Palette.Accent else Palette.TextSecondary)
+                    Crossfade(pick.votes to pick.voted, animationSpec = tween(COLOR_FADE_MS), label = "votes") { (votes, voted) ->
+                        Text(
+                            stringResource(R.string.group_agree, votes),
+                            Modifier.testTag("votes_$index"),
+                            style = Type.Caption.copy(fontWeight = if (voted) FontWeight.Bold else FontWeight.Normal),
+                            color = color
+                        )
+                    }
                 }
             }
         }
-        if (open) {
-            ListBox(Modifier.padding(top = 12.dp).testTag("dishes")) {
-                val dishes = dishesMeFirst(room, pick)
-                dishes.forEachIndexed { i, (dish, member) ->
-                    ListRow(
-                        if (member.id == room.me) stringResource(R.string.group_me_row, member.name) else member.name,
-                        Modifier.testTag("dish_${member.id}"),
-                        value = stringResource(R.string.offer_line, dish.food.displayName, priceText(priceAt(dish, pick))),
-                        divider = i < dishes.lastIndex
-                    )
-                }
-            }
-            PlaceActions(name, pick.point(), menuOpen, onMenu, Modifier.padding(top = 12.dp))
-            if (menuOpen) {
-                val suggested = pick.menus.map { it.food.foodId }.toSet()
-                val menu = restaurantMenu(pick)
-                ListBox(Modifier.padding(top = 12.dp).testTag("menu")) {
-                    menu.forEachIndexed { i, dish ->
+        Unfolding(open) {
+            Column {
+                ListBox(Modifier.padding(top = 12.dp).testTag("dishes")) {
+                    val dishes = dishesMeFirst(room, pick)
+                    dishes.forEachIndexed { i, (dish, member) ->
                         ListRow(
-                            dish.displayName,
-                            value = priceText(dish.price),
-                            labelColor = if (dish.foodId in suggested) Palette.Accent else null,
-                            divider = i < menu.lastIndex
+                            if (member.id == room.me) stringResource(R.string.group_me_row, member.name) else member.name,
+                            Modifier.testTag("dish_${member.id}"),
+                            value = stringResource(R.string.offer_line, dish.food.displayName, priceText(priceAt(dish, pick))),
+                            divider = i < dishes.lastIndex
                         )
+                    }
+                }
+                PlaceActions(name, pick.point(), menuOpen, onMenu, Modifier.padding(top = 12.dp))
+                Unfolding(menuOpen) {
+                    val suggested = pick.menus.map { it.food.foodId }.toSet()
+                    val menu = restaurantMenu(pick)
+                    ListBox(Modifier.padding(top = 12.dp).testTag("menu")) {
+                        menu.forEachIndexed { i, dish ->
+                            ListRow(
+                                dish.displayName,
+                                value = priceText(dish.price),
+                                labelColor = if (dish.foodId in suggested) Palette.Accent else null,
+                                divider = i < menu.lastIndex
+                            )
+                        }
                     }
                 }
             }

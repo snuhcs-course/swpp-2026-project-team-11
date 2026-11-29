@@ -1,6 +1,8 @@
 package com.example.metchu.ui.group
 
 import android.content.Intent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +12,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -18,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.example.metchu.R
 import com.example.metchu.data.model.RoomMember
 import com.example.metchu.data.model.RoomState
+import com.example.metchu.ui.common.COLOR_FADE_MS
 import com.example.metchu.ui.common.ChuriLayout
 import com.example.metchu.ui.common.ChuriScreen
 import com.example.metchu.ui.common.ListBox
@@ -25,6 +30,7 @@ import com.example.metchu.ui.common.ListRow
 import com.example.metchu.ui.common.MetchuButton
 import com.example.metchu.ui.common.RoundIconButton
 import com.example.metchu.ui.common.ThinIcons
+import com.example.metchu.ui.common.Unfolding
 import com.example.metchu.ui.theme.Palette
 import com.example.metchu.ui.theme.Type
 
@@ -53,16 +59,23 @@ fun LobbyScreen(room: RoomState, busy: Boolean, onStart: () -> Unit, onLeave: ()
                 Modifier.weight(1f).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.Bottom
             ) {
-                Text(
-                    if (full) stringResource(R.string.group_count_full, present.size) else stringResource(R.string.group_count, present.size),
-                    Modifier.padding(bottom = 6.dp).testTag("memberCount"), style = Type.Caption
-                )
+                val count = if (full) stringResource(R.string.group_count_full, present.size) else stringResource(R.string.group_count, present.size)
+                Crossfade(count, Modifier.padding(bottom = 6.dp), tween(COLOR_FADE_MS), label = "count") {
+                    Text(it, Modifier.testTag("memberCount"), style = Type.Caption)
+                }
+                // Who joins unfolds into the list and who leaves folds out of it.
+                val here = remember { present.map { it.id }.toSet() }
                 ListBox(Modifier.weight(1f, fill = false)) {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
-                        present.forEachIndexed { i, member ->
-                            MemberRow(member, me = member.id == room.me, host = member.id == room.host, divider = !full || i < present.lastIndex)
+                        room.members.forEach { member ->
+                            key(member.id) {
+                                Unfolding(!member.left, appears = member.id !in here) {
+                                    val last = member.id == present.lastOrNull()?.id
+                                    MemberRow(member, me = member.id == room.me, host = member.id == room.host, divider = !full || !last)
+                                }
+                            }
                         }
-                        if (!full) ListRow(stringResource(R.string.group_waiting_friends), labelColor = Palette.TextSecondary, divider = false)
+                        Unfolding(!full) { ListRow(stringResource(R.string.group_waiting_friends), labelColor = Palette.TextSecondary, divider = false) }
                     }
                 }
             }
@@ -78,15 +91,18 @@ fun LobbyScreen(room: RoomState, busy: Boolean, onStart: () -> Unit, onLeave: ()
                 },
                 Modifier.testTag("share")
             )
-            if (room.isHost) {
-                // Starting builds the group's menus and can take seconds: the button stays disabled meanwhile.
-                val ready = present.size >= 2
-                MetchuButton(
-                    stringResource(R.string.group_start, present.size), onStart, Modifier.weight(1f).testTag("startRoom"),
-                    enabled = ready, busy = ready && busy
-                )
-            } else {
-                MetchuButton(stringResource(R.string.group_host_will_start), {}, Modifier.weight(1f).testTag("hostStarts"), enabled = false)
+            // A member who becomes the host sees the start button fade in.
+            Crossfade(room.isHost, Modifier.weight(1f), tween(COLOR_FADE_MS), label = "host") { host ->
+                if (host) {
+                    // Starting builds the group's menus and can take seconds: the button stays disabled meanwhile.
+                    val ready = present.size >= 2
+                    MetchuButton(
+                        stringResource(R.string.group_start, present.size), onStart, Modifier.testTag("startRoom"),
+                        enabled = ready, busy = ready && busy
+                    )
+                } else {
+                    MetchuButton(stringResource(R.string.group_host_will_start), {}, Modifier.testTag("hostStarts"), enabled = false)
+                }
             }
         }
     }

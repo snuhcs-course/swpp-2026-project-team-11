@@ -3,6 +3,7 @@ package com.example.metchu.ui.group
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import androidx.annotation.StringRes
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -31,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -143,12 +145,15 @@ fun GroupQuestionScreen(room: RoomState, busy: Boolean, onAnswer: (String) -> Un
         above = { MemberChips(room, Modifier.padding(bottom = 16.dp)) },
         under = {
             val shown = room.myAnswer ?: selected
-            if (shown != null) AnswerLabel(shown)
-            else Text(
-                stringResource(R.string.group_answer_within, seconds),
-                Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("secondsLeft"),
-                style = LabelStyle, color = Palette.Accent, textAlign = TextAlign.Center
-            )
+            // The seconds left fade into the answer once one is picked, and back for the next question.
+            Crossfade(shown == null, animationSpec = tween(COLOR_FADE_MS), label = "under") { counting ->
+                if (!counting) AnswerLabel(shown)
+                else Text(
+                    stringResource(R.string.group_answer_within, seconds),
+                    Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("secondsLeft"),
+                    style = LabelStyle, color = Palette.Accent, textAlign = TextAlign.Center
+                )
+            }
         },
         controls = {
             AnswerSlider(
@@ -258,7 +263,7 @@ private fun MemberChip(member: RoomMember) {
         val check by animateFloatAsState(if (member.answered) 1f else 0f, tween(COLOR_FADE_MS), label = "answered")
         if (check > 0f) {
             Box(
-                Modifier.offset(20.dp, 20.dp).size(14.dp).alpha(check).clip(CircleShape).background(Palette.Accent),
+                Modifier.offset(20.dp, 20.dp).size(14.dp).scale(0.6f + 0.4f * check).alpha(check).clip(CircleShape).background(Palette.Accent),
                 contentAlignment = Alignment.Center
             ) {
                 Image(ThinIcons.Check, null, Modifier.size(10.dp), colorFilter = ColorFilter.tint(Palette.OnAccent))

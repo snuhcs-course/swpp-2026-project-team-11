@@ -1,6 +1,10 @@
 package com.example.metchu.ui.account
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
@@ -14,6 +18,7 @@ import com.example.metchu.R
 import com.example.metchu.data.network.Bookmark
 import com.example.metchu.data.network.HistoryEntry
 import com.example.metchu.ui.common.ButtonKind
+import com.example.metchu.ui.common.COLOR_FADE_MS
 import com.example.metchu.ui.common.ListBox
 import com.example.metchu.ui.common.ListRow
 import com.example.metchu.ui.common.MetchuButton
@@ -78,31 +83,44 @@ fun <T> SavedScreen(
 ) {
     val bookmarks = list == SavedList.BOOKMARKS
     val slow = rememberSlow(items == null && !failed)
+    val state = when {
+        items != null -> if (items.isEmpty()) Shown.EMPTY else Shown.LIST
+        failed -> Shown.FAILED
+        // On its way: nothing for a moment, then grey rows.
+        slow -> Shown.LOADING
+        else -> null
+    }
     Page(stringResource(if (bookmarks) R.string.account_bookmarks else R.string.account_history), onBack) {
-        when {
-            items != null && items.isEmpty() -> Text(
-                stringResource(if (bookmarks) R.string.bookmarks_empty else R.string.history_empty),
-                Modifier.padding(horizontal = 16.dp).testTag("savedEmpty"), style = Type.Caption
-            )
-            items != null -> ListBox {
-                items.forEachIndexed { i, item ->
-                    val shown = row(item)
-                    ListRow(
-                        shown.title, Modifier.testTag("savedRow"), detail = shown.detail, divider = i < items.lastIndex,
-                        trailing = if (bookmarks) ({ Star() }) else null,
-                        onClick = onOpen?.let { open -> { open(item) } }
-                    )
+        // The grey rows, the list, its absence or the failure fade into one another.
+        Crossfade(state, animationSpec = tween(COLOR_FADE_MS), label = "saved") { shown ->
+            when (shown) {
+                Shown.EMPTY -> Text(
+                    stringResource(if (bookmarks) R.string.bookmarks_empty else R.string.history_empty),
+                    Modifier.padding(horizontal = 16.dp).testTag("savedEmpty"), style = Type.Caption
+                )
+                Shown.LIST -> ListBox {
+                    val list = items.orEmpty()
+                    list.forEachIndexed { i, item ->
+                        val saved = row(item)
+                        ListRow(
+                            saved.title, Modifier.testTag("savedRow"), detail = saved.detail, divider = i < list.lastIndex,
+                            trailing = if (bookmarks) ({ Star() }) else null,
+                            onClick = onOpen?.let { open -> { open(item) } }
+                        )
+                    }
                 }
+                Shown.FAILED -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(stringResource(R.string.saved_failed), Modifier.padding(horizontal = 16.dp), style = Type.Caption, color = Palette.Text)
+                    MetchuButton(stringResource(R.string.retry), onRetry, Modifier.testTag("savedRetry"), kind = ButtonKind.SECONDARY)
+                }
+                Shown.LOADING -> ListBox { LoadingRows(3) }
+                null -> Unit
             }
-            failed -> {
-                Text(stringResource(R.string.saved_failed), Modifier.padding(horizontal = 16.dp), style = Type.Caption, color = Palette.Text)
-                MetchuButton(stringResource(R.string.retry), onRetry, Modifier.testTag("savedRetry"), kind = ButtonKind.SECONDARY)
-            }
-            // On its way: nothing for a moment, then grey rows.
-            slow -> ListBox { LoadingRows(3) }
         }
     }
 }
+
+private enum class Shown { EMPTY, LIST, FAILED, LOADING }
 
 @Composable
 private fun Star() = Image(ThinIcons.StarFilled, null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(Palette.Accent))

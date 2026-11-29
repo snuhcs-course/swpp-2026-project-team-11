@@ -1,5 +1,6 @@
 package com.example.metchu.ui.result
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -89,7 +90,9 @@ import com.example.metchu.ui.common.NavButton
 import com.example.metchu.ui.common.SmallButton
 import com.example.metchu.ui.common.ThinIcons
 import com.example.metchu.ui.common.TopBar
+import com.example.metchu.ui.common.Unfolding
 import com.example.metchu.ui.common.cssShadow
+import com.example.metchu.ui.common.fadingAlpha
 import com.example.metchu.ui.common.fadingColor
 import com.example.metchu.ui.common.pressScale
 import com.example.metchu.ui.common.rememberMotion
@@ -241,7 +244,7 @@ private class SheetStops(val full: Float, val half: Float, val peek: Float) {
 /**
  * The map screens' bar over a 1 dp line ([divider]): back and home when given, and [title] in
  * the middle. With [onPick] a chevron follows the title and a tap on it opens the list of what
- * can be shown instead ([pickLabel] says what).
+ * can be shown instead ([pickLabel] says what); the chevron turns up while it is [picking].
  */
 @Composable
 internal fun MapBar(
@@ -250,7 +253,8 @@ internal fun MapBar(
     onBack: (() -> Unit)? = null,
     onHome: (() -> Unit)? = null,
     onPick: (() -> Unit)? = null,
-    pickLabel: String = ""
+    pickLabel: String = "",
+    picking: Boolean = false
 ) {
     Column(Modifier.fillMaxWidth().background(Palette.Surface)) {
         Box(Modifier.fillMaxWidth().statusBarsPadding().height(BarHeight)) {
@@ -266,22 +270,34 @@ internal fun MapBar(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(title, Modifier.weight(1f, fill = false).testTag("title"), style = Type.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (onPick != null) Image(ThinIcons.ChevronDown, null, Modifier.size(14.dp), colorFilter = ColorFilter.tint(Palette.TextSecondary))
+                        Crossfade(title, Modifier.weight(1f, fill = false), tween(COLOR_FADE_MS), label = "title") {
+                            Text(it, Modifier.testTag("title"), style = Type.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (onPick != null) Chevron(picking, Modifier.size(14.dp))
                     }
                 }
             )
         }
-        val line by animateFloatAsState(if (divider) 1f else 0f, tween(COLOR_FADE_MS), label = "barLine")
-        Divider(Modifier.alpha(line))
+        Divider(Modifier.alpha(fadingAlpha(divider, "barLine")))
     }
 }
 
-/** What the bar's chevron lists ([labels]), over the bar; the one on screen in yellow. A tap elsewhere closes it. */
+/** A grey chevron that turns to point up while [open], as what it opens unfolds. */
 @Composable
-internal fun PickList(labels: List<String>, viewing: Int, onClose: () -> Unit, onView: (Int) -> Unit) {
-    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onClose() } }) {
-        ListBox(Modifier.statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 9.dp).testTag("picks")) {
+private fun Chevron(open: Boolean, modifier: Modifier) {
+    val turn by animateFloatAsState(if (open) 180f else 0f, tween(Motion.UNFOLD_MS), label = "chevron")
+    Image(ThinIcons.ChevronDown, null, modifier.rotate(turn), colorFilter = ColorFilter.tint(Palette.TextSecondary))
+}
+
+/**
+ * What the bar's chevron lists ([labels]) while [open], unfolding down over the bar and folding
+ * back up; the one on screen in yellow. A tap elsewhere closes it.
+ */
+@Composable
+internal fun PickList(open: Boolean, labels: List<String>, viewing: Int, onClose: () -> Unit, onView: (Int) -> Unit) {
+    if (open) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onClose() } })
+    Unfolding(open, Modifier.statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 9.dp)) {
+        ListBox(Modifier.testTag("picks")) {
             labels.forEachIndexed { index, label ->
                 ListRow(
                     label,
@@ -392,12 +408,14 @@ private fun Sheet(
     }
 }
 
-/** The folded sheet: the chosen restaurant and one line about it. */
+/** The folded sheet: the chosen restaurant and one line about it, fading into the next one chosen. */
 @Composable
 internal fun PeekRow(name: String, line: String?) {
-    Column(Modifier.testTag("peek")) {
-        Text(name, style = NameStyle.copy(fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (line != null) Text(line, style = Type.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Crossfade(name to line, animationSpec = tween(COLOR_FADE_MS), label = "peek") { (name, line) ->
+        Column(Modifier.testTag("peek")) {
+            Text(name, style = NameStyle.copy(fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (line != null) Text(line, style = Type.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
@@ -433,10 +451,7 @@ internal fun PlaceHeader(
                     color = fadingColor(if (on) Palette.Accent else Palette.Text),
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
-                if (expanded != null) {
-                    val turn by animateFloatAsState(if (expanded) 180f else 0f, tween(COLOR_FADE_MS * 2), label = "chevron")
-                    Image(ThinIcons.ChevronDown, null, Modifier.size(16.dp).rotate(turn), colorFilter = ColorFilter.tint(Palette.TextSecondary))
-                }
+                if (expanded != null) Chevron(expanded, Modifier.size(16.dp))
             }
             lines.forEach { Text(it, style = Type.Caption) }
         }
@@ -463,21 +478,26 @@ internal fun PlaceActions(name: String, point: Point?, menuOpen: Boolean, onMenu
 
 /**
  * A 20 dp icon at the right of a restaurant's name, yellow when [on], taking taps 40 dp wide
- * without growing the row: the bookmark star and the group's agree thumb.
+ * without growing the row: the bookmark star and the group's agree heart. It shrinks while
+ * pressed, and a new [icon] (filled once on) fades in over the last.
  */
 @Composable
 internal fun RowToggle(on: Boolean, icon: ImageVector, description: String, onToggle: () -> Unit, modifier: Modifier = Modifier, label: (@Composable () -> Unit)? = null) {
+    val interaction = remember { MutableInteractionSource() }
     Row(modifier.padding(top = 1.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         label?.invoke()
         Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
             Box(
                 Modifier
                     .requiredSize(40.dp)
-                    .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClickLabel = description, onClick = onToggle)
+                    .clickable(interaction, indication = null, role = Role.Button, onClickLabel = description, onClick = onToggle)
                     .semantics { contentDescription = description },
                 contentAlignment = Alignment.Center
             ) {
-                Image(icon, null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(fadingColor(if (on) Palette.Accent else Palette.LineStrong)))
+                val tint = fadingColor(if (on) Palette.Accent else Palette.LineStrong)
+                Crossfade(icon, Modifier.pressScale(interaction, 0.88f), tween(COLOR_FADE_MS), label = "toggle") {
+                    Image(it, null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(tint))
+                }
             }
         }
     }

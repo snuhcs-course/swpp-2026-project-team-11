@@ -69,6 +69,7 @@ import com.example.metchu.ui.common.ChuriStaged
 import com.example.metchu.ui.common.Motion
 import com.example.metchu.ui.common.followSystemLanguage
 import com.example.metchu.ui.common.keptWhileLeaving
+import com.example.metchu.ui.common.lastNonNull
 import com.example.metchu.ui.common.shownLanguage
 import com.example.metchu.ui.group.CreateRoomScreen
 import com.example.metchu.ui.group.DecideScreen
@@ -669,8 +670,7 @@ private fun SetupStep(step: Setup, advance: (Setup) -> Unit, content: @Composabl
 /** [content] for [value] over the whole screen while [value] is set, fading in and out with the last one. */
 @Composable
 private fun <T : Any> Cover(value: T?, content: @Composable (T) -> Unit) {
-    var last by remember { mutableStateOf(value) }
-    if (value != null) last = value
+    val last = lastNonNull(value)
     AnimatedVisibility(value != null, enter = enter(), exit = fadeOut(tween(180))) {
         ChuriStaged(cover = true) { last?.let { content(it) } }
     }
@@ -682,8 +682,7 @@ private val AccountPages = setOf(SettingsPage.ACCOUNT, SettingsPage.BOOKMARKS, S
 /** A passing note under the top bar, such as becoming the room's host. It stays until the next request. */
 @Composable
 private fun Notice(note: UiError?, modifier: Modifier = Modifier) {
-    var last by remember { mutableStateOf(note) }
-    if (note != null) last = note
+    val last = lastNonNull(note)
     AnimatedVisibility(note != null, modifier.statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 72.dp), enter = fadeIn(), exit = fadeOut()) {
         val shown = last ?: return@AnimatedVisibility
         Text(

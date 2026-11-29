@@ -1,5 +1,11 @@
 package com.example.metchu.ui.group
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,9 +43,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.metchu.R
+import com.example.metchu.ui.common.COLOR_FADE_MS
 import com.example.metchu.ui.common.ChuriLayout
 import com.example.metchu.ui.common.ChuriScreen
 import com.example.metchu.ui.common.MetchuButton
+import com.example.metchu.ui.common.Motion
 import com.example.metchu.ui.common.ThinIcons
 import com.example.metchu.ui.common.fadingColor
 import com.example.metchu.ui.common.pressScale
@@ -98,11 +106,24 @@ fun CodeCircles(code: String, modifier: Modifier = Modifier, entering: Boolean =
                 Modifier.weight(1f).aspectRatio(1f).clip(CircleShape).background(Palette.SurfaceSoft).border(1.dp, ring, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Text(code.getOrNull(i)?.toString().orEmpty(), style = Type.Key.copy(fontSize = 24.sp, lineHeight = 36.sp), color = Palette.Accent)
+                // A digit pops in as it is typed and fades as it is deleted.
+                AnimatedContent(
+                    code.getOrNull(i),
+                    transitionSpec = {
+                        (fadeIn(tween(COLOR_FADE_MS)) + scaleIn(tween(COLOR_FADE_MS, easing = Motion.BACK_OUT), DIGIT_POP) togetherWith
+                            fadeOut(tween(COLOR_FADE_MS))) using null
+                    },
+                    contentAlignment = Alignment.Center,
+                    label = "digit"
+                ) { digit ->
+                    Text(digit?.toString().orEmpty(), style = Type.Key.copy(fontSize = 24.sp, lineHeight = 36.sp), color = Palette.Accent)
+                }
             }
         }
     }
 }
+
+private const val DIGIT_POP = 0.6f
 
 /** 1–9, then 0 and delete on the bottom row, like a phone's dial pad; a pressed key lights up round. */
 @Composable

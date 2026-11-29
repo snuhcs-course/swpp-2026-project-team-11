@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.metchu.ui.common.Fading
 
 /**
  * One saved restaurant on its own map (Figma 02-settings, 즐겨찾기 → 식당 and 추천 기록 → 식당):
@@ -36,7 +37,7 @@ fun PlaceScreen(
     ) {
         Column(Modifier.fillMaxWidth().padding(top = 16.dp).testTag("place")) {
             PlaceHeader(name, on = true, lines = lines, onClick = null) {
-                if (bookmarked != null) BookmarkStar(bookmarked, onBookmark)
+                Fading(bookmarked != null) { BookmarkStar(bookmarked == true, onBookmark) }
             }
             PlaceActions(name, point, menuOpen = false, onMenu = null, modifier = Modifier.padding(top = 12.dp))
         }

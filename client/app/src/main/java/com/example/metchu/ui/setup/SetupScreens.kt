@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -18,6 +19,7 @@ import com.example.metchu.ui.common.ButtonKind
 import com.example.metchu.ui.common.ChuriLayout
 import com.example.metchu.ui.common.ChuriScreen
 import com.example.metchu.ui.common.Divider
+import com.example.metchu.ui.common.fadingAlpha
 import com.example.metchu.ui.common.Languages
 import com.example.metchu.ui.common.MetchuButton
 import com.example.metchu.ui.common.setLanguage
@@ -71,8 +73,8 @@ fun AllergyPickScreen(allergies: List<Allergen>, onAllergies: (List<Allergen>) -
         content = {
             Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = 8.dp)) {
                 AllergenGrid(allergies, onAllergies, Modifier.verticalScroll(scroll).padding(horizontal = 20.dp))
-                if (scroll.value > 0) Divider(Modifier.align(Alignment.TopCenter), Palette.LineStrong)
-                if (scroll.canScrollForward) Divider(Modifier.align(Alignment.BottomCenter), Palette.LineStrong)
+                Divider(Modifier.align(Alignment.TopCenter).alpha(fadingAlpha(scroll.value > 0)), Palette.LineStrong)
+                Divider(Modifier.align(Alignment.BottomCenter).alpha(fadingAlpha(scroll.canScrollForward)), Palette.LineStrong)
             }
         }
     ) { typed ->

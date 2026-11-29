@@ -1,6 +1,7 @@
 package com.example.metchu.ui.result
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -34,10 +35,12 @@ import com.example.metchu.data.network.Bookmark
 import com.example.metchu.ui.common.COLOR_FADE_MS
 import com.example.metchu.ui.common.rememberSlow
 import com.example.metchu.ui.common.Divider
+import com.example.metchu.ui.common.Fading
 import com.example.metchu.ui.common.ListBox
 import com.example.metchu.ui.common.LoadingRows
 import com.example.metchu.ui.common.ListRow
 import com.example.metchu.ui.common.Motion
+import com.example.metchu.ui.common.Unfolding
 import com.example.metchu.ui.theme.Palette
 import com.example.metchu.ui.theme.Type
 
@@ -92,7 +95,8 @@ fun ResultScreen(
                 onBack = { if (!loading) onBack() },
                 onHome = onHome,
                 onPick = { historyOpen = true }.takeIf { shown.size > 1 },
-                pickLabel = stringResource(R.string.result_history)
+                pickLabel = stringResource(R.string.result_history),
+                picking = historyOpen
             )
         },
         peek = { chosen?.let { PeekRow(placeName(it.offer.restaurant), dishLine(it, dish)) } },
@@ -107,11 +111,9 @@ fun ResultScreen(
                     modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = 16.dp).alpha(moreIn)
                 )
             }
-            if (historyOpen) {
-                PickList(shown.map { it.group?.displayName ?: it.food?.displayName.orEmpty() }, viewing, onClose = { historyOpen = false }) {
-                    viewing = it
-                    historyOpen = false
-                }
+            PickList(historyOpen, shown.map { it.group?.displayName ?: it.food?.displayName.orEmpty() }, viewing, onClose = { historyOpen = false }) {
+                viewing = it
+                historyOpen = false
             }
         }
     ) {
@@ -168,27 +170,32 @@ private fun PlaceRow(
 ) {
     val offer = cafeteria.offer
     val name = placeName(offer.restaurant)
-    Column(Modifier.fillMaxWidth().animateContentSize(tween(COLOR_FADE_MS * 2)).testTag("place")) {
+    Column(Modifier.fillMaxWidth().testTag("place")) {
         PlaceHeader(name, on, listOf(dishLine(cafeteria, dish)), onSelect, Modifier.padding(top = 16.dp)) {
-            if (bookmarked != null) BookmarkStar(bookmarked, onBookmark)
+            Fading(bookmarked != null) { BookmarkStar(bookmarked == true, onBookmark) }
         }
         PlaceActions(name, cafeteria.point, menuOpen, onMenu, Modifier.padding(top = 12.dp))
         val dishes = menu?.filter { it.meal == offer.meal }
         // A menu on its way shows nothing for a moment, then grey rows.
         val slow = rememberSlow(menuOpen && dishes == null && menuLoading)
-        if (menuOpen && (dishes != null || !menuLoading || slow)) {
-            ListBox(Modifier.padding(top = 12.dp).testTag("menu")) {
-                when {
-                    dishes != null -> dishes.forEachIndexed { index, item ->
-                        ListRow(
-                            item.displayName,
-                            value = priceText(item.price),
-                            labelColor = if (item.foodId == foodId) Palette.Accent else null,
-                            divider = index < dishes.lastIndex
-                        )
+        Unfolding(menuOpen && (dishes != null || !menuLoading || slow)) {
+            // The grey rows fade into the dishes as the box grows or shrinks to fit them.
+            ListBox(Modifier.padding(top = 12.dp).animateContentSize(tween(Motion.UNFOLD_MS)).testTag("menu")) {
+                Crossfade(dishes, animationSpec = tween(COLOR_FADE_MS), label = "menu") { shown ->
+                    Column {
+                        when {
+                            shown != null -> shown.forEachIndexed { index, item ->
+                                ListRow(
+                                    item.displayName,
+                                    value = priceText(item.price),
+                                    labelColor = if (item.foodId == foodId) Palette.Accent else null,
+                                    divider = index < shown.lastIndex
+                                )
+                            }
+                            menuLoading -> LoadingRows(3)
+                            else -> ListRow(stringResource(R.string.result_menu_failed), divider = false, onClick = onMenu)
+                        }
                     }
-                    menuLoading -> LoadingRows(3)
-                    else -> ListRow(stringResource(R.string.result_menu_failed), divider = false, onClick = onMenu)
                 }
             }
         }
