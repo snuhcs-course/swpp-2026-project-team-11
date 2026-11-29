@@ -395,8 +395,8 @@ class MainActivityTest {
     @Test
     fun backOnTheFirstLaunchKeepsTheLanguagePicked() {
         pickEnglishFirst()
-        // From the allergies back past Churi's answer and the location step.
-        repeat(3) { tap("back") }
+        // From the allergies back past Churi's answer and the location step (passed over while location is allowed).
+        repeat(if (context.hasLocationPermission()) 2 else 3) { tap("back") }
         compose.onNodeWithText("Let’s talk in English!").assertIsDisplayed()
         tap("back")
         compose.onNodeWithTag("language_en").assertIsSelected()
