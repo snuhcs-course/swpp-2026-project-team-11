@@ -157,6 +157,25 @@ class FeatureUsageTest {
     }
 
     @Test
+    fun aRoomWithTestBotsCountsNothingOnceTheServerSaysSo() {
+        val api = FakeRoomApi()
+        val viewModel = GroupViewModel(RoomRepository(api), telemetry)
+        val asking = Fixtures.room("room_asking").copy(bots = 1)
+        api.reply(Fixtures.roomReply("room_created"))
+        viewModel.create(null, "지민", emptyList(), "ko", "LU", listOf("campus"))
+        api.reply(Fixtures.room("room_lobby").copy(bots = 1))
+        viewModel.addBot()
+        api.reply(asking)
+        viewModel.start()
+        api.reply(asking)
+        viewModel.answer(AnswerId.YES)
+        api.reply(asking)
+        viewModel.decide(0)
+        viewModel.leave()
+        assertEquals(listOf("room_create round_seconds=15 signed_in=false"), telemetry.features.toList())
+    }
+
+    @Test
     fun joiningCountsOnceAndAFailedJoinRetriedDoesNotCountAgain() {
         val api = FakeRoomApi()
         val viewModel = GroupViewModel(RoomRepository(api), telemetry)

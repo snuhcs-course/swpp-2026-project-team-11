@@ -270,8 +270,10 @@ class BotTests(RoomTestCase):
         code, host, _ = self.create(language="ko")
         guest = self.join(code)["token"]
         self.assertEqual(self.call(code, "bots", guest, status=403)["error"]["code"], "not_host")
+        self.assertEqual(self.state(code, guest)["bots"], 0)
         state = self.call(code, "bots", host)
         self.assertEqual([m["name"] for m in state["members"]], ["Jimin", "Seoyeon", "봇 1"])
+        self.assertEqual((state["bots"], self.state(code, guest)["bots"]), (1, 1))
         self.assertEqual(self.call(code, "bots", host)["members"][3]["name"], "봇 2")
         state = self.call(code, "start", host)
         oracles = rooms.get(code).bots

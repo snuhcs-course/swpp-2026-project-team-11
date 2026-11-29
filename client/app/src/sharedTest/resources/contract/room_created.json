@@ -18,6 +18,7 @@
         "answered": false
       }
     ],
+    "bots": 0,
     "round": 0,
     "max_rounds": 4,
     "question": null,
