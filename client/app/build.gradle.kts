@@ -27,8 +27,10 @@ android {
         applicationId = "com.example.metchu"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        // ONE Store takes a binary only with a higher versionCode than the last one uploaded.
+        // 1 = the no-location build (2026-11-21), 2 = location kept on the phone.
+        versionCode = 2
+        versionName = "1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
