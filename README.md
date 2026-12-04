@@ -8,8 +8,8 @@ plus the demo video and this guide. The same app is on ONE Store as version 1.1.
 
 ## Demo video
 
-[docs/iteration-5-demo.mp4](docs/iteration-5-demo.mp4) (3 min 12 s, no audio)
-was recorded on December 4, 2026 on two Android emulators against the team
+[docs/iteration-5-demo.mp4](docs/iteration-5-demo.mp4) (3 min 20 s, no audio)
+was recorded on December 4, 2026 on an Android emulator against the team
 server, with that evening's real menus. A caption beside the screen explains
 each part:
 
@@ -18,15 +18,18 @@ each part:
 2. **Deciding alone** (0:25). Meal, places and price ranges, a few questions,
    one dish with an LLM-written reason, the places on a NAVER map, a place's
    full menu, "Find another", and switching back to an earlier dish.
-3. **Accounts and saved places** (1:18). Signing up, starring a restaurant,
+3. **Accounts and saved places** (1:13). Signing up, starring a restaurant,
    opening it from Bookmarks, and History.
-4. **Group Mode** (1:58), two phones side by side. The host creates a room, a
-   guest joins with the code, both answer four rounds, the guest agrees with a
-   heart, the host finds other places and decides, and both phones show where to
-   meet.
+4. **Group Mode, the host's phone** (1:50). The host creates a room, a friend
+   joins from another phone, both answer four rounds, the friend agrees, and the
+   host finds other places and decides.
+5. **Group Mode, a friend's phone** (2:39). The friend joins with the code and a
+   name, answers, sees their own dish first, agrees with a heart and gets the
+   host's decision.
 
-The recordings are sped up 2 to 2.5 times. Opening a route in a map app and the
-failure screens are not shown. The setup below uses a small committed fixture,
+In parts 4 and 5 the other member is played by a script through the same REST
+API, so each part is its own room. The recordings are sped up 2 to 2.7 times.
+Opening a route in a map app and the failure screens are not shown. The setup below uses a small committed fixture,
 so its dishes and places differ from the video. Earlier recordings are on the
 [`iteration-4-demo`](https://github.com/snuhcs-course/swpp-2026-project-team-11/tree/iteration-4-demo)
 and
