@@ -18,7 +18,7 @@ import re
 
 from pydantic import BaseModel, Field
 
-from question_engines.decision_tree.contracts import FEATURE_PRESENTATION, translate
+from question_engines.decision_tree.contracts import FEATURE_PRESENTATION, RUBRIC, translate
 from question_engines.llm import LLMConfigError
 from question_engines.llm.config import LLMSettings, build_llm
 from question_engines.llm.engine import ANSWER_LABELS
@@ -34,6 +34,13 @@ HANGUL = re.compile("[가-힣]")
 LATIN_WORD = re.compile("[A-Za-z]{2,}")
 
 QUESTION_KEYS = {text: key for key, (text, _) in FEATURE_PRESENTATION.items()}
+KOREAN_TRAITS = {f["key"]: f["label_ko"] for f in RUBRIC["features"]}
+
+
+def trait_names(features, language):
+    """The dish's clear traits in the reason's language, so the model copies words instead of translating them."""
+    return tuple(KOREAN_TRAITS.get(key, key) if language == "ko" else key.replace("_", " ")
+                 for key, value in features.items() if value is not None and value >= .6)
 
 
 def answer_facts(answers, features):
@@ -57,7 +64,8 @@ as a friend would.
 - No hype: no words like "fantastic", "perfect", "wonderfully" or "탁월한".
 - The restaurant serves the dish, not you: do not write that you made, prepared or
   served it ("준비했어요"). You only suggest it.
-- In Korean, write natural 해요체 with standard spacing (e.g. "딱이에요", not "딱 이에요").
+- In Korean, write natural 해요체 with standard spacing (e.g. "딱이에요", not "딱 이에요"),
+  and use the Korean words of the traits and questions as given.
 - Copy the dish name exactly as written. Do not name any other dish.
 - With no answer to rest on, say briefly why the dish is a good pick from its traits,
   with empty evidence.
@@ -101,7 +109,7 @@ def supports(answer_id, value):
 def build_message(facts, refused=None):
     names = f"{facts.dish} (one of {', '.join(facts.members)})" if facts.members else facts.dish
     answers = "\n".join(
-        f"Q{number}. {question} -> {ANSWER_LABELS[answer_id]} (this dish: {value:.1f} of 1)"
+        f"Q{number}. {translate(question, facts.language)} -> {ANSWER_LABELS[answer_id]} (this dish: {value:.1f} of 1)"
         for number, (question, answer_id, value) in enumerate(facts.answers, start=1)
         if supports(answer_id, value)) or "(none)"
     parts = [f"## Dish\n{names}",
