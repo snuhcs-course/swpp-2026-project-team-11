@@ -429,7 +429,8 @@ what they wait for. A result sheet's first line stands as far below its top at h
 full size and slides (its shadow is drawn once), and only its list fits to what shows; folded,
 the list stays composed but hidden, so unfolding builds no rows. Every top
 bar puts its icons and title halfway down the bar (`TopBar`, 65 dp; 57 dp on the maps), with as
-much room above them as below. A typed room code digit pops in, and an answered member's check pops onto
+much room above them as below. A map's title stays in the middle of the screen with 60 dp
+clear on each side, even when the bar has only home (a group result). A typed room code digit pops in, and an answered member's check pops onto
 their chip. With the system's animations off all of this is instant.
 
 An LLM step waits for the LLM, usually a few seconds and at most about 20 (two
