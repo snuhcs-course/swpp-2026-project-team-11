@@ -12,6 +12,7 @@ import com.example.metchu.data.repository.AllergyStore
 import com.example.metchu.data.repository.AppContainer
 import com.example.metchu.data.repository.AuthRepository
 import com.example.metchu.data.repository.DeviceAccountStore
+import com.example.metchu.data.repository.DeviceRoomStore
 import com.example.metchu.data.repository.SettingsStore
 import com.example.metchu.data.telemetry.AppTelemetry
 import com.example.metchu.ui.account.AccountViewModel
@@ -24,7 +25,8 @@ import com.example.metchu.ui.theme.MetchuTheme
  * The only activity. [MetchuApp] draws home, the filter and the settings before a
  * session, and the engine's current step during one. The app never sends the phone's
  * location: the user picks an area instead. It starts the telemetry ([AppTelemetry]) first. The activity is an
- * AppCompatActivity so the language picker can switch the app's locale.
+ * AppCompatActivity so the language picker can switch the app's locale. Each time the app comes
+ * to the front it goes back into the room it was in, if it is not in one ([GroupViewModel.resume]).
  */
 class MainActivity : AppCompatActivity() {
 
@@ -33,7 +35,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val group: GroupViewModel by viewModels {
-        GroupViewModelFactory(AppContainer.rooms)
+        GroupViewModelFactory(AppContainer.rooms, DeviceRoomStore(applicationContext))
     }
 
     private val accounts: AccountViewModel by viewModels {
@@ -55,5 +57,10 @@ class MainActivity : AppCompatActivity() {
                 MetchuApp(viewModel, group, accounts, AppContainer.google, allergies, settings)
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        group.resume()
     }
 }

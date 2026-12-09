@@ -15,6 +15,7 @@ import com.example.metchu.data.network.RetrofitInstance
 import com.example.metchu.data.network.RoomApi
 import com.example.metchu.data.repository.Membership
 import com.example.metchu.data.repository.RoomRepository
+import com.example.metchu.data.repository.RoomStore
 import com.example.metchu.data.telemetry.AppTelemetry
 import com.example.metchu.data.telemetry.Feature
 import com.example.metchu.data.telemetry.Telemetry
@@ -42,9 +43,12 @@ import java.io.IOException
  * once a newer request has gone out: either may hold the room as it was before.
  * When the host leaves and this member takes over, [error] says so until the next request.
  * Once the room has test bots, this phone's room actions are not counted as feature uses.
+ * The room is kept in [store] until this phone leaves it or finds it gone, so [resume] goes back
+ * into it after the app was closed.
  */
 class GroupViewModel(
     private val repository: RoomRepository,
+    private val store: RoomStore,
     private val telemetry: Telemetry = AppTelemetry.current
 ) : ViewModel() {
 
@@ -139,6 +143,33 @@ class GroupViewModel(
         _error.value = null
     }
 
+    /**
+     * Goes back into the room kept from the last time the app ran, unless this phone is in one.
+     * A room that is gone is forgotten quietly; any other failure keeps it for the next try.
+     */
+    fun resume() {
+        if (membership != null) return
+        val saved = store.membership ?: return
+        viewModelScope.launch {
+            try {
+                val state = repository.state(saved)
+                if (membership == null) {
+                    membership = saved
+                    show(state)
+                    poll()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (code(e) in GONE) {
+                    if (store.membership == saved) store.membership = null
+                } else {
+                    Log.w(TAG, "could not go back into the room", e)
+                }
+            }
+        }
+    }
+
     /** Sends the request that failed last again. */
     fun retry() {
         val again = failed ?: return
@@ -160,6 +191,7 @@ class GroupViewModel(
             try {
                 val (joined, state) = request()
                 membership = joined
+                store.membership = joined
                 _history.value = emptyList()
                 show(state)
                 poll()
@@ -259,6 +291,7 @@ class GroupViewModel(
     private fun reset() {
         polling?.cancel()
         membership = null
+        store.membership = null
         sent = null
         failed = null
         _room.value = null
@@ -303,11 +336,11 @@ class GroupViewModel(
 /** A room error's body; its 409 state is left to the next poll. */
 private data class ErrorBody(val error: ApiError?)
 
-class GroupViewModelFactory(private val repository: RoomRepository) : ViewModelProvider.Factory {
+class GroupViewModelFactory(private val repository: RoomRepository, private val store: RoomStore) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(GroupViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return GroupViewModel(repository) as T
+            return GroupViewModel(repository, store) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }
