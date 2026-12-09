@@ -19,6 +19,9 @@ dependencyResolutionManagement {
         maven("https://repository.map.naver.com/archive/maven") {
             content { includeGroup("com.naver.maps") }
         }
+        maven("https://devrepo.kakao.com/nexus/content/groups/public/") {
+            content { includeGroup("com.kakao.sdk") }
+        }
     }
 }
 

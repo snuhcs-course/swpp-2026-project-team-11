@@ -1,6 +1,5 @@
 package com.example.metchu.ui.group
 
-import android.content.Intent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
@@ -36,7 +35,8 @@ import com.example.metchu.ui.theme.Type
 
 /**
  * The room's code and who is here: this phone's member in yellow, the host and everyone's
- * allergies on the right. At the bottom a round button sends the invite, beside the host's start,
+ * allergies on the right. At the bottom a round button sends the invite ([shareInvite]: in KakaoTalk
+ * with a button that opens the app on the room), beside the host's start,
  * which needs someone else in the room, or, for everyone else, a grey note that the host starts.
  * While the room has space, the host also has a row that adds a test bot, in every build.
  * Back leaves the room.
@@ -47,6 +47,7 @@ fun LobbyScreen(room: RoomState, busy: Boolean, onStart: () -> Unit, onLeave: ()
     val full = present.size >= MAX_MEMBERS
     val context = LocalContext.current
     val invite = stringResource(R.string.group_share_text, room.code)
+    val open = stringResource(R.string.group_share_open)
     ChuriScreen(
         stringResource(
             if (room.isHost) R.string.group_lobby_title_host else R.string.group_lobby_title_member
@@ -93,10 +94,7 @@ fun LobbyScreen(room: RoomState, busy: Boolean, onStart: () -> Unit, onLeave: ()
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             RoundIconButton(
                 ThinIcons.Share, stringResource(R.string.group_share),
-                {
-                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, invite)
-                    context.startActivity(Intent.createChooser(send, null))
-                },
+                { shareInvite(context, room.code, invite, open) },
                 Modifier.testTag("share")
             )
             // A member who becomes the host sees the start button fade in.
