@@ -4,6 +4,7 @@ import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import com.example.metchu.FakeApi
 import com.example.metchu.FakeAuthApi
 import com.example.metchu.FakeRoomApi
+import com.example.metchu.MemoryRoomStore
 import com.example.metchu.FakeTelemetry
 import com.example.metchu.Fixtures
 import com.example.metchu.MemoryAccountStore
@@ -121,7 +122,7 @@ class FeatureUsageTest {
     @Test
     fun aRoomCountsEachMembersActions() {
         val api = FakeRoomApi()
-        val viewModel = GroupViewModel(RoomRepository(api), telemetry)
+        val viewModel = GroupViewModel(RoomRepository(api), MemoryRoomStore(), telemetry)
         val created = Fixtures.roomReply("room_created")
         val asking = Fixtures.room("room_asking")
         api.reply(created)
@@ -159,7 +160,7 @@ class FeatureUsageTest {
     @Test
     fun aRoomWithTestBotsCountsNothingOnceTheServerSaysSo() {
         val api = FakeRoomApi()
-        val viewModel = GroupViewModel(RoomRepository(api), telemetry)
+        val viewModel = GroupViewModel(RoomRepository(api), MemoryRoomStore(), telemetry)
         val asking = Fixtures.room("room_asking").copy(bots = 1)
         api.reply(Fixtures.roomReply("room_created"))
         viewModel.create(null, "지민", emptyList(), "ko", "LU", listOf("campus"))
@@ -178,7 +179,7 @@ class FeatureUsageTest {
     @Test
     fun joiningCountsOnceAndAFailedJoinRetriedDoesNotCountAgain() {
         val api = FakeRoomApi()
-        val viewModel = GroupViewModel(RoomRepository(api), telemetry)
+        val viewModel = GroupViewModel(RoomRepository(api), MemoryRoomStore(), telemetry)
         api.fail(IOException("offline"))
         viewModel.join(null, "0427", "서연", emptyList(), "ko")
         api.reply(Fixtures.roomReply("room_created"))

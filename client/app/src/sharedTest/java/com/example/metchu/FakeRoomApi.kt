@@ -8,6 +8,8 @@ import com.example.metchu.data.network.DecideRequest
 import com.example.metchu.data.network.JoinRoomRequest
 import com.example.metchu.data.network.RoomApi
 import com.example.metchu.data.network.VoteRequest
+import com.example.metchu.data.repository.Membership
+import com.example.metchu.data.repository.RoomStore
 import kotlinx.coroutines.CompletableDeferred
 import retrofit2.Response
 import java.io.IOException
@@ -56,3 +58,6 @@ class FakeRoomApi : RoomApi {
         return Response.success(Unit)
     }
 }
+
+/** A [RoomStore] in memory, for tests that have no Android preferences. */
+class MemoryRoomStore(override var membership: Membership? = null) : RoomStore

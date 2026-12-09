@@ -115,7 +115,7 @@ class MainActivityTest {
     fun tearDown() = scenario.close()
 
     private fun clearPrefs() {
-        for (file in listOf("profile", "settings", "account", "places")) {
+        for (file in listOf("profile", "settings", "account", "places", "room")) {
             context.getSharedPreferences(file, Context.MODE_PRIVATE).edit().clear().commit()
         }
     }
