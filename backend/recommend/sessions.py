@@ -260,7 +260,7 @@ class RecommendSession:
             dish=food["display_name"],
             members=(),
             restaurants=tuple(dict.fromkeys(offer["restaurant"] for offer in food["offers"])),
-            traits=tuple(key.replace("_", " ") for key, value in features.items() if value is not None and value >= .6),
+            traits=reasons.trait_names(features, self.language),
             answers=tuple(reasons.answer_facts(answered, features)),
             others=tuple({name for name, _ in self.reason_data.values()} - names),
         )

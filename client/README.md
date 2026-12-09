@@ -358,7 +358,8 @@ The app fetches a reason after displaying a proposal and fetches it again if
 the user changes the answers and sees the same proposal. With `OPENROUTER_API_KEY`
 set, a reason request for any engine can make up to two model calls. Without the
 key, or without evidence that a dish fits the user's answers, the server can
-give a template explanation. Churi says it after naming the dish; until it arrives Churi says it is
+give a template explanation. A Korean reason is drafted from the questions and the dish's traits
+in Korean (`label_ko`), so the model copies words instead of translating them (post-A3). Churi says it after naming the dish; until it arrives Churi says it is
 working out why, and a network failure falls back to a short line.
 
 "Find another" is `feedback` with `accepted: false`: the result screen shows a
