@@ -405,7 +405,8 @@ the phone (`SettingsStore`, `AllergyStore`, SharedPreferences). So is the room t
 (`DeviceRoomStore`, its own file, which backup leaves out, post-A1): each time the app comes to
 the front outside a room it goes back into that one, with an empty question history, so a phone
 that closed the app or lost its process during a room comes back to it. Leaving the room, or
-finding it closed, forgets it. An invite's KakaoTalk button (see "Room invites in KakaoTalk")
+finding it closed, forgets it; a room already decided or from another day is left instead of
+entered. An invite's KakaoTalk button (see "Room invites in KakaoTalk")
 opens the join screen with the code filled in, after a guest's name; it parks a solo session as
 home does and is ignored inside a room. The language
 follows the phone until Settings picks one (`AppCompatDelegate` per-app

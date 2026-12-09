@@ -29,6 +29,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
+import java.time.LocalDate
 
 /**
  * The group room this phone is in. [room] is null outside one. While in a room the phone
@@ -49,7 +50,8 @@ import java.io.IOException
 class GroupViewModel(
     private val repository: RoomRepository,
     private val store: RoomStore,
-    private val telemetry: Telemetry = AppTelemetry.current
+    private val telemetry: Telemetry = AppTelemetry.current,
+    private val today: () -> LocalDate = LocalDate::now
 ) : ViewModel() {
 
     private val _room = MutableLiveData<RoomState?>(null)
@@ -145,7 +147,8 @@ class GroupViewModel(
 
     /**
      * Goes back into the room kept from the last time the app ran, unless this phone is in one.
-     * A room that is gone is forgotten quietly; any other failure keeps it for the next try.
+     * A room that is gone, already decided or from another day is forgotten quietly (and left, so
+     * the server knows); any other failure keeps it for the next try.
      */
     fun resume() {
         if (membership != null) return
@@ -153,11 +156,15 @@ class GroupViewModel(
         viewModelScope.launch {
             try {
                 val state = repository.state(saved)
-                if (membership == null) {
-                    membership = saved
-                    show(state)
-                    poll()
+                if (membership != null) return@launch
+                if (state.decided != null || state.date != today().toString()) {
+                    if (store.membership == saved) store.membership = null
+                    repository.leave(saved)
+                    return@launch
                 }
+                membership = saved
+                show(state)
+                poll()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

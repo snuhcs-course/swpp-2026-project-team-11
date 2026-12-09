@@ -27,6 +27,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import java.time.LocalDate
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class GroupViewModelTest {
@@ -42,11 +43,13 @@ class GroupViewModelTest {
     private val created = Fixtures.roomReply("room_created")
     private val asking = Fixtures.room("room_asking")
     private val code = created.state.code
+    /** The fixtures' menu date. */
+    private var today = LocalDate.parse(asking.date)
 
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher(scheduler))
-        viewModel = GroupViewModel(RoomRepository(api), store)
+        viewModel = GroupViewModel(RoomRepository(api), store, today = { today })
     }
 
     @After
@@ -368,6 +371,27 @@ class GroupViewModelTest {
         assertNull(viewModel.room.value)
         assertNull(viewModel.error.value)
         assertNull(store.membership)
+    }
+
+    @Test
+    fun aKeptRoomAlreadyDecidedIsLeftInsteadOfEntered() {
+        store.membership = Membership(code, "member-token")
+        api.reply(Fixtures.room("room_done"))
+        viewModel.resume()
+        assertNull(viewModel.room.value)
+        assertNull(store.membership)
+        assertEquals(listOf("state $code member-token", "leave $code member-token"), api.calls.toList())
+    }
+
+    @Test
+    fun aKeptRoomFromAnotherDayIsLeftInsteadOfEntered() {
+        today = today.plusDays(1)
+        store.membership = Membership(code, "member-token")
+        api.reply(asking)
+        viewModel.resume()
+        assertNull(viewModel.room.value)
+        assertNull(store.membership)
+        assertEquals("leave $code member-token", api.calls.last())
     }
 
     @Test
