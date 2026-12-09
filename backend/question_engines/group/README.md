@@ -122,12 +122,29 @@ Criteria 1–3 were fixed before the first run; criterion 4 was added after it, 
 the second case sets were frozen; criterion 5, before the third. `no_one_unhappy` and the
 better of the two picks are reported, not judged.
 
+Also reported, not judged: why the group decided as it did. The engine keeps each round's
+question with why it was chosen (`plans`: `decision_value` when an answer could change the
+leading restaurant, else `information`) and why the questions ended (`stop_reason`). Each
+`group` result has the true best restaurant's rank under the group score before the first
+round and after each, and, when its regret per member exceeds .02, one cause checked in
+order: a member's wanted menu is not among their 5 likeliest (`member_belief`), the allergic
+member is the least satisfied, below .8 (`allergy`), the pick has twice the menus of the best
+restaurant (`size_bias`), or none of these (`tradeoff`). `--timeouts` adds two arms in which
+members do not answer in time, as a room records it ("unknown"): `group_absent` (the last
+member of a group of 4 or more never answers) and `group_timeouts` (each answer lost with
+probability .2); they are compared with `group` on the same cases.
+
 ```bash
 python manage.py benchmark_group --date 2026-11-10 --dir DIR                   # freezes DIR/cases.json; commit it
 python manage.py benchmark_group --date 2026-11-10 --dir DIR                   # ResponseOracle members, no key
 python manage.py benchmark_group --date 2026-11-10 --dir DIR --simulator llm   # LLM members (paid)
-python manage.py benchmark_group --source general --dir DIR2 ...               # the restaurants near the stations
+python manage.py benchmark_group --date 2026-11-10 --dir DIR --timeouts        # + unanswered questions: oracle-timeouts.json
+python manage.py benchmark_group --area campus --area snu_station --area nakseongdae ...   # a room's areas (default campus)
 ```
+
+The menus are those a room of the picked areas gets (`load_candidates`, every price). The
+case sets up to 2026-11-12 used `--source cafeteria|general` (the campus, or every restaurant
+near the stations) on v2 data and cannot be replayed on v3.
 
 The first run freezes `--groups` cases (default 6) per situation and size from the
 menus and `--seed`, and stops. Later runs refuse menus or allergy restrictions that
