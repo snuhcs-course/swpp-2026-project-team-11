@@ -4,8 +4,9 @@
 Run the question engine benchmark end to end and keep everything in one folder:
 
     engine_benchmark_results/NAME/
-        config.json              what was run: menus, counts, repeats, models, the LLM engine's and the
-                                 simulated user's prompts, DT policy, git commit
+        config.json              what was run: menus, areas, engines, counts, repeats, models, the RL
+                                 policy's version, the LLM engine's and the simulated user's prompts,
+                                 DT policy, git commit
         scenarios.json           build_engine_scenarios (made once; a new set needs a new NAME)
         sessions/                collect_engine_sessions: sessions.jsonl, the simulated answers cache, and
                                  run.log (the run's output and warnings, such as the engine's retries)
@@ -15,8 +16,8 @@ Run the question engine benchmark end to end and keep everything in one folder:
         9_user_study/simulator_check.jsonl   validate_simulator, read when present
 
 Running the same NAME again continues a stopped run without repeating finished
-sessions, then rewrites the report. config.json's "collection" part (menus, question
-limit, DT policy, models, prompts) is written with the first sessions and kept: a
+sessions, then rewrites the report. config.json's "collection" part (menus, engines,
+question limit, DT policy, RL policy, models, prompts) is written with the first sessions and kept: a
 rerun with other settings is refused, so one folder never mixes two setups; more
 repeats or a larger --limit are fine. --dry-run prints the LLM calls without making any.
 """
@@ -37,13 +38,17 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
-from question_engines.benchmark import scenarios, simulator
+from question_engines.benchmark import ENGINES, STUDY_ENGINES, scenarios, simulator
 from question_engines.decision_tree.planning import POLICY_VERSION
 from question_engines.llm.config import DEFAULT_MODEL
 from question_engines.llm.engine import ENGINE_VERSION
 from question_engines.llm.prompt import SYSTEM_PROMPT as ENGINE_PROMPT
+from question_engines.rl.policy import MANIFEST
+
+from recommend.areas import AREAS
 
 from .build_engine_scenarios import DEFAULT_COUNTS, build, parse_counts
+from .collect_engine_sessions import parse_list
 
 HUMAN = pathlib.Path("9_user_study", "human")
 SIMULATOR_CHECK = pathlib.Path("9_user_study", "simulator_check.jsonl")
@@ -73,11 +78,12 @@ def git_commit() -> str:
         return ""
 
 
-def collection_config(data) -> dict:
+def collection_config(data, engines) -> dict:
     """What decides the sessions; a folder's sessions all share it."""
     scenarios_sha256 = hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     return {"menus": sorted(data["menus"]), "scenarios_sha256": scenarios_sha256, "seed": data["seed"],
-            "max_questions": settings.RECOMMEND_MAX_QUESTIONS,
+            "engines": list(engines), "max_questions": settings.RECOMMEND_MAX_QUESTIONS,
+            "rl_policy": {key: MANIFEST[key] for key in ("version", "checkpoint_iteration", "weights_sha256")},
             "dt_policy": settings.RECOMMEND_DT_POLICY, "dt_policy_version": POLICY_VERSION,
             "llm_model": os.environ.get("METCHU_LLM_MODEL") or DEFAULT_MODEL, "llm_engine_version": ENGINE_VERSION,
             "llm_engine_prompt_id": hashlib.sha256(ENGINE_PROMPT.encode()).hexdigest()[:12],
@@ -118,6 +124,8 @@ class Command(BaseCommand):
         parser.add_argument("--date", type=datetime.date.fromisoformat, action="append",
                             help="a menu date for new scenarios; repeat for several (default: today)")
         parser.add_argument("--meal", action="append", choices=("BR", "LU", "DN"), help="default: LU")
+        parser.add_argument("--area", action="append", choices=AREAS, help="repeat for several (default: campus)")
+        parser.add_argument("--engines", default=",".join(ENGINES), help=f"from {', '.join(STUDY_ENGINES)}")
         parser.add_argument("--counts", default=DEFAULT_COUNTS, help=f"default: {DEFAULT_COUNTS}")
         parser.add_argument("--seed", type=int, default=0)
         parser.add_argument("--repeats", type=int, default=3, help="sessions per scenario and engine")
@@ -131,17 +139,18 @@ class Command(BaseCommand):
         folder = pathlib.Path(options["results_dir"]) / options["name"]
         scenario_path = folder / "scenarios.json"
         dates, meals = options["date"] or [timezone.localdate()], options["meal"] or ["LU"]
+        areas, engines = options["area"] or ["campus"], parse_list(options["engines"], STUDY_ENGINES)
         warn = lambda text: self.stdout.write(self.style.WARNING(text))
-        play_options = ["--repeats", str(options["repeats"])]
+        play_options = ["--repeats", str(options["repeats"]), "--engines", ",".join(engines)]
         play_options += ["--limit", str(options["limit"])] if options["limit"] is not None else []
 
         if options["dry_run"]:
             if scenario_path.exists():
-                checked_collection(folder, collection_config(scenarios.load(scenario_path)))
+                checked_collection(folder, collection_config(scenarios.load(scenario_path), engines))
             with tempfile.TemporaryDirectory() as scratch:
                 path = scenario_path if scenario_path.exists() else pathlib.Path(scratch) / "scenarios.json"
                 if not scenario_path.exists():
-                    scenarios.save(path, build(dates, meals, counts, options["seed"], warn))
+                    scenarios.save(path, build(dates, meals, areas, counts, options["seed"], warn))
                 sessions = folder / "sessions" / "sessions.jsonl"  # read only: what is left to play
                 output = sessions if sessions.exists() else pathlib.Path(scratch) / "sessions.jsonl"
                 call_command("collect_engine_sessions", "--scenarios", str(path), "--output", str(output),
@@ -152,9 +161,9 @@ class Command(BaseCommand):
         if scenario_path.exists():
             self.stdout.write(f"기존 시나리오를 씁니다: {scenario_path}")
         else:
-            scenarios.save(scenario_path, build(dates, meals, counts, options["seed"], warn))
+            scenarios.save(scenario_path, build(dates, meals, areas, counts, options["seed"], warn))
         data = scenarios.load(scenario_path)
-        write_config(folder, data, counts, options, checked_collection(folder, collection_config(data)))
+        write_config(folder, data, counts, options, checked_collection(folder, collection_config(data, engines)))
         with open(folder / "sessions" / "run.log", "a", encoding="utf-8") as log:
             warnings = logging.StreamHandler(log)  # the engine's retries and fallbacks
             warnings.setLevel(logging.WARNING)

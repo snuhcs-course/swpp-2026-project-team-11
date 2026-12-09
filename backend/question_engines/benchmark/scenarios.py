@@ -93,8 +93,8 @@ def close_to(made, pick, choices) -> list[str]:
 
 
 def gap(a: dict, b: dict) -> float:
-    """Mean absolute difference of two feature dicts over their shared keys."""
-    keys = sorted(a.keys() & b.keys())
+    """Mean absolute difference of two feature dicts over the keys known (not null) in both."""
+    keys = sorted(k for k in a.keys() & b.keys() if a[k] is not None and b[k] is not None)
     return float(np.abs(np.array([a[k] for k in keys]) - np.array([b[k] for k in keys])).mean()) if keys else 1.0
 
 

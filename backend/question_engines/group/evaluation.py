@@ -7,7 +7,16 @@ among the restaurant's offers they can eat, and the true group score is
 sum_i log(EPSILON + that).
 Every arm of a case gets the same answer for the same member and question. Results are
 reported per situation, never averaged across them.
+
+Why the group decided as it did (reported, not judged): each round's question and why it was
+chosen (the engine's `plans`), the true best restaurant's rank under the group score before
+the first and after each round, why the questions stopped, and for a case whose regret per
+member exceeds REGRET_MARGIN one cause (GROUP_CAUSES, checked in order). With `timeouts`,
+two more arms play the same engine with members who do not answer in time ("unknown", as a
+room records them): `group_absent`, the last member of a group of 4 or more never answers;
+`group_timeouts`, each answer is lost with probability TIMEOUT_SHARE.
 """
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 import random
@@ -17,7 +26,7 @@ import numpy as np
 from question_engines.decision_tree.catalog import CandidateCatalog
 from question_engines.decision_tree.engine import DecisionTreeEngine
 from question_engines.decision_tree.evaluation import ResponseOracle
-from .engine import GroupConfig, GroupEngine, PICKS, closest, features, fit, picks, restaurants
+from .engine import FLOOR, GroupConfig, GroupEngine, PICKS, closest, features, fit, picks, restaurants
 
 SITUATIONS = ("similar", "conflict", "restricted")
 SIZES = (2, 4, 6, 8)
@@ -28,6 +37,17 @@ EPSILON = .05
 # Pass criteria, per situation, fixed before the case sets they judge (README).
 QUESTION_SHARE = .5  # group asks at most half the questions of separate sessions
 REGRET_MARGIN = .02  # and loses at most .02 Nash welfare per member against them
+TOP = 5  # a member whose wanted menu is not among their TOP likeliest was misunderstood
+UNHAPPY = .8  # satisfaction below which the allergic member counts as left out
+GROUP_CAUSES = {
+    "member_belief": f"some member's wanted menu is not among their {TOP} likeliest after the questions",
+    "allergy": f"the allergic member is the least satisfied at the pick, below {UNHAPPY}",
+    "size_bias": "the pick has at least twice the menus of the truly best restaurant",
+    "tradeoff": "every member was understood, but the group score preferred another restaurant",
+}
+TIMEOUT_ARMS = ("group_absent", "group_timeouts")
+TIMEOUT_SHARE = .2
+ABSENT_FROM = 4  # group size from which one member is absent in `group_absent`
 
 
 def _similarity(x, rows):
@@ -107,7 +127,40 @@ def _outcome(places, truth, chosen, menu, questions, rounds):
             "questions": questions, "rounds": rounds}
 
 
-def compare(candidates, schema, safe, cases, respond, *, config=None, workers=1):
+def _play(group, ask, truth):
+    """Play `group` to the end; the true best restaurant's rank under the group score before the
+    first round and after each, and the engine's per-round plans and stop reason."""
+    nash = np.log(EPSILON + truth).sum(0)
+    best = int(nash.argmax())
+
+    def best_rank():
+        score = np.log(np.maximum(group.satisfaction(), FLOOR)).sum(0)
+        return int((score > score[best]).sum()) + 1
+
+    ranks = [best_rank()]
+    while not group.finished:
+        for i, step in group.questions().items():
+            group.answer(i, step["question_id"], ask(i, step))
+        ranks.append(best_rank())
+    return {"best_rank": ranks, "plans": group.plans, "stop_reason": group.stop_reason}
+
+
+def _cause(case, group, outcome, truth, serves, target_columns, chosen):
+    """Why a group pick missed (regret per member above REGRET_MARGIN), or None."""
+    if outcome["regret_per_member"] <= REGRET_MARGIN:
+        return None
+    for member, f in zip(group.members, target_columns):
+        if (member.belief > member.belief[f]).sum() >= TOP:
+            return "member_belief"
+    r, best = chosen, int(np.log(EPSILON + truth).sum(0).argmax())
+    if case["members"][0]["allergy"] and truth[:, r].argmin() == 0 and truth[0, r] < UNHAPPY:
+        return "allergy"
+    if serves[r].sum() >= 2 * serves[best].sum():
+        return "size_bias"
+    return "tradeoff"
+
+
+def compare(candidates, schema, safe, cases, respond, *, config=None, workers=1, timeouts=False):
     config = config if isinstance(config, GroupConfig) else GroupConfig(**(config or {}))
     catalog = CandidateCatalog(candidates, schema)
     ids = [c.food_id for c in catalog.candidates]
@@ -140,16 +193,31 @@ def compare(candidates, schema, safe, cases, respond, *, config=None, workers=1)
                                   for i, (b, o) in enumerate(zip(beliefs, options))]))
 
         fits = [fit(catalog, mask) for mask in can_eat]
-        group = GroupEngine(catalog, None, excluded, config=config)
-        while not group.finished:
-            for i, step in group.questions().items():
-                group.answer(i, step["question_id"], ask(i, step))
-        chosen = group.recommendation()["picks"]
-        menu = float(np.mean([similarity[i, ids.index(m["food_id"])] if m else 0.
-                              for i, m in enumerate(chosen[0]["menus"])]))
-        at = [(p["kind"], row[p["restaurant"], p["lat"], p["lng"]]) for p in chosen]
-        result = dict(case, group=_outcome(places, truth, at, menu, sum(len(m.answers) for m in group.members),
-                                           group.round))
+        targets = [ids.index(m["target"]) for m in members]
+
+        def play_group(answer):
+            group = GroupEngine(catalog, None, excluded, config=config)
+            trace = _play(group, answer, truth)
+            chosen = group.recommendation()["picks"]
+            menu = float(np.mean([similarity[i, ids.index(m["food_id"])] if m else 0.
+                                  for i, m in enumerate(chosen[0]["menus"])]))
+            at = [(p["kind"], row[p["restaurant"], p["lat"], p["lng"]]) for p in chosen]
+            outcome = _outcome(places, truth, at, menu, sum(len(m.answers) for m in group.members), group.round)
+            return group, outcome | {"trace": trace, "cause": _cause(case, group, outcome, truth, serves, targets,
+                                                                     at[0][1])}
+
+        group, outcome = play_group(ask)
+        result = dict(case, group=outcome)
+        if timeouts:
+            size = len(members)
+            silent = {"group_absent": lambda i, step: size >= ABSENT_FROM and i == size - 1,
+                      "group_timeouts": lambda i, step: random.Random(
+                          f"{n}:{i}:{step['question_id']}").random() < TIMEOUT_SHARE}
+            for arm in TIMEOUT_ARMS:
+                if arm == "group_absent" and size < ABSENT_FROM:
+                    continue
+                result[arm] = play_group(lambda i, step, quiet=silent[arm]: "unknown" if quiet(i, step)
+                                         else ask(i, step))[1]
         # Separate sessions as they stop by themselves, and capped at the group's round count.
         for arm, cap in (("separate", SEPARATE_LIMIT), ("separate_matched", group.round)):
             beliefs, asked = _separate(catalogs, catalog, members, ask, cap)
@@ -200,6 +268,35 @@ def summarize(results):
                   "regret_vs_most_menus": group < most,
                   "menu_vs_most_menus": means["group"]["menu_satisfaction"] > means["most_menus"]["menu_satisfaction"]}
         summary[situation] = {"cases": len(rows), **means, "checks": checks, "passed": all(checks.values()),
+                              "decisions": decisions(rows), "timeouts": timeout_effects(rows),
                               "by_size": {size: _means([c for c in rows if c["size"] == size])
                                           for size in sorted({c["size"] for c in rows})}}
     return summary
+
+
+def decisions(rows):
+    """How the group engine decided over these cases (see the module docstring)."""
+    traces = [c["group"]["trace"] for c in rows]
+    plans = [plan for trace in traces for plan in trace["plans"]]
+    rounds = max(len(trace["best_rank"]) for trace in traces)
+    missed = [c["group"]["cause"] for c in rows if c["group"]["cause"]]
+    return {"questions_chosen_by": {k: n / len(plans) for k, n in Counter(p["chosen_by"] for p in plans).items()},
+            "stop_reasons": dict(Counter(trace["stop_reason"] for trace in traces)),
+            "best_rank_median": [float(np.median([t["best_rank"][k] for t in traces if len(t["best_rank"]) > k]))
+                                 for k in range(rounds)],
+            "best_ranked_first": [float(np.mean([t["best_rank"][k] == 1 for t in traces if len(t["best_rank"]) > k]))
+                                  for k in range(rounds)],
+            "misses": len(missed), "causes": dict(Counter(missed))}
+
+
+def timeout_effects(rows):
+    """For each timeout arm, its mean regret per member against the group's on the same cases."""
+    out = {}
+    for arm in TIMEOUT_ARMS:
+        played = [c for c in rows if arm in c]
+        if played:
+            out[arm] = {"cases": len(played),
+                        "regret_per_member": float(np.mean([c[arm]["regret_per_member"] for c in played])),
+                        "group_regret_per_member": float(np.mean([c["group"]["regret_per_member"] for c in played])),
+                        "best_restaurant": float(np.mean([c[arm]["best"] for c in played]))}
+    return out

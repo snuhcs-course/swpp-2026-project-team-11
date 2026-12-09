@@ -172,6 +172,8 @@ class GroupEngine:
         if not (self.satisfaction() > 0).all(0).any():
             raise ValueError("No restaurant has a menu for every member")
         self.round = 0
+        self.plans = []  # per round: the question, why it was chosen ("decision_value" or "information"), its value
+        self.stop_reason = None if len(self.places) > 1 else "one_restaurant"
         self._pending = self._plan() if len(self.places) > 1 else {}
 
     @property
@@ -207,10 +209,12 @@ class GroupEngine:
         with the others fixed: E_a[max_r G] - max_r E_a[G]. When no answer can change the
         leading restaurant, the most informative question about the members' tastes, as
         long as one member's own session would still ask. {} after `max_rounds`, after every
-        question, or then.
+        question, or then. Each question is kept in `plans` with why it was chosen, and why
+        the questions ended in `stop_reason`.
         """
         asked = list(self.members[0].answers)
         if self.round >= self.config.max_rounds or len(asked) == len(self.model.questions):
+            self.stop_reason = "max_rounds" if self.round >= self.config.max_rounds else "every_question_asked"
             return {}
         tables = [self._logs(m) for m in self.members]
         total = sum(current for current, _, _, _ in tables)
@@ -219,13 +223,16 @@ class GroupEngine:
                    for current, logs, mass, _ in tables)
         gain[asked] = -np.inf
         if gain.max() > 1e-12:
-            qi = int(gain.argmax())
+            qi, chosen_by, value = int(gain.argmax()), "decision_value", float(gain.max())
         elif any(self._would_ask(m) for m in self.members):
             information = sum(info for _, _, _, info in tables)
             information[asked] = -np.inf
-            qi = int(information.argmax())
+            qi, chosen_by, value = int(information.argmax()), "information", float(information.max())
         else:
+            self.stop_reason = "no_member_would_ask"
             return {}
+        self.plans.append({"round": self.round, "question_id": self.model.questions[qi]["id"],
+                           "chosen_by": chosen_by, "value": value})
         return dict.fromkeys(range(len(self.members)), qi)
 
     def questions(self):
@@ -254,6 +261,7 @@ class GroupEngine:
     def stop(self):
         """Ends the questions now; the recommendation uses the answers given so far."""
         self._pending = {}
+        self.stop_reason = "stopped"
 
     def recommendation(self, shown=()):
         """GroupResult.recommendation for the answers given so far."""

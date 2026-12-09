@@ -8,8 +8,8 @@ model is METCHU_SIMULATOR_MODEL, "<provider>:<model>" as for the menu model
 engine's model (google/gemini-3.5-flash-lite): the same model would understand
 its own questions too well.
 
-- answer():     one question -> one of the six answer IDs, asked the same way whichever
-                engine asked it
+- answer():     one question -> one of the app's five answers (PERSONAL_ANSWER_IDS; the app
+                no longer offers "Not sure"), asked the same way whichever engine asked it
 - takes():      whether the user would take a proposal that is not what they named
                 (harness.SimulatedUser asks only when the name rule says no). Served:
                 only essentially the same dish (TAKE_PROMPT), so the LLM does not take any
@@ -22,9 +22,9 @@ prompt asks again.
 
 Certainty: blur() changes a share of the answers after the LLM gave them, the same
 way for both engines (seeded by scenario, question and repeat):
-  high 0%, medium 15%, low 30% of the answers; half become "Not sure" or "Doesn't
-  matter", half are turned around (yes <-> no). This is controlled, unlike asking
-  the LLM to "be vague".
+  high 0%, medium 15%, low 30% of the answers; half become "Doesn't matter", half
+  are turned around (yes <-> no). This is controlled, unlike asking the LLM to "be
+  vague".
 """
 
 from __future__ import annotations
@@ -38,16 +38,15 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from menus.llm import ModelSetting
-from question_engines.decision_tree.contracts import ANSWER_OPTIONS
+from question_engines.decision_tree.contracts import ANSWER_OPTIONS, PERSONAL_ANSWER_IDS
 
-ANSWER_IDS = tuple(option["id"] for option in ANSWER_OPTIONS)
+ANSWER_IDS = PERSONAL_ANSWER_IDS
 ANSWER_LABELS = {option["id"]: option["label"] for option in ANSWER_OPTIONS}
 NOISE = {"high": 0.0, "medium": 0.15, "low": 0.30}
-TURNED = {"yes": "no", "probably_yes": "probably_no", "probably_no": "probably_yes", "no": "yes",
-          "any": "any", "unknown": "unknown"}
+TURNED = {"yes": "no", "probably_yes": "probably_no", "probably_no": "probably_yes", "no": "yes", "any": "any"}
 MODEL = ModelSetting("METCHU_SIMULATOR_MODEL", "google:gemini-3.5-flash")
 
-AnswerId = Literal["yes", "probably_yes", "any", "probably_no", "no", "unknown"]
+AnswerId = Literal["yes", "probably_yes", "any", "probably_no", "no"]
 
 
 class Reply(BaseModel):
@@ -59,14 +58,15 @@ class Verdict(BaseModel):
 
 
 SYSTEM_PROMPT = """You play a Seoul National University student choosing a meal at the campus
-cafeterias. An app asks you yes/no questions about what you feel like eating, then proposes a menu.
+cafeterias or the restaurants near the campus. An app asks you yes/no questions about what you feel
+like eating, then proposes a menu.
 
 You know what you want (below). Answer every question as that person would, judging from what the
-wanted menu is usually like at a Korean university cafeteria:
+wanted menu is usually like at a Korean university cafeteria or a restaurant nearby:
 - yes: clearly true of what you want        - no: clearly not true
 - probably_yes / probably_no: mostly true / mostly not true
-- any: it really does not matter to you ("Doesn't matter"), because the dish can go either way
-- unknown: you cannot tell ("Not sure"), for example you do not know the dish
+- any: it does not matter to you ("Doesn't matter"), because the dish can go either way, or you
+  cannot tell, for example you do not know the dish
 A question that names a kind of dish (fried chicken, a burger, a salad, a stew) asks whether you want
 that dish, not something that merely contains it: wanting a chicken burger, fried chicken? no;
 chicken? yes.
@@ -112,7 +112,7 @@ def blur(answer: str, certainty: str, *seed) -> str:
     if _uniform(*seed, "blur") >= NOISE[certainty]:
         return answer
     if _uniform(*seed, "how") < 0.5:
-        return "unknown" if _uniform(*seed, "which") < 0.5 else "any"
+        return "any"
     return TURNED[answer]
 
 
