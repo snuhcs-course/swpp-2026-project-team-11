@@ -2,11 +2,13 @@ package com.example.metchu.ui
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import com.example.metchu.FakeRoomApi
+import com.example.metchu.MemoryRoomStore
 import com.example.metchu.Fixtures
 import com.example.metchu.R
 import com.example.metchu.data.model.AnswerId
 import com.example.metchu.data.model.Allergen
 import com.example.metchu.data.model.RoomQuestion
+import com.example.metchu.data.repository.Membership
 import com.example.metchu.data.repository.RoomRepository
 import com.example.metchu.ui.group.GroupViewModel
 import com.example.metchu.ui.main.AnsweredQuestion
@@ -25,6 +27,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import java.time.LocalDate
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class GroupViewModelTest {
@@ -34,16 +37,19 @@ class GroupViewModelTest {
 
     private val scheduler = TestCoroutineScheduler()
     private val api = FakeRoomApi()
+    private val store = MemoryRoomStore()
     private lateinit var viewModel: GroupViewModel
 
     private val created = Fixtures.roomReply("room_created")
     private val asking = Fixtures.room("room_asking")
     private val code = created.state.code
+    /** The fixtures' menu date. */
+    private var today = LocalDate.parse(asking.date)
 
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher(scheduler))
-        viewModel = GroupViewModel(RoomRepository(api))
+        viewModel = GroupViewModel(RoomRepository(api), store, today = { today })
     }
 
     @After
@@ -317,6 +323,87 @@ class GroupViewModelTest {
         scheduler.advanceTimeBy(1001)
         assertNull(viewModel.room.value)
         assertEquals(R.string.group_error_gone, viewModel.error.value!!.message)
+    }
+
+    @Test
+    fun theRoomIsKeptUntilThePhoneLeavesIt() {
+        create()
+        assertEquals(Membership(code, "member-token"), store.membership)
+        viewModel.leave()
+        assertNull(store.membership)
+    }
+
+    @Test
+    fun aRoomThatIsGoneIsNotKept() {
+        create()
+        api.fail(Fixtures.httpError(404, """{"error": {"code": "room_not_found", "message": "gone"}}"""))
+        scheduler.advanceTimeBy(1001)
+        assertNull(store.membership)
+    }
+
+    @Test
+    fun aNewLaunchGoesBackIntoTheKeptRoomAndPollsIt() {
+        store.membership = Membership(code, "member-token")
+        api.reply(asking)
+        viewModel.resume()
+        assertEquals("state $code member-token", api.calls.single())
+        assertEquals(asking, viewModel.room.value)
+        assertEquals(emptyList<AnsweredQuestion>(), viewModel.history.value)
+        api.reply(asking)
+        scheduler.advanceTimeBy(1001)
+        assertEquals(2, api.calls.size)
+        viewModel.answer(AnswerId.YES)
+        assertEquals("answer $code member-token ${asking.question!!.questionId} yes", api.calls.last())
+    }
+
+    @Test
+    fun resumingInARoomAsksNothing() {
+        create()
+        viewModel.resume()
+        assertEquals(1, api.calls.size)
+    }
+
+    @Test
+    fun aKeptRoomThatIsGoneIsForgottenQuietly() {
+        store.membership = Membership(code, "member-token")
+        api.fail(Fixtures.httpError(403, """{"error": {"code": "not_member", "message": "gone"}}"""))
+        viewModel.resume()
+        assertNull(viewModel.room.value)
+        assertNull(viewModel.error.value)
+        assertNull(store.membership)
+    }
+
+    @Test
+    fun aKeptRoomAlreadyDecidedIsLeftInsteadOfEntered() {
+        store.membership = Membership(code, "member-token")
+        api.reply(Fixtures.room("room_done"))
+        viewModel.resume()
+        assertNull(viewModel.room.value)
+        assertNull(store.membership)
+        assertEquals(listOf("state $code member-token", "leave $code member-token"), api.calls.toList())
+    }
+
+    @Test
+    fun aKeptRoomFromAnotherDayIsLeftInsteadOfEntered() {
+        today = today.plusDays(1)
+        store.membership = Membership(code, "member-token")
+        api.reply(asking)
+        viewModel.resume()
+        assertNull(viewModel.room.value)
+        assertNull(store.membership)
+        assertEquals("leave $code member-token", api.calls.last())
+    }
+
+    @Test
+    fun aKeptRoomOutOfReachIsTriedAgainNextTime() {
+        store.membership = Membership(code, "member-token")
+        api.fail(java.io.IOException("offline"))
+        viewModel.resume()
+        assertNull(viewModel.room.value)
+        assertNull(viewModel.error.value)
+        api.reply(asking)
+        viewModel.resume()
+        assertEquals(asking, viewModel.room.value)
     }
 
     @Test

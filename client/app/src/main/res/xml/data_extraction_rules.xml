@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?><!--
    Backup and device transfer on Android 12 and newer
    (https://developer.android.com/about/versions/12/backup-restore#xml-changes).
-   The signed-in account (DeviceAccountStore) is left out, so its token stays on this device.
+   The signed-in account (DeviceAccountStore) and the room this phone is in (DeviceRoomStore)
+   are left out, so their tokens stay on this device.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="account.xml"/>
+        <exclude domain="sharedpref" path="room.xml"/>
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="account.xml"/>
+        <exclude domain="sharedpref" path="room.xml"/>
     </device-transfer>
 </data-extraction-rules>
