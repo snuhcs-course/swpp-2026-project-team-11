@@ -6,7 +6,7 @@ from django.test import SimpleTestCase
 
 from question_engines.llm.tests.helpers import FakeLLM, ask
 
-from ..reasons import Facts, InvalidReason, ReasonDraft, build_message, check, explain, template
+from ..reasons import Facts, InvalidReason, ReasonDraft, build_message, check, explain, template, trait_names
 from .helpers import check_state
 from .test_edge_cases import SmallMenuTestCase
 from .test_llm_engine import LLMSessionTestCase
@@ -102,6 +102,14 @@ class TemplateTests(SimpleTestCase):
         self.assertIn("Noodles (one of Beef noodles, Chicken noodles)", message)
         self.assertIn("## The user's answers\n(none)", message)
 
+    def test_a_korean_reason_gets_korean_questions_and_traits(self):
+        self.assertEqual(trait_names({"korean": .9, "chewy": .7, "stir_fried": .8, "spicy": .2, "soupy": None}, "ko"),
+                         ("한식", "쫄깃함", "볶음"))
+        self.assertEqual(trait_names({"stir_fried": .8}, "en"), ("stir fried",))
+        message = build_message(facts("ko"))
+        self.assertIn("Q1. 매콤한 음식이 당겨요? -> Yes, sounds good", message)
+        self.assertIn("Q2. 국물 있는 음식이 당겨요? -> Probably yes", message)
+
 
 class ReasonApiTests(SmallMenuTestCase):
     def use_reason_llm(self, *replies):
@@ -125,6 +133,15 @@ class ReasonApiTests(SmallMenuTestCase):
         self.assertIn(f"Q1. {question['text']} -> Yes, sounds good", llm.prompt())
         self.assertEqual(self.client.get(url + "reason/").json(), reason)
         self.assertEqual(len(llm.calls), 1)
+
+    def test_a_korean_session_asks_with_the_questions_it_showed(self):
+        llm = self.use_reason_llm(draft("원하신 대로예요.", [1]))
+        state, url = self.start(language="ko")
+        question = state["step"]
+        self.call(url + "answer/", {"question_id": question["question_id"], "answer_id": "yes"})
+        self.call(url + "recommend-now/")
+        self.client.get(url + "reason/")
+        self.assertIn(f"Q1. {question['text']} -> Yes, sounds good", llm.prompt())
 
     def test_without_a_key_the_template_explains_in_the_session_language(self):
         with mock.patch("recommend.reasons.default_llm", return_value=None):
