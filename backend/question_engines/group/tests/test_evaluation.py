@@ -1,3 +1,5 @@
+import numpy as np
+
 from question_engines.decision_tree.catalog import CandidateCatalog
 from question_engines.group.engine import PICKS
 from question_engines.group.evaluation import (ALLERGIES, ARMS, SITUATIONS, SIZES, build_cases, compare,
@@ -65,7 +67,8 @@ def test_pass_needs_half_the_questions_and_little_regret_in_every_check():
         pick = {"restaurant": "Hall", "regret_per_member": regret, "mean_satisfaction": .9, "min_satisfaction": .9}
         return {"best": True, "regret_per_member": regret, "best_pick_regret_per_member": regret,
                 "min_satisfaction": .9, "menu_satisfaction": menu, "picks": dict.fromkeys(PICKS, pick),
-                "questions": questions, "rounds": 1}
+                "questions": questions, "rounds": 1,
+                "trace": {"best_rank": [2, 1], "plans": [], "stop_reason": "max_rounds"}, "cause": None}
 
     def verdict(group, separate, matched, most=row(0, .1, .8)):
         case = {"situation": "similar", "size": 2, "group": group, "separate": separate,
@@ -120,3 +123,49 @@ def test_an_allergic_member_is_judged_on_the_offers_they_can_eat():
 def test_sizes_are_summarized_as_the_cases_have_them():
     case = compare(CANDIDATES, SCHEMA, SAFE, build_cases(CATALOG, SAFE, groups=1, seed=7)[:1], oracle(CATALOG, 7))["cases"][0]
     assert set(summarize([case, dict(case, size=3)])["similar"]["by_size"]) == {2, 3}
+
+
+def test_each_round_says_why_its_question_was_chosen_and_why_the_questions_stopped():
+    cases = build_cases(CATALOG, SAFE, groups=1, seed=7)
+    report = compare(CANDIDATES, SCHEMA, SAFE, cases, oracle(CATALOG, 7), config={"max_rounds": 2})
+    for case in report["cases"]:
+        trace = case["group"]["trace"]
+        assert len(trace["plans"]) == case["group"]["rounds"] == len(trace["best_rank"]) - 1
+        assert {p["chosen_by"] for p in trace["plans"]} <= {"decision_value", "information"}
+        assert trace["stop_reason"] in ("max_rounds", "no_member_would_ask")
+        assert all(rank >= 1 for rank in trace["best_rank"])
+    decided = report["summary"]["similar"]["decisions"]
+    assert sum(decided["stop_reasons"].values()) == len(SIZES)
+    assert len(decided["best_rank_median"]) == 3  # before the first round and after each of two
+
+
+def test_a_missed_pick_gets_one_cause_in_order():
+    from types import SimpleNamespace
+
+    from question_engines.group.evaluation import _cause
+    serves = np.array([[True] * 6 + [False], [False] * 6 + [True]])  # restaurant 0 has six menus, 1 has one
+    truth = np.array([[.5, .9], [.95, .9]])  # restaurant 1 is truly best
+    belief = lambda target: SimpleNamespace(belief=np.array([.2] * 6 + [target]))
+    understood = SimpleNamespace(members=[belief(.5)] * 2)
+    lost = SimpleNamespace(members=[belief(.5), belief(.1)])  # the second member's menu ranks seventh
+    plain = {"members": [{"allergy": None}, {"allergy": None}]}
+    allergic = {"members": [{"allergy": "milk"}, {"allergy": None}]}
+    cause = lambda case, group, regret=.05, chosen=0: _cause(case, group, {"regret_per_member": regret}, truth,
+                                                             serves, [6, 6], chosen)
+    assert cause(plain, understood, regret=.01) is None
+    assert cause(allergic, lost) == "member_belief"
+    assert cause(allergic, understood) == "allergy"
+    assert cause(plain, understood) == "size_bias"
+    assert cause(plain, understood, chosen=1) == "tradeoff"
+
+
+def test_timeout_arms_play_silent_members():
+    cases = [c for c in build_cases(CATALOG, SAFE, groups=1, seed=7) if c["situation"] == "conflict"]
+    report = compare(CANDIDATES, SCHEMA, SAFE, cases, oracle(CATALOG, 7), timeouts=True)
+    for case in report["cases"]:
+        assert ("group_absent" in case) == (case["size"] >= 4)
+        assert "group_timeouts" in case
+    effects = report["summary"]["conflict"]["timeouts"]
+    assert (effects["group_absent"]["cases"], effects["group_timeouts"]["cases"]) == (3, 4)
+    assert "timeouts" in report["summary"]["conflict"] and not compare(
+        CANDIDATES, SCHEMA, SAFE, cases[:1], oracle(CATALOG, 7))["summary"]["conflict"]["timeouts"]

@@ -42,11 +42,12 @@ class GroupBenchmarkCommandTests(TestCase):
             (Path(directory) / "cases.json").write_text(json.dumps({"catalog": "other", "cases": []}), encoding="utf-8")
             with self.assertRaisesMessage(CommandError, "메뉴와 지금 메뉴가 다릅니다"):
                 call_command(*RUN, "--dir", directory, stdout=io.StringIO())
-            with self.assertRaisesMessage(CommandError, "cafeteria LU 메뉴가 없습니다"):
+            with self.assertRaisesMessage(CommandError, "campus LU 메뉴가 없습니다"):
                 call_command("benchmark_group", "--date", "2026-10-06", "--dir", directory, stdout=io.StringIO())
-            with self.assertRaisesMessage(CommandError, "general LU 메뉴가 없습니다"):
-                call_command("benchmark_group", "--source", "general", "--dir", directory, stdout=io.StringIO())
-            with self.assertRaisesMessage(CommandError, "--date가 필요합니다"):
+            with self.assertRaisesMessage(CommandError, "snu_station+nakseongdae LU 메뉴가 없습니다"):
+                call_command("benchmark_group", "--date", "2026-11-02", "--area", "snu_station", "--area",
+                             "nakseongdae", "--dir", directory, stdout=io.StringIO())
+            with self.assertRaisesMessage(CommandError, "--date"):
                 call_command("benchmark_group", "--dir", directory, stdout=io.StringIO())
 
     def test_refuses_changed_allergy_restrictions(self):
