@@ -385,7 +385,8 @@ the phone (`SettingsStore`, `AllergyStore`, SharedPreferences). So is the room t
 (`DeviceRoomStore`, its own file, which backup leaves out, post-A1): each time the app comes to
 the front outside a room it goes back into that one, with an empty question history, so a phone
 that closed the app or lost its process during a room comes back to it. Leaving the room, or
-finding it closed, forgets it. The language
+finding it closed, forgets it; a room already decided or from another day is left instead of
+entered. The language
 follows the phone until Settings picks one (`AppCompatDelegate` per-app
 locales). A new session asks the server for the app's language (`en` or `ko`), so
 questions come in that language too. Food and cafeteria names are shown as the
