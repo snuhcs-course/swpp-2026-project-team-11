@@ -210,6 +210,7 @@
     <string name="group_lobby_title_member">Waiting for the host to start!</string>
     <string name="group_share">Send invite</string>
     <string name="group_share_text">Join my metchu! room with the code %1$s</string>
+    <string name="group_share_open">Open in metchu!</string>
     <string name="group_count">%1$d here · up to 8</string>
     <string name="group_host">Host</string>
     <string name="group_me_row">%1$s (you)</string>

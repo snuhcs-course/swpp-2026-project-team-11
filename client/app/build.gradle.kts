@@ -45,6 +45,13 @@ android {
         manifestPlaceholders["naverMapClientId"] = naverMapClientId
         buildConfigField("boolean", "HAS_NAVER_MAP_KEY", naverMapClientId.isNotBlank().toString())
 
+        // The Kakao Developers app's native app key: an invite then goes as a KakaoTalk message whose
+        // button opens this app on the room. Without one the share sheet sends the code alone.
+        val kakaoNativeAppKey = localProperties.getProperty("metchu.kakaoNativeAppKey")
+            ?: System.getenv("METCHU_KAKAO_NATIVE_APP_KEY").orEmpty()
+        manifestPlaceholders["kakaoNativeAppKey"] = kakaoNativeAppKey
+        buildConfigField("String", "KAKAO_NATIVE_APP_KEY", "\"$kakaoNativeAppKey\"")
+
         // The client ID of the team's web OAuth client (the server's METCHU_GOOGLE_CLIENT_ID).
         // Google addresses the sign-in token to it. Without one the app hides Google sign-in.
         val googleWebClientId = localProperties.getProperty("metchu.googleWebClientId").orEmpty()
@@ -125,6 +132,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.naver.map.sdk)
+    implementation(libs.kakao.share)
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services.auth)

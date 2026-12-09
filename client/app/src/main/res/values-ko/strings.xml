@@ -177,6 +177,7 @@
     <string name="group_lobby_title_member">방장이 시작하길 기다리고 있어요!</string>
     <string name="group_share">초대하기</string>
     <string name="group_share_text">metchu! 방 코드 %1$s로 들어와 주세요</string>
+    <string name="group_share_open">앱에서 열기</string>
     <string name="group_count">모인 사람 %1$d명 · 최대 8명</string>
     <string name="group_host">방장</string>
     <string name="group_me_row">%1$s (나)</string>

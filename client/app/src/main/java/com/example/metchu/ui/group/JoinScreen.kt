@@ -67,10 +67,13 @@ fun typedCode(code: String, key: Char): String = when {
     else -> code
 }
 
-/** Four circles filled from the app's own number pad; Join goes once all four are there. */
+/**
+ * Four circles filled from the app's own number pad, or from an invite ([invited]); Join goes
+ * once all four are there.
+ */
 @Composable
-fun JoinScreen(busy: Boolean, onJoin: (code: String) -> Unit, onBack: () -> Unit) {
-    var code by rememberSaveable { mutableStateOf("") }
+fun JoinScreen(busy: Boolean, onJoin: (code: String) -> Unit, onBack: () -> Unit, invited: String = "") {
+    var code by rememberSaveable(invited) { mutableStateOf(invited) }
     ChuriScreen(
         stringResource(R.string.group_join_ask), ChuriLayout.PINNED, onBack = onBack,
         content = {

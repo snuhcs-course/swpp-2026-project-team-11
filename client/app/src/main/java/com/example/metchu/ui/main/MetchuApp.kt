@@ -193,7 +193,9 @@ fun MetchuApp(
     accounts: AccountViewModel,
     google: GoogleTokenSource,
     allergyStore: AllergyStore,
-    settings: SettingsStore
+    settings: SettingsStore,
+    invite: String?,
+    onInvite: () -> Unit
 ) {
     val session by viewModel.session.observeAsState()
     val loading by viewModel.loading.observeAsState(false)
@@ -246,6 +248,19 @@ fun MetchuApp(
     val guest = account == null
     val enterRoom = { way: Entry -> group.clearError(); roomWay = way; entry = roomEntry(way, guest) }
     val backFromEntry = { group.clearError(); entry = entry.back(guest) }
+    // The code of the last invite opened from KakaoTalk, which the join screen starts with. An invite
+    // opens the join screen from anywhere but a room, where it is dropped.
+    var invited by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(invite) {
+        val code = invite ?: return@LaunchedEffect
+        if (room == null) {
+            if (session != null) viewModel.startOver()
+            settingsPage = null
+            invited = code
+            enterRoom(Entry.JOIN)
+        }
+        onInvite()
+    }
     // The results Churi has named: a solo session's proposals, and the room whose restaurants it named.
     var revealed by remember { mutableStateOf(emptySet<String>()) }
     var roomRevealed by remember { mutableStateOf<String?>(null) }
@@ -366,7 +381,7 @@ fun MetchuApp(
                     onMapLoaded = { mapLoaded = true },
                     onFind = { entry = Entry.FILTER },
                     onCreate = { enterRoom(Entry.CREATE) },
-                    onJoin = { enterRoom(Entry.JOIN) },
+                    onJoin = { invited = ""; enterRoom(Entry.JOIN) },
                     onSettings = { settingsPage = SettingsPage.MAIN },
                     onResume = viewModel::resume.takeIf { canResume }
                 )
@@ -422,7 +437,8 @@ fun MetchuApp(
                     JoinScreen(
                         busy = roomBusy,
                         onJoin = { code -> group.join(account?.token, code, guestName.takeIf { guest }, allergies, language) },
-                        onBack = backFromEntry
+                        onBack = backFromEntry,
+                        invited = invited
                     )
                 }
                 Screen.SETTINGS -> {
