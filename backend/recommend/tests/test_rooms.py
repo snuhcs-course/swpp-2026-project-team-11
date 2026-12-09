@@ -126,6 +126,12 @@ class LobbyTests(RoomTestCase):
         state = self.call(code, "start", host)
         self.assertEqual([m["name"] for m in state["members"]], ["Jimin", "Doyun"])
 
+    def test_nobody_joins_a_room_everyone_has_left(self):
+        code, host, _ = self.create()
+        self.call(code, "bots", host)
+        self.call(code, "leave", host, status=204)
+        self.assertEqual(self.join(code, status=404)["error"]["code"], "room_not_found")
+
 
 class JoinLimitTests(RoomTestCase):
     def test_ten_wrong_codes_wait_a_minute_and_only_for_that_phone(self):

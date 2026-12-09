@@ -157,6 +157,8 @@ class Room:
         return next((m for m in self.members if token and secrets.compare_digest(m.token, token)), None)
 
     def _add(self, name: str, allergies: frozenset[str], language: str) -> Member:
+        if self.ended:
+            raise RoomError("room_not_found", "No room is open with this code.")
         if self.status != "lobby":
             raise RoomError("room_started", "The questions have already started.")
         if len(self._present()) >= MAX_MEMBERS:
