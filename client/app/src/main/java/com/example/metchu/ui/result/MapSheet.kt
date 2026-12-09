@@ -267,6 +267,9 @@ internal fun MapSheetScreen(
 /** The bar's height under the status bar; a 1 dp line closes it. */
 private val BarHeight = 57.dp
 
+/** The room the bar keeps on each side of its title: an icon's, as in [TopBar]. */
+private val TitleInset = 60.dp
+
 /** How much of the folded sheet shows above the navigation bar: the name and a line under it. */
 private val PeekHeight = 80.dp
 
@@ -283,8 +286,9 @@ private class SheetStops(val full: Float, val half: Float, val peek: Float) {
 
 /**
  * The map screens' bar over a 1 dp line ([divider]): back and home when given, and [title] in
- * the middle. With [onPick] a chevron follows the title and a tap on it opens the list of what
- * can be shown instead ([pickLabel] says what); the chevron turns up while it is [picking].
+ * the middle of the screen, with as much room on each side as an icon takes, even with only one
+ * of them. With [onPick] a chevron follows the title and a tap on it opens the list of what can
+ * be shown instead ([pickLabel] says what); the chevron turns up while it is [picking].
  */
 @Composable
 internal fun MapBar(
@@ -297,26 +301,29 @@ internal fun MapBar(
     picking: Boolean = false
 ) {
     Column(Modifier.fillMaxWidth().background(Palette.Surface)) {
-        TopBar(
-            start = onBack?.let { { NavButton(ThinIcons.Back, stringResource(R.string.back), it, Modifier.testTag("back")) } },
-            end = onHome?.let { { NavButton(ThinIcons.Home, stringResource(R.string.result_home), it, Modifier.testTag("home")) } },
-            height = BarHeight,
-            center = {
-                Row(
-                    Modifier
-                        .height(BarHeight)
-                        .then(if (onPick != null) Modifier.clickable(role = Role.Button, onClickLabel = pickLabel, onClick = onPick) else Modifier)
-                        .testTag("pickToggle"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Crossfade(title, Modifier.weight(1f, fill = false), tween(COLOR_FADE_MS), label = "title") {
-                        Text(it, Modifier.testTag("title"), style = Type.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    if (onPick != null) Chevron(picking, Modifier.size(14.dp))
+        Box {
+            TopBar(
+                start = onBack?.let { { NavButton(ThinIcons.Back, stringResource(R.string.back), it, Modifier.testTag("back")) } },
+                end = onHome?.let { { NavButton(ThinIcons.Home, stringResource(R.string.result_home), it, Modifier.testTag("home")) } },
+                height = BarHeight
+            )
+            Row(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(horizontal = TitleInset)
+                    .height(BarHeight)
+                    .then(if (onPick != null) Modifier.clickable(role = Role.Button, onClickLabel = pickLabel, onClick = onPick) else Modifier)
+                    .testTag("pickToggle"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Crossfade(title, Modifier.weight(1f, fill = false), tween(COLOR_FADE_MS), label = "title") {
+                    Text(it, Modifier.testTag("title"), style = Type.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                if (onPick != null) Chevron(picking, Modifier.size(14.dp))
             }
-        )
+        }
         Divider(Modifier.alpha(fadingAlpha(divider, "barLine")))
     }
 }
