@@ -31,6 +31,7 @@ COUNTS = {"in_menu": 40, "multiple": 20, "not_in_menu": 20, "close_alternative":
 CERTAINTY = ("high", "medium", "low")
 ENGINES = ("decision_tree", "rl")  # played by default; STUDY_ENGINES orders every engine in tables
 STUDY_ENGINES = ("decision_tree", "rl", "llm")  # the user study also plays the feature-only RL policy
+REPEATS = 3  # sessions per scenario and engine, by default
 STUDY_ROUNDS = len(SITUATIONS)  # user study: rounds per tester, one per situation, each on every engine
 
 

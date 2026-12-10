@@ -37,7 +37,7 @@ from collections import Counter, defaultdict
 
 import numpy as np
 
-from . import CERTAINTY, SITUATIONS, STUDY_ENGINES, STUDY_ROUNDS, cost, decisions, engines_in, metrics, stats
+from . import CERTAINTY, ENGINES, REPEATS, SITUATIONS, STUDY_ENGINES, STUDY_ROUNDS, cost, decisions, engines_in, metrics, stats
 from .simulator import ANSWER_IDS
 
 # Pass criteria, fixed before the 2026-12-08 run (engine_benchmark_results/v3-2026-12-08/PLAN.md).
@@ -369,28 +369,36 @@ def section_similarity(sessions, proposals):
                                       "is not served."], "tables": tables, "plot": ("similarity.png", proposals)}
 
 
+CRITERIA_HEADER = ["situation", "engine", "P1 first pick", "P2 points over no question / random [CI low]",
+                   "P3 median questions to first proposal", "P4 success", "P5 step p95 (ms)", "verdict"]
+
+
 def _check(value, ok, kind="num"):
     return f"{_fmt(value, kind)} ({'pass' if ok else 'FAIL'})"
 
 
-def validity(sessions, records):
-    """Whether the run can be judged: every scenario played equally often on every engine, no
-    engine error, simulated-user errors at most MAX_USER_ERRORS. [(check, value, ok)]"""
-    engines = engines_in(sessions)
-    plays = Counter((r["scenario"], r["engine"]) for r in sessions)
-    scenarios = {r["scenario"] for r in sessions}
-    counts = {plays[s, e] for s in scenarios for e in engines}
+def validity(records, expected):
+    """Whether the run can be judged: exactly the frozen plan's sessions (`expected`, its scenario x engine
+    x repeat keys), no engine error, simulated-user errors at most MAX_USER_ERRORS. [(check, value, ok)]"""
+    played = Counter((r["scenario"], r["engine"], r["repeat"]) for r in records)
+    missing = len(expected - set(played))
+    extra = sum(n for key, n in played.items() if key not in expected) + sum(
+        n - 1 for key, n in played.items() if key in expected and n > 1)
     engine_errors = sum(r["outcome"] == "error" and r.get("error_source") != "user" for r in records)
     user_errors = sum(r.get("error_source") == "user" for r in records) / max(len(records), 1)
-    return [("every scenario played the same number of times on every engine",
-             ", ".join(str(n) for n in sorted(counts)), len(counts) == 1 and 0 not in counts),
+    return [("every planned scenario x engine x repeat played once",
+             f"{len(expected) - missing} of {len(expected)}, {extra} extra", missing == 0 and extra == 0),
             ("engine errors", engine_errors, engine_errors == 0),
             (f"simulated-user errors (at most {MAX_USER_ERRORS:.0%})", f"{user_errors:.1%}",
              user_errors <= MAX_USER_ERRORS)]
 
 
-def section_criteria(sessions, records, baselines, paired_summary):
+def section_criteria(sessions, records, baselines, paired_summary, expected):
+    """The pass criteria per situation and engine; verdicts and the default engine only for a valid run."""
     engines = engines_in(sessions)
+    valid = validity(records, expected)
+    is_valid = all(ok for _, _, ok in valid)
+    mark = lambda value, ok, kind="num": _check(value, ok, kind) if is_valid else _fmt(value, kind)
     latency = {situation: cost.summary([r for r in records if r["situation"] == situation]) for situation in SITUATIONS}
     rows, verdicts = [], defaultdict(dict)
     for situation in SITUATIONS:
@@ -414,19 +422,18 @@ def section_criteria(sessions, records, baselines, paired_summary):
                           (success, success is not None and success >= GOAL_SUCCESS - TOLERANCE, "rate")]
                 for value, ok, kind in checks:
                     passed.append(ok)
-                    cells.append(_check(value, ok, kind) if kind else
+                    cells.append(mark(value, ok, kind) if kind else
                                  " / ".join(f"{(b['points']) * 100:+.1f} [{b['ci'][0] * 100:+.1f}]"
-                                            for b in over.values()) + f" ({'pass' if ok else 'FAIL'})")
+                                            for b in over.values())
+                                 + (f" ({'pass' if ok else 'FAIL'})" if is_valid else ""))
             else:
                 cells = ["-"] * 4
             p95 = latency[situation].get(engine, {}).get("step_ms_p95")
             ok = p95 is not None and p95 <= GOAL_STEP_P95_MS
             passed.append(ok)
-            cells.append(_check(p95, ok))
+            cells.append(mark(p95, ok))
             verdicts[situation][engine] = all(passed)
-            rows.append([situation, engine, *cells, "pass" if all(passed) else "FAIL"])
-    valid = validity(sessions, records)
-    is_valid = all(ok for _, _, ok in valid)
+            rows.append([situation, engine, *cells, ("pass" if all(passed) else "FAIL") if is_valid else "not judged"])
     lines = [f"P1 first-pick acceptance >= {GOAL_FIRST_PICK:.0%}; P2 first pick (exact) at least "
              f"{GOAL_OVER_BASELINE * 100:.0f} points above the no-question and the random baselines, the 95% "
              f"interval's lower bound (in brackets) above 0; P3 median questions before the first proposal <= "
@@ -436,7 +443,11 @@ def section_criteria(sessions, records, baselines, paired_summary):
              "(PLAN.md); not_in_menu is reported in the other sections, not judged.",
              "Validity: " + "; ".join(f"{name}: {value} ({'ok' if ok else 'NOT MET'})" for name, value, ok in valid)
              + (". The run is valid." if is_valid else ". The run is NOT valid: no verdict is drawn from it.")]
-    summary = {"valid": is_valid, "verdicts": verdicts}
+    if not is_valid:
+        return {"title": "0. Criteria", "lines": lines, "summary": {"valid": False},
+                "tables": [("criteria.csv", "Criteria measured on an invalid run (no verdict)",
+                            CRITERIA_HEADER, rows, 20)]}
+    summary = {"valid": True, "verdicts": verdicts}
     if set(engines) == {DEFAULT_ENGINE, ALTERNATIVE}:
         rows_by = {r["situation"]: r for r in paired_summary if r["metric"] == "first_guess_accepted"}
         sign = 1 if engines.index(DEFAULT_ENGINE) == 1 else -1  # paired diffs are second - first
@@ -451,10 +462,7 @@ def section_criteria(sessions, records, baselines, paired_summary):
                      f"{SWITCH_SITUATIONS} or more. Recommendation: "
                      + (f"make {ALTERNATIVE} the default." if switch else f"keep {DEFAULT_ENGINE} as the default."))
     return {"title": "0. Criteria", "lines": lines, "summary": summary,
-            "tables": [("criteria.csv", "Pass criteria per situation and engine",
-                        ["situation", "engine", "P1 first pick", "P2 points over no question / random [CI low]",
-                         "P3 median questions to first proposal", "P4 success", "P5 step p95 (ms)", "verdict"],
-                        rows, 20)]}
+            "tables": [("criteria.csv", "Pass criteria per situation and engine", CRITERIA_HEADER, rows, 20)]}
 
 
 def section_decisions(records, scenarios, index):
@@ -598,7 +606,9 @@ def _table(header, rows):
             *("| " + " | ".join(str(c) for c in row) + " |" for row in rows)]
 
 
-def write(scenario_data, records, output_dir, human=None, checks=None, plots=True) -> pathlib.Path:
+def write(scenario_data, records, output_dir, human=None, checks=None, plots=True, engines=ENGINES,
+          repeats=REPEATS) -> pathlib.Path:
+    """The report. `engines` and `repeats` are the frozen plan the sessions are checked against."""
     output = pathlib.Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
     index = metrics.MenuIndex(scenario_data)
@@ -617,8 +627,9 @@ def write(scenario_data, records, output_dir, human=None, checks=None, plots=Tru
     study = section_user_study(human or [], checks or [], index)
     if records:
         baselines, paired_tests = section_baselines(sessions), section_paired(sessions)
+        expected = {(s, e, r) for s in scenarios for e in engines for r in range(repeats)}
         results = [section_criteria(sessions, records, baselines.get("summary", []),
-                                    (paired_tests.get("summary") or {}).get("rows", [])),
+                                    (paired_tests.get("summary") or {}).get("rows", []), expected),
                    section_main(sessions), baselines, section_situations(sessions),
                    paired_tests, section_latency_cost(records), section_stability(sessions),
                    section_recommend_now(points), section_similarity(sessions, proposals), study,

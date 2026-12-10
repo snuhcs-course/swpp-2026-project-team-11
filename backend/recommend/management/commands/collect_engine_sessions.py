@@ -22,7 +22,7 @@ import pathlib
 
 from django.core.management.base import BaseCommand, CommandError
 
-from question_engines.benchmark import ENGINES, SITUATIONS, STUDY_ENGINES, harness, scenarios, simulator
+from question_engines.benchmark import ENGINES, REPEATS, SITUATIONS, STUDY_ENGINES, harness, scenarios, simulator
 from question_engines.llm.config import LLMConfigError, LLMSettings, build_llm
 
 MAX_FAILURES = 3
@@ -80,7 +80,7 @@ class Command(BaseCommand):
         parser.add_argument("--output", required=True, help="sessions file (JSON lines), appended to")
         parser.add_argument("--situations", default=",".join(SITUATIONS))
         parser.add_argument("--engines", default=",".join(ENGINES), help=f"from {', '.join(STUDY_ENGINES)}")
-        parser.add_argument("--repeats", type=int, default=3, help="sessions per scenario and engine")
+        parser.add_argument("--repeats", type=int, default=REPEATS, help="sessions per scenario and engine")
         parser.add_argument("--limit", type=int, default=None, help="first N scenarios per situation")
         parser.add_argument("--simulator-cache", default=None,
                             help="simulated answers cache (default: next to --output)")

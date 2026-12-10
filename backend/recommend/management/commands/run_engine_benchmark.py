@@ -38,7 +38,7 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
-from question_engines.benchmark import ENGINES, STUDY_ENGINES, scenarios, simulator
+from question_engines.benchmark import ENGINES, REPEATS, STUDY_ENGINES, scenarios, simulator
 from question_engines.decision_tree.planning import POLICY_VERSION
 from question_engines.llm.config import DEFAULT_MODEL
 from question_engines.llm.engine import ENGINE_VERSION
@@ -128,7 +128,7 @@ class Command(BaseCommand):
         parser.add_argument("--engines", default=",".join(ENGINES), help=f"from {', '.join(STUDY_ENGINES)}")
         parser.add_argument("--counts", default=DEFAULT_COUNTS, help=f"default: {DEFAULT_COUNTS}")
         parser.add_argument("--seed", type=int, default=0)
-        parser.add_argument("--repeats", type=int, default=3, help="sessions per scenario and engine")
+        parser.add_argument("--repeats", type=int, default=REPEATS, help="sessions per scenario and engine")
         parser.add_argument("--limit", type=int, default=None, help="first N scenarios per situation")
         parser.add_argument("--results-dir",
                             default=str(pathlib.Path(settings.BASE_DIR).parent / "engine_benchmark_results"))
@@ -141,8 +141,8 @@ class Command(BaseCommand):
         dates, meals = options["date"] or [timezone.localdate()], options["meal"] or ["LU"]
         areas, engines = options["area"] or ["campus"], parse_list(options["engines"], STUDY_ENGINES)
         warn = lambda text: self.stdout.write(self.style.WARNING(text))
-        play_options = ["--repeats", str(options["repeats"]), "--engines", ",".join(engines)]
-        play_options += ["--limit", str(options["limit"])] if options["limit"] is not None else []
+        plan_options = ["--repeats", str(options["repeats"]), "--engines", ",".join(engines)]
+        play_options = plan_options + (["--limit", str(options["limit"])] if options["limit"] is not None else [])
 
         if options["dry_run"]:
             if scenario_path.exists():
@@ -169,11 +169,11 @@ class Command(BaseCommand):
             warnings.setLevel(logging.WARNING)
             logging.getLogger().addHandler(warnings)
             try:
-                self.play_and_report(folder, scenario_path, play_options, Tee(self.stdout, log))
+                self.play_and_report(folder, scenario_path, play_options, plan_options, Tee(self.stdout, log))
             finally:
                 logging.getLogger().removeHandler(warnings)
 
-    def play_and_report(self, folder, scenario_path, play_options, out):
+    def play_and_report(self, folder, scenario_path, play_options, plan_options, out):
         out.write(f"== {timezone.now().isoformat()} {folder.name}\n")
         sessions = folder / "sessions" / "sessions.jsonl"
         call_command("collect_engine_sessions", "--scenarios", str(scenario_path), "--output", str(sessions),
@@ -183,6 +183,6 @@ class Command(BaseCommand):
         human = sorted(str(path) for path in (folder / HUMAN).glob("*.jsonl"))
         check = [str(folder / SIMULATOR_CHECK)] if (folder / SIMULATOR_CHECK).exists() else []
         call_command("benchmark_engines", "--scenarios", str(scenario_path), "--sessions", str(sessions),
-                     "--output-dir", str(folder), *(["--human", *human] if human else []),
+                     *plan_options, "--output-dir", str(folder), *(["--human", *human] if human else []),
                      *(["--simulator-check", *check] if check else []), stdout=out)
         out.write(f"결과 -> {folder}\n")
