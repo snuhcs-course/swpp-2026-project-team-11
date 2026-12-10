@@ -92,10 +92,11 @@
     <!-- settings -->
     <string name="settings_allergies">Allergies</string>
     <string name="allergies_disclaimer">AI guesses allergens from dish names.\nPlease double-check with the restaurant.</string>
-    <string name="engine_decision_tree">Decision tree engine</string>
-    <string name="engine_rl">RL (reinforcement learning) engine</string>
-    <string name="engine_llm">LLM engine</string>
-    <string name="engine_unavailable">Not available now</string>
+    <string name="settings_recommendation">Recommendation style</string>
+    <string name="recommendation_default">Default</string>
+    <string name="recommendation_default_detail">We ask a few more questions about what you’d like.</string>
+    <string name="recommendation_quick">Quick picks</string>
+    <string name="recommendation_quick_detail">We show a suggestion after fewer questions.</string>
     <string name="allergies_none">None</string>
     <string name="settings_location">Location permission</string>
     <string name="settings_location_on">Allowed</string>
