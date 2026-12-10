@@ -1,6 +1,6 @@
 {
  "name": "v3-2026-12-08",
- "updated_at": "2026-12-09T17:48:49.250057+00:00",
+ "updated_at": "2026-12-10T04:04:23.698146+00:00",
  "collection": {
   "menus": [
    "2026-12-08/DN",
@@ -41,5 +41,5 @@
  },
  "repeats": 3,
  "limit": null,
- "report_git_commit": "9542fd2"
+ "report_git_commit": "bd52a83"
 }

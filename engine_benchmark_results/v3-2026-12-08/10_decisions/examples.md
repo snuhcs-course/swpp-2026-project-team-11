@@ -30,9 +30,9 @@ a wanted menu was ranked 2-5 when the engine proposed: it stopped asking too ear
 8. Do you feel like having a dish centered on pork? -> no [rank 4, confidence 0.9346; positive_decision_value]
 - proposes 텐동: rejected [rank 3, confidence 0.9427; question_cost_exceeds_value]
 
-## close_alternative / decision_tree / twin
+## close_alternative / decision_tree / high_mean_similarity
 
-the proposal is at least 0.95 similar to a wanted menu: no question tells them apart
+the proposal's features are at least 0.95 similar to a wanted menu's on average: close overall, though a single feature can still differ
 
 **close_alternative-008** #0 (medium certainty), wants 비빔막국수
 
@@ -150,9 +150,9 @@ a wanted menu was ranked 2-5 when the engine proposed: it stopped asking too ear
 8. Do you feel like having a dish centered on pork? -> no [rank 3, confidence 0.2212; value 0.1445, value rank 1, p 0.9993]
 - proposes 텐동: rejected [rank 2, confidence 0.2231; p(propose) 0.3348]
 
-## close_alternative / rl / twin
+## close_alternative / rl / high_mean_similarity
 
-the proposal is at least 0.95 similar to a wanted menu: no question tells them apart
+the proposal's features are at least 0.95 similar to a wanted menu's on average: close overall, though a single feature can still differ
 
 **close_alternative-008** #1 (medium certainty), wants 비빔막국수
 
@@ -269,9 +269,9 @@ a wanted menu was ranked 2-5 when the engine proposed: it stopped asking too ear
 12. Do you feel like having a dish centered on eggs? -> no [rank 2, confidence 0.8351; positive_decision_value]
 - proposes 바지락된장찌개(밥포함): rejected [rank 2, confidence 0.8494; question_cost_exceeds_value]
 
-## in_menu / decision_tree / twin
+## in_menu / decision_tree / high_mean_similarity
 
-the proposal is at least 0.95 similar to a wanted menu: no question tells them apart
+the proposal's features are at least 0.95 similar to a wanted menu's on average: close overall, though a single feature can still differ
 
 **in_menu-011** #2 (medium certainty), wants 생선튀김
 
@@ -409,9 +409,9 @@ a wanted menu was ranked 2-5 when the engine proposed: it stopped asking too ear
 7. Do you feel like having something with a smoky, flame-grilled flavor? -> no [rank 5, confidence 0.5195; value 0.1615, value rank 1, p 0.7975]
 - proposes 한입떡복이 세트: rejected [rank 2, confidence 0.7596; p(propose) 0.8031]
 
-## in_menu / rl / twin
+## in_menu / rl / high_mean_similarity
 
-the proposal is at least 0.95 similar to a wanted menu: no question tells them apart
+the proposal's features are at least 0.95 similar to a wanted menu's on average: close overall, though a single feature can still differ
 
 **in_menu-023** #1 (medium certainty), wants 양념치킨버거
 
@@ -500,9 +500,9 @@ a wanted menu was ranked 2-5 when the engine proposed: it stopped asking too ear
 5. Do you feel like having a dish centered on chicken? -> yes [rank 12, confidence 0.9291; positive_decision_value]
 - proposes 국물닭발: rejected [rank 2, confidence 0.9324; question_cost_exceeds_value]
 
-## multiple / decision_tree / twin
+## multiple / decision_tree / high_mean_similarity
 
-the proposal is at least 0.95 similar to a wanted menu: no question tells them apart
+the proposal's features are at least 0.95 similar to a wanted menu's on average: close overall, though a single feature can still differ
 
 **multiple-007** #0 (high certainty), wants 양꼬치, 우거지해장국
 
@@ -628,9 +628,9 @@ a wanted menu was ranked 2-5 when the engine proposed: it stopped asking too ear
 7. Do you feel like having something spicy? -> yes [rank 4, confidence 0.438; value 0.477, value rank 3, p 0.786]
 - proposes 떡볶이: rejected [rank 4, confidence 0.5227; p(propose) 0.6896]
 
-## multiple / rl / twin
+## multiple / rl / high_mean_similarity
 
-the proposal is at least 0.95 similar to a wanted menu: no question tells them apart
+the proposal's features are at least 0.95 similar to a wanted menu's on average: close overall, though a single feature can still differ
 
 **multiple-009** #1 (low certainty), wants 잔치국수, 생선회, 인도커리
 

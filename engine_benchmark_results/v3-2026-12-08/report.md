@@ -8,7 +8,7 @@ Plots by situation: `plots/` (first pick, outcomes, paired differences, question
 
 - P1 first-pick acceptance >= 50%; P2 first pick (exact) at least 15 points above the no-question and the random baselines, the 95% interval's lower bound (in brackets) above 0; P3 median questions before the first proposal <= 8; P4 sessions ending on a wanted menu >= 70%: each in in_menu, multiple, close_alternative. P5 engine time per step p95 <= 1000 ms, in every situation.
 - A situation passes for an engine when every criterion applied to it passes. Fixed before the run (PLAN.md); not_in_menu is reported in the other sections, not judged.
-- Validity: every scenario played the same number of times on every engine: 3 (ok); engine errors: 0 (ok); simulated-user errors (at most 1%): 0.0% (ok). The run is valid.
+- Validity: every planned scenario x engine x repeat played once: 1200 of 1200, 0 extra (ok); engine errors: 0 (ok); simulated-user errors (at most 1%): 0.0% (ok). The run is valid.
 - Default engine: rl's first pick is significantly below decision_tree's (95% interval of the difference below 0) in 2 of 3 judged situations (in_menu, close_alternative), and significantly above in 0. Rule: switch when it is below in 2 or more. Recommendation: make decision_tree the default.
 
 **Pass criteria per situation and engine** (`0_criteria/criteria.csv`)
@@ -272,7 +272,7 @@ Skipped: No sessions played by people (play_engine_session).
 
 ## 10. Decisions
 
-- Where the wanted menu stood in each engine's proposal order (rank 1 = it would be proposed now), how confident the engine was when it proposed, how it chose its questions, why first proposals failed (one cause each, checked in this order: cap: the engine had to propose: the question limit, or RL's 20 answers and verdicts; twin: the proposal is at least 0.95 similar to a wanted menu: no question tells them apart; early_stop: a wanted menu was ranked 2-5 when the engine proposed: it stopped asking too early; wrong_belief_conflict: no wanted menu in the top 5, and a raw answer contradicts the wanted menus' extracted features: the simulated user and the features disagree; wrong_belief_inference: no wanted menu in the top 5, and no answer contradicts the features: the engine's own inference went wrong), and whether the simulated user's answers agree with the extracted features.
+- Where the wanted menu stood in each engine's proposal order (rank 1 = it would be proposed now), how confident the engine was when it proposed, how it chose its questions, why first proposals failed (one cause each, checked in this order: cap: the engine had to propose: the question limit, or RL's 20 answers and verdicts; high_mean_similarity: the proposal's features are at least 0.95 similar to a wanted menu's on average: close overall, though a single feature can still differ; early_stop: a wanted menu was ranked 2-5 when the engine proposed: it stopped asking too early; wrong_belief_conflict: no wanted menu in the top 5, and a raw answer contradicts the wanted menus' extracted features: the simulated user and the features disagree; wrong_belief_inference: no wanted menu in the top 5, and no answer contradicts the features: the engine's own inference went wrong), and whether the simulated user's answers agree with the extracted features.
 - Example traces of the failures, chosen by scenario ID only: `10_decisions/examples.md`.
 
 **Rank of the wanted menu after k answers (served situations)** (`10_decisions/trajectory.csv`)
@@ -375,27 +375,27 @@ Skipped: No sessions played by people (play_engine_session).
 | situation | engine | cause | failures | share | with a blurred answer |
 |---|---|---|---|---|---|
 | in_menu | decision_tree | early_stop | 14 | 14.6% | 28.6% |
-| in_menu | decision_tree | twin | 10 | 10.4% | 70.0% |
+| in_menu | decision_tree | high_mean_similarity | 10 | 10.4% | 70.0% |
 | in_menu | decision_tree | wrong_belief_conflict | 34 | 35.4% | 97.1% |
 | in_menu | decision_tree | wrong_belief_inference | 38 | 39.6% | 86.8% |
 | in_menu | rl | early_stop | 16 | 12.9% | 31.2% |
-| in_menu | rl | twin | 2 | 1.6% | 100.0% |
+| in_menu | rl | high_mean_similarity | 2 | 1.6% | 100.0% |
 | in_menu | rl | wrong_belief_conflict | 23 | 18.5% | 56.5% |
 | in_menu | rl | wrong_belief_inference | 83 | 66.9% | 67.5% |
 | multiple | decision_tree | early_stop | 13 | 10.2% | 15.4% |
-| multiple | decision_tree | twin | 15 | 11.7% | 46.7% |
+| multiple | decision_tree | high_mean_similarity | 15 | 11.7% | 46.7% |
 | multiple | decision_tree | wrong_belief_conflict | 51 | 39.8% | 68.6% |
 | multiple | decision_tree | wrong_belief_inference | 49 | 38.3% | 57.1% |
 | multiple | rl | early_stop | 8 | 5.9% | 37.5% |
-| multiple | rl | twin | 6 | 4.4% | 33.3% |
+| multiple | rl | high_mean_similarity | 6 | 4.4% | 33.3% |
 | multiple | rl | wrong_belief_conflict | 30 | 22.2% | 60.0% |
 | multiple | rl | wrong_belief_inference | 91 | 67.4% | 51.6% |
 | close_alternative | decision_tree | early_stop | 24 | 18.2% | 29.2% |
-| close_alternative | decision_tree | twin | 31 | 23.5% | 48.4% |
+| close_alternative | decision_tree | high_mean_similarity | 31 | 23.5% | 48.4% |
 | close_alternative | decision_tree | wrong_belief_conflict | 47 | 35.6% | 76.6% |
 | close_alternative | decision_tree | wrong_belief_inference | 30 | 22.7% | 73.3% |
 | close_alternative | rl | early_stop | 19 | 13.0% | 21.1% |
-| close_alternative | rl | twin | 22 | 15.1% | 27.3% |
+| close_alternative | rl | high_mean_similarity | 22 | 15.1% | 27.3% |
 | close_alternative | rl | wrong_belief_conflict | 38 | 26.0% | 65.8% |
 | close_alternative | rl | wrong_belief_inference | 67 | 45.9% | 53.7% |
 

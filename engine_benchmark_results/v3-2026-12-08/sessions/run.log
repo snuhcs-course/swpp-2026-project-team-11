@@ -69,3 +69,7 @@
 저장 -> /Users/bonjaeku/projects/swpp-2026-project-team-11/engine_benchmark_results/v3-2026-12-08/sessions/sessions.jsonl (가상 사용자 호출 7714번)
 세션 1200개, 사람 세션 0개 -> /Users/bonjaeku/projects/swpp-2026-project-team-11/engine_benchmark_results/v3-2026-12-08/report.md
 결과 -> /Users/bonjaeku/projects/swpp-2026-project-team-11/engine_benchmark_results/v3-2026-12-08
+== 2026-12-10T04:04:23.725889+00:00 v3-2026-12-08
+시나리오 200개, 남은 세션 decision_tree 0 / rl 0 -> LLM 호출 약 0번 (엔진 0, 가상 사용자 0; 세션당 질문 10·제안 4 가정, 캐시 제외 전)
+세션 1200개, 사람 세션 0개 -> /Users/bonjaeku/projects/swpp-2026-project-team-11/engine_benchmark_results/v3-2026-12-08/report.md
+결과 -> /Users/bonjaeku/projects/swpp-2026-project-team-11/engine_benchmark_results/v3-2026-12-08
