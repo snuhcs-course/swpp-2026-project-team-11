@@ -1,0 +1,9 @@
+﻿situation,verdict,proposals,p10,p25,p50,p75,p90
+in_menu,rejected,906,0.804,0.833,0.875,0.904,0.928
+in_menu,accepted,152,0.917,0.952,0.979,1.000,1.000
+multiple,rejected,1123,0.824,0.855,0.888,0.913,0.935
+multiple,accepted,107,0.889,0.924,0.963,1.000,1.000
+not_in_menu,rejected,875,0.797,0.818,0.854,0.886,0.910
+not_in_menu,accepted,152,0.833,0.870,0.900,0.939,0.950
+close_alternative,rejected,1105,0.822,0.851,0.890,0.927,0.953
+close_alternative,accepted,125,1.000,1.000,1.000,1.000,1.000

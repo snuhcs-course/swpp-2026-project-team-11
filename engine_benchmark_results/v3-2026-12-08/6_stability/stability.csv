@@ -1,0 +1,9 @@
+﻿situation,engine,scenarios,repeats,same final menu,same outcome,questions SD
+in_menu,decision_tree,50,3,75.3%,82.0%,2.511
+in_menu,rl,50,3,70.0%,80.0%,1.971
+multiple,decision_tree,50,3,69.3%,74.0%,2.966
+multiple,rl,50,3,65.3%,82.0%,1.738
+not_in_menu,decision_tree,50,3,64.7%,64.0%,2.798
+not_in_menu,rl,50,3,60.0%,62.0%,1.893
+close_alternative,decision_tree,50,3,81.3%,72.0%,3.036
+close_alternative,rl,50,3,80.0%,70.0%,1.932

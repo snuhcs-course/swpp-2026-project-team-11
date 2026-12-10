@@ -19,7 +19,7 @@ import statistics
 
 import numpy as np
 
-from . import ENGINES
+from . import engines_in
 from .metrics import llm_calls
 
 
@@ -34,7 +34,7 @@ def _mean(values):
 def summary(records) -> dict[str, dict]:
     """{engine: latency and cost figures} for the engines present in `records`."""
     out = {}
-    for engine in ENGINES:
+    for engine in engines_in(records):
         rows = [r for r in records if r["engine"] == engine]
         if not rows:
             continue

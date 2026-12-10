@@ -938,8 +938,8 @@ and commit. Teammates then run `python manage.py loaddata menus_<date>`.
 | `report_feature_review --reviews ... [--output]` | the feature review's accuracy, pass and agreement | no |
 | `serve_public [--port] [--write-client-config] [--debug]` | run the server behind a Cloudflare Tunnel, reachable from any network ([guide](../client/README.md#from-another-network-cloudflare-tunnel)); needs `cloudflared` | no |
 | `demo_llm_engine --date [--meal] [--smoke] [--output]` | run the MVP2 LLM question engine | **yes** (OpenRouter) |
-| `benchmark_group --dir [--source cafeteria\\|general] [--date] [--meal] [--simulator oracle\\|llm] [--groups] [--seed] [--workers]` | group mode against separate sessions on frozen simulated groups ([guide](question_engines/group/README.md)) | with `--simulator llm` |
-| `run_engine_benchmark --name [--date ...] [--counts] [--repeats] [--limit] [--dry-run]` | the question engine benchmark into `engine_benchmark_results/NAME/` ([guide](question_engines/benchmark/README.md)) | **yes** (OpenRouter + simulated user) |
+| `benchmark_group --dir --date [--area ...] [--meal] [--simulator oracle\\|llm] [--groups] [--seed] [--workers] [--timeouts]` | group mode against separate sessions on frozen simulated groups ([guide](question_engines/group/README.md)) | with `--simulator llm` |
+| `run_engine_benchmark --name [--date ...] [--area ...] [--engines] [--counts] [--repeats] [--limit] [--dry-run]` | the question engine benchmark into `engine_benchmark_results/NAME/` ([guide](question_engines/benchmark/README.md)) | **yes** (the simulated user; OpenRouter for the LLM engine) |
 | `build_engine_scenarios` / `collect_engine_sessions` / `benchmark_engines` | its steps one by one; only `collect_engine_sessions` calls an LLM | for sessions |
 | `play_engine_session --scenarios --output --tester --order` / `validate_simulator` | the benchmark's user study: a person plays one wish on every engine, hidden (P21) | for LLM sessions |
 

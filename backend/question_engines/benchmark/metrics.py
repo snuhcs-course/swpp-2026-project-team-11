@@ -24,12 +24,11 @@ import numpy as np
 from .scenarios import is_wanted
 
 
-def vector(features, keys) -> np.ndarray:
-    return np.array([float(features.get(key, 0.5)) for key in keys])
-
-
 def similarity(a: dict, b: dict, keys) -> float:
-    return float(1 - np.abs(vector(a, keys) - vector(b, keys)).mean())
+    """1 - mean absolute difference over the keys known in both; a key missing from one counts as 0.5."""
+    pairs = [(a.get(key, 0.5), b.get(key, 0.5)) for key in keys]
+    known = np.array([(x, y) for x, y in pairs if x is not None and y is not None], dtype=float).reshape(-1, 2)
+    return float(1 - np.abs(known[:, 0] - known[:, 1]).mean()) if len(known) else 0.0
 
 
 class MenuIndex:
@@ -53,6 +52,7 @@ def session(record, scenario, index: MenuIndex) -> dict:
                                             "first_guess_accepted", "first_guess_exact", "questions", "guesses",
                                             "engine_ms")}
     row["interactions"] = (record.get("questions") or 0) + (record.get("guesses") or 0)
+    row["questions_to_first_proposal"] = to_first_proposal(record)
     llm = record.get("llm") or {}
     row.update({"llm_calls": llm_calls(record), "input_tokens": llm.get("input_tokens", 0),
                 "output_tokens": llm.get("output_tokens", 0), "cost_usd": llm.get("cost_usd", 0.0),
@@ -69,6 +69,16 @@ def session(record, scenario, index: MenuIndex) -> dict:
                regret=_round(best - sim) if sim is not None else None,
                rank=round(sum(other < sim for other in known) / max(len(known) - 1, 1), 4) if sim is not None else None)
     return row
+
+
+def to_first_proposal(record) -> int | None:
+    """Questions answered before the first proposal; None when nothing was proposed."""
+    asked = 0
+    for step in record.get("trace", []):
+        if "proposal" in step:
+            return asked
+        asked += "question" in step
+    return None
 
 
 def llm_calls(record) -> int:

@@ -1,9 +1,12 @@
-# Question engine benchmark: decision tree (MVP1) vs LLM engine (MVP2)
+# Question engine benchmark: personal RL policy vs decision tree
 
-Which question engine should the app ship? Both engines play the same scenarios
+Which question engine should the app ship? The engines play the same scenarios
 against a simulated user, and people play some sessions by hand (the user study)
 to check the simulation. Benchmarks are experiments that inform this choice; the
-pytest tests check that the benchmark code works.
+pytest tests check that the benchmark code works. Since `v3-2026-12-08` the engines
+are the app's: the RL policy (the default) and the decision tree (selectable in
+Settings). The LLM engine, switched off in the app, can still be played
+(`--engines decision_tree,llm`), as in the 2026-10-20 run.
 
 **Main metrics, per situation and engine:** questions per session, first-pick
 acceptance rate, latency per session and cost per session. The goal is a first pick
@@ -11,8 +14,8 @@ of at least 50%, and 15% above the baselines. Every figure is per situation: the
 situations measure different things, so a mean over them means nothing.
 
 The frozen sets (`2026-10-20`, `2026-11-02`) carry v2 features, which the v3 RL engine
-refuses. Comparing RL needs a new set under a new name, with its cases and thresholds
-committed before the run (AGENTS.md, Evaluation).
+refuses. The v3 set is `v3-2026-12-08`: its plan, cases and thresholds were committed
+before the run ([PLAN.md](../../../engine_benchmark_results/v3-2026-12-08/PLAN.md)).
 
 ## Running it
 
@@ -29,8 +32,12 @@ python manage.py run_engine_benchmark --name 2026-10-20 --date 2026-10-20 --limi
 python manage.py run_engine_benchmark --name 2026-10-20 --date 2026-10-20
 ```
 
-`config.json` records the question limit, the models, the prompts and the scenarios actually
-played. Its `collection` part is written with the first sessions and kept: a rerun with another
+`--area` (repeat it) picks the areas a session would (`campus`, `snu_station`, `nakseongdae`;
+default campus) and `--engines` the engines (default `decision_tree,rl`). The commands of the
+v3 run are in its PLAN.md.
+
+`config.json` records the engines, the question limit, the RL policy's version and weights,
+the models, the prompts and the scenarios actually played. Its `collection` part is written with the first sessions and kept: a rerun with another
 question limit, DT policy, model or prompt is refused (use a new name), while more repeats or a
 larger `--limit` continue the run. A git commit ending in `-dirty` had uncommitted changes. A
 session that ended in an error (a lost connection) is played again by the next run of the same
@@ -46,8 +53,8 @@ NAME/
   report.md, summary.json  the sections below
   plots/                   one panel per situation (plots.py)
   sessions.csv, questions.csv, proposals.csv   one row per session, question, proposal
-  1_main_metrics/ 2_baselines/ 3_situations/ 4_paired_tests/ 5_latency_and_cost/
-  6_stability/ 7_recommend_now/ 8_similarity/ 9_user_study/
+  0_criteria/ 1_main_metrics/ 2_baselines/ 3_situations/ 4_paired_tests/ 5_latency_and_cost/
+  6_stability/ 7_recommend_now/ 8_similarity/ 9_user_study/ 10_decisions/
   9_user_study/human/      people's sessions, read when the report is written
 ```
 
@@ -113,13 +120,13 @@ decision tree and the LLM engine only; its 2026-11-02 run would reuse this scena
 
 ## Scenarios (`scenarios.py`)
 
-100 users by default (`--counts`):
+100 users by default (`--counts`; the v3 run has 50 per situation):
 
 | Situation | Count | What the user wants | A proposal is accepted when |
 |---|---|---|---|
 | `in_menu` | 40 | one menu served that day | it is the wanted menu or a kind of it, or the simulated user would take it |
 | `multiple` | 20 | 2-3 served menus with nothing in common | it is one of them or a kind of one, or the simulated user would take it |
-| `not_in_menu` | 20 | a tagged dish of another day that nothing satisfies | the simulated user would take it |
+| `not_in_menu` | 20 | a campus menu of the week before that is not served | the simulated user would take it |
 | `close_alternative` | 20 | a served menu next to a dish whose features differ by at most 0.05 on average (the feature benchmark's collision) | it is the wanted menu or a kind of it; never the close alternative |
 
 "A kind of it": wanting 볶음밥, 소고기볶음밥 is fine; wanting 닭고기볶음밥, it is not. A
@@ -136,23 +143,28 @@ Name-containment rules remain available for archived dish-level scenarios. The r
 (not defined when the wanted menu is not served).
 
 Each scenario has a **certainty** level, taken in turn: the share of answers that
-are blurred after the simulated user gives them, the same way for both engines.
-High 0%, medium 15%, low 30%; half become "Not sure"/"Doesn't matter", half are
-turned around. Both engines get the same menus, the same users and the same answers.
+are blurred after the simulated user gives them, the same way for every engine.
+High 0%, medium 15%, low 30%; half become "Doesn't matter", half are turned around.
+The engines get the same menus, the same users and the same answers.
 
-Each menu is loaded as the app loads it (`get_catalog`: its v2-tagged dishes) and
-copied into `scenarios.json`, so a later menu fetch cannot change a scenario. A menu
-without tagged dishes is skipped.
+Each menu is loaded as a session loads it (`load_candidates`: the picked areas, no allergy,
+every price) and copied into `scenarios.json`, so a later menu fetch cannot change a
+scenario. A menu without candidates is skipped. The not-served targets are the campus menus
+of the seven days before (`OTHER_DAYS`). Features a menu does not know (null in v3) are left
+out of similarity and of the close-alternative gap.
 
 ## The engines and the simulated user (`harness.py`, `simulator.py`)
 
 The engines are built as the server builds them: `RECOMMEND_MAX_QUESTIONS`, the
-decision tree's `RECOMMEND_DT_POLICY`, and the LLM engine on OpenRouter
-(`OPENROUTER_API_KEY`, `METCHU_LLM_MODEL`). Both engines get everything else the same
-way, so the comparison is fair: the same scenarios, the same simulated user with the
+decision tree's `RECOMMEND_DT_POLICY`, the RL policy's frozen weights, and the LLM engine
+on OpenRouter (`OPENROUTER_API_KEY`, `METCHU_LLM_MODEL`). The engines get everything else
+the same way, so the comparison is fair: the same scenarios, the same simulated user with the
 same prompts asked one question at a time, the same blurring, the same verdict rule,
 and the same number of repeats per scenario (`--repeats`, default 3). The decision tree
-is deterministic, but the blurred answers change with the repeat. In the first full
+is deterministic, but the blurred answers change with the repeat; the RL policy samples its
+questions, so its sessions also differ from repeat to repeat. Its random generator is seeded
+from the scenario and the repeat (`session_seed`, recorded as `seed`), so a rerun takes the same
+paths and finds its answers in the cache. In the first full
 run, 3 instead of 5 LLM repeats would have widened the first pick's standard error by
 only 5% (most of it comes from sampling 100 scenarios).
 
@@ -160,7 +172,9 @@ The simulated user is an LLM that knows only the wanted menu's name, never its
 features, so the decision tree is also tested against wrongly extracted features.
 It is `METCHU_SIMULATOR_MODEL` (`<provider>:<model>` as in `menus/llm.py`, default
 `google:gemini-3.5-flash`), a different model from the LLM engine's, since the same
-model would understand its own questions too well. A user happy with several menus
+model would understand its own questions too well. It answers with the app's five answers (Very much to Not at all;
+the app no longer offers "Not sure", so a user who cannot tell says "Doesn't matter").
+A user happy with several menus
 answers yes when a question is true of at least one of them, no when of none ("any"
 only when it does not matter for any). A question naming a kind of dish asks for that
 dish: wanting a chicken burger, "fried chicken?" is no and "chicken?" yes. Answers
@@ -177,12 +191,20 @@ the questions answered (kept when a session fails partway), whether the first pr
 was a wanted menu by the rule, the final menu, engine time per step (the user's time
 is never counted), and a trace with enough to tell later what went wrong:
 
-- each question: the text, the answer the engine got, the simulated user's raw answer
+- each question: its ID and text, the answer the engine got, the simulated user's raw answer
   and whether it was blurred (a wrong answer from the LLM, or on purpose);
 - each proposal: the dish or group, the verdict and how it was reached (`judged_by`:
   `rule`, `simulator`, `rule_only` next to a close alternative, `person`);
-- at each decision-tree step: its top 5 candidates with probabilities, the entropy,
-  and why it asked or proposed;
+- at each step of the decision tree and the RL policy (`explain`): where the wanted menus
+  stand in the order the engine proposes from (`rank`, 1 = it would propose one now, among
+  the menus not rejected yet) and the score of the menu it would propose (`confidence`: the
+  decision tree's preference fit, RL's acceptance probability). The decision tree adds its
+  posterior's top 5, the entropy and why it asked or proposed (`planning`). The RL policy adds
+  its top 5 by acceptance, whether the step was forced (question limit or 20 answers and
+  verdicts), the probability of proposing now, its three best-valued questions and, for the
+  question it asked, its value, value rank and probability (`rl_decision` recomputes them from
+  the engine's state without drawing from its random generator; a test checks that they
+  reproduce the policy's own draw);
 - for the LLM engine: every call (latency, attempts, fallback reason, tokens, cost).
   The report counts every attempt as a call. Why an attempt was retried (a repeated
   question, an invalid reply) is in `run.log`.
@@ -202,15 +224,17 @@ Every table has one row per situation and engine.
 
 | # | Section | What it shows |
 |---|---|---|
+| 0 | Criteria | the pass criteria P1-P5 per engine and situation, the run's validity, and the default-engine rule (constants in `report.py`, fixed in PLAN.md before the run). Valid means every scenario × engine × repeat of the plan (`benchmark_engines --engines --repeats`) played exactly once, no engine error and at most 1% simulated-user errors; an invalid run gets no verdict and no default-engine recommendation |
 | 1 | Main metrics | questions / session, questions to accept, first pick (and exact), latency p50/p95, cost / session; also LLM sessions with and without a fallback |
 | 2 | Baselines | first pick (exact) against proposing without a question, a random dish and the other engine, as points and as a ratio, with a 95% interval; served situations only |
 | 3 | Situations | success, first pick, interactions, giving up, similarity, regret, rank by situation and certainty |
-| 4 | Paired tests | LLM - decision tree per scenario: bootstrap interval; McNemar for yes/no metrics (Wilcoxon is unreliable on their tied repeat means), Wilcoxon for the others |
+| 4 | Paired tests | the second engine minus the first per scenario (RL - decision tree; LLM - decision tree in 2026-10-20): bootstrap interval; McNemar for yes/no metrics (Wilcoxon is unreliable on their tied repeat means), Wilcoxon for the others |
 | 5 | Latency and cost | session and step latency, LLM calls (every attempt, retries included), tokens, cost (mean, p95), fallback rate, engine and simulated-user error rates, recommend-now overhead, the simulated user's calls and tokens |
 | 6 | Stability | each engine over repeats: same final menu, same outcome, questions SD |
 | 7 | Recommend now | success and similarity after k questions |
 | 8 | Similarity | similarity of accepted and rejected proposals, for the not-served threshold |
 | 9 | User study | people's sessions on all three engines by situation and by self-reported certainty, satisfaction (1-5), the simulated user's agreement with people on answers and on the verdicts people gave |
+| 10 | Decisions | why the engines decided as they did (`decisions.py`): the wanted menu's rank after k answers, confidence at the first proposal against its acceptance, how questions were chosen, one cause per rejected first proposal (`CAUSES`, checked in order: forced, high mean feature similarity to a wanted menu, stopped early with the menu ranked 2-5, an answer contradicting the extracted features, the engine's own inference), the simulated user's answers against the features, and `examples.md` (the first two failures of each kind by scenario ID) |
 
 ## Cost
 
@@ -224,6 +248,78 @@ each) and $0.018 on OpenRouter. `--dry-run` prints an estimate, and `--limit` an
 `--repeats` start small.
 
 ## Results
+
+### 2026-12-08 (v3): RL `personal.53.3` and the decision tree
+
+The setup:
+- 200 scenarios, 50 per situation, on the 2026-12-08 lunch and dinner menus, every area
+  (513 and 499 candidates).
+- Each engine played every scenario 3 times: 1,200 sessions.
+- Decision tree `preference`, no question limit. Simulated user `openai:gpt-6-luna`, prompt
+  `92061c13844e`: 7,714 calls, 3.83M input and 0.57M output tokens.
+- The plan, the scenarios and the thresholds were committed in `9542fd2`, before the run
+  ([PLAN.md](../../../engine_benchmark_results/v3-2026-12-08/PLAN.md)).
+- The run is valid: each of the 1,200 planned scenario × engine × repeat sessions was played
+  once, with 0 engine errors and 0 simulated-user errors.
+- These RL sessions were played before RL was seeded per session: in 24 of the 200 scenarios its
+  first action differed between repeats. The report regenerates exactly from the saved traces;
+  a fresh rerun of RL would take new paths and ask the simulated user again.
+
+Full report: `engine_benchmark_results/v3-2026-12-08/report.md`. Its failure examples are
+in `10_decisions/examples.md`.
+
+| Situation | Questions / session, DT / RL | Median questions to the first proposal, DT / RL | First pick, DT / RL (RL − DT, 95%) | Success, DT / RL | Step p95, DT / RL |
+|---|---|---|---|---|---|
+| `in_menu` | 16.6 / 11.4 | 11 / 7 | 36.0% / 17.3% (−18.7 [−30.0, −8.7]) | 28.7% / 20.7% | 35 / 227 ms |
+| `multiple` | 15.7 / 10.9 | 9 / 6 | 14.7% / 10.0% (−4.7 [−13.3, +4.0]) | 18.7% / 8.7% | 35 / 227 ms |
+| `not_in_menu` | 16.1 / 10.3 | 10 / 7 | 27.3% / 24.0% (−3.3 [−12.7, +6.7]) | - | 35 / 228 ms |
+| `close_alternative` | 17.1 / 11.9 | 10 / 7 | 12.0% / 2.7% (−9.3 [−16.7, −2.7]) | 53.3% / 30.0% | 34 / 242 ms |
+
+Findings:
+
+- **RL reaches a proposal with about 30% fewer questions.**
+  - In every situation it asks 4.8–5.7 fewer questions per session than the decision tree,
+    and has 4.3–5.7 fewer interactions (p < 0.001 everywhere).
+  - It is the only engine that meets the 8-question budget before its first proposal (P3).
+    RL's median is 6–7 questions; the decision tree's is 9–11.
+- **Acceptance is comparable where the wanted dish is ambiguous or not served.**
+  - In `multiple` and `not_in_menu`, RL's first pick is not significantly different from
+    the decision tree's.
+  - When users accept, the accepted menu is as close to what they wanted with either
+    engine (difference 0.000 in `in_menu`).
+  - In `not_in_menu`, the simulated user accepts any dish that satisfies the same craving.
+    This situation comes closest to "propose something the user would like".
+- **Where one specific dish is wanted (`in_menu`, `close_alternative`), the decision tree's
+  longer questioning buys a higher first pick** (+18.7 and +9.3 points). There, the
+  simulated user accepts only "essentially the dish you have in mind", so the first pick
+  measures pinpointing one dish.
+- **Early "recommend now" picks are closer for RL.** This analysis was added after the
+  results and is not judged.
+  - After 0, 2 and 4 questions, RL's pick is closer to the wanted menu by +0.011 to +0.050
+    similarity.
+  - The 95% interval is above 0 in all 12 situation × question-count cells.
+  - Exact hits at that point are rare for both engines.
+- **Pass criteria (PLAN.md).**
+  - Neither engine meets P1 (first pick ≥ 50%), P2 or P4 (success ≥ 70%) in any judged
+    situation.
+  - RL meets P3 in all three; the decision tree in none. Both meet P5 (step p95 ≤ 1 s).
+  - The default-engine rule fixed before the run compares first picks only. Since RL's is
+    significantly lower in 2 of 3 judged situations, the rule points to the decision tree.
+- **Uncertain answers decide most failures.**
+  - With no blurred answers (high certainty), first pick in `in_menu` is 70.6% for the
+    decision tree and 39.2% for RL. With 15% blurred (medium), it is 25.5% and 7.8%.
+  - The simulated user's raw answers agree with the extracted features 87–99% of the time.
+  - Most rejected first proposals have no wanted menu in the engine's top 5, and no answer
+    contradicts its features (`wrong_belief_inference`: RL 67%, decision tree 40% in
+    `in_menu`).
+  - The pool is about five times the 2026-10-20 campus menu (104 dishes). After 8 answers
+    the wanted menu's median rank is about 20 for the decision tree and 36 for RL.
+- **RL's confidence does not predict acceptance.** Its most confident fifth of first
+  proposals was accepted 2.7% of the time in `in_menu`. It asks its highest-valued question
+  about 40% of the time, because it samples its questions, and opens with "korean" 93–98%
+  of the time.
+- **Limitation:** on 12/08 the live server had uncommitted edits in the decision tree
+  (`engine.py`, `planning.py`). The run used the committed decision tree. RL is unaffected.
 
 ### 2026-10-20
 

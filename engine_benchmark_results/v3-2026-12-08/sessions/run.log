@@ -1,0 +1,75 @@
+== 2026-12-09T15:54:01.873280+00:00 v3-2026-12-08
+시나리오 200개, 남은 세션 decision_tree 600 / rl 600 -> LLM 호출 약 11600번 (엔진 0, 가상 사용자 11600; 세션당 질문 10·제안 4 가정, 캐시 제외 전)
+  in_menu-001 decision_tree#0: UserError: OpenAIAuthenticationError: Error code: 401 - Your API key has expired. Create a new API key to continue.
+  in_menu-002 decision_tree#0: UserError: OpenAIAuthenticationError: Error code: 401 - Your API key has expired. Create a new API key to continue.
+  in_menu-003 decision_tree#0: UserError: OpenAIAuthenticationError: Error code: 401 - Your API key has expired. Create a new API key to continue.
+== 2026-12-09T17:48:49.403573+00:00 v3-2026-12-08
+시나리오 200개, 남은 세션 decision_tree 600 / rl 600 -> LLM 호출 약 11600번 (엔진 0, 가상 사용자 11600; 세션당 질문 10·제안 4 가정, 캐시 제외 전)
+오류로 끝난 세션 3개를 다시 실행합니다.
+  20/1200 세션
+  40/1200 세션
+  60/1200 세션
+  80/1200 세션
+  100/1200 세션
+  120/1200 세션
+  140/1200 세션
+  160/1200 세션
+  180/1200 세션
+  200/1200 세션
+  220/1200 세션
+  240/1200 세션
+  260/1200 세션
+  280/1200 세션
+  300/1200 세션
+  320/1200 세션
+  340/1200 세션
+  360/1200 세션
+  380/1200 세션
+  400/1200 세션
+  420/1200 세션
+  440/1200 세션
+  460/1200 세션
+  480/1200 세션
+  500/1200 세션
+  520/1200 세션
+  540/1200 세션
+  560/1200 세션
+  580/1200 세션
+  600/1200 세션
+  620/1200 세션
+  640/1200 세션
+  660/1200 세션
+  680/1200 세션
+  700/1200 세션
+  720/1200 세션
+  740/1200 세션
+  760/1200 세션
+  780/1200 세션
+  800/1200 세션
+  820/1200 세션
+  840/1200 세션
+  860/1200 세션
+  880/1200 세션
+  900/1200 세션
+  920/1200 세션
+  940/1200 세션
+  960/1200 세션
+  980/1200 세션
+  1000/1200 세션
+  1020/1200 세션
+  1040/1200 세션
+  1060/1200 세션
+  1080/1200 세션
+  1100/1200 세션
+  1120/1200 세션
+  1140/1200 세션
+  1160/1200 세션
+  1180/1200 세션
+  1200/1200 세션
+저장 -> /Users/bonjaeku/projects/swpp-2026-project-team-11/engine_benchmark_results/v3-2026-12-08/sessions/sessions.jsonl (가상 사용자 호출 7714번)
+세션 1200개, 사람 세션 0개 -> /Users/bonjaeku/projects/swpp-2026-project-team-11/engine_benchmark_results/v3-2026-12-08/report.md
+결과 -> /Users/bonjaeku/projects/swpp-2026-project-team-11/engine_benchmark_results/v3-2026-12-08
+== 2026-12-10T04:04:23.725889+00:00 v3-2026-12-08
+시나리오 200개, 남은 세션 decision_tree 0 / rl 0 -> LLM 호출 약 0번 (엔진 0, 가상 사용자 0; 세션당 질문 10·제안 4 가정, 캐시 제외 전)
+세션 1200개, 사람 세션 0개 -> /Users/bonjaeku/projects/swpp-2026-project-team-11/engine_benchmark_results/v3-2026-12-08/report.md
+결과 -> /Users/bonjaeku/projects/swpp-2026-project-team-11/engine_benchmark_results/v3-2026-12-08

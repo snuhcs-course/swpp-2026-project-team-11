@@ -135,6 +135,7 @@ def test_stops_once_every_question_is_asked():
     for member in engine.members:
         member.answers = dict.fromkeys(range(len(engine.model.questions)), 0)
     assert engine._plan() == {}
+    assert engine.stop_reason == "every_question_asked"
 
 
 def test_eight_members_take_turns_until_the_group_is_decided():
@@ -172,11 +173,15 @@ def test_stops_after_the_round_limit():
         engine.recommendation()
     play(engine)
     assert engine.recommendation()["rounds"] == 1
+    assert engine.stop_reason == "max_rounds"
+    assert len(engine.plans) == 1 and engine.plans[0]["round"] == 0
+    assert engine.plans[0]["chosen_by"] in ("decision_value", "information") and engine.plans[0]["value"] > 0
 
 
 def test_one_restaurant_needs_no_question():
     engine = GroupEngine(MENUS[2:], SCHEMA, [set(), set()])
     assert engine.finished and engine.questions() == {}
+    assert (engine.stop_reason, engine.plans) == ("one_restaurant", [])
     assert [p["restaurant"] for p in engine.recommendation()["picks"]] == ["Mixed hall"]
 
 
@@ -207,4 +212,5 @@ def test_stop_recommends_from_the_answers_so_far():
     engine.answer(0, step["question_id"], WANTS[0].get(step["question_id"], "any"))
     engine.stop()
     assert engine.finished and engine.questions() == {}
+    assert engine.stop_reason == "stopped"
     assert engine.recommendation()["rounds"] == 0

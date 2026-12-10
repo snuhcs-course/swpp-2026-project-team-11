@@ -5,12 +5,16 @@ proposal, for finding what went wrong.
 
 Every figure is per situation: the situations measure different things (a served menu,
 a substitute), so a mean over them means nothing. plots.py draws them into plots/.
+Engines are those that played, in STUDY_ENGINES order; comparisons take the second minus the
+first (RL - decision tree, or LLM - decision tree for the 2026-10-20 run).
 
+    0_criteria/        the pass criteria per engine and situation, the run's validity and the
+                       decision rule for the app's default engine (fixed before the run: PLAN.md)
     1_main_metrics/    questions, first pick, latency and cost per session
     2_baselines/       first pick against proposing without a question, a random dish
                        and the other engine
     3_situations/      success, giving up and similarity, also by user certainty
-    4_paired_tests/    LLM - decision tree on the same scenarios
+    4_paired_tests/    the second engine minus the first on the same scenarios
     5_latency_and_cost/ latency percentiles, LLM calls, tokens, cost, fallbacks, errors,
                        the simulated user's calls and tokens
     6_stability/       each engine over repeats of one scenario
@@ -18,6 +22,7 @@ a substitute), so a mean over them means nothing. plots.py draws them into plots
     8_similarity/      similarity of accepted and rejected proposals (not-served threshold)
     9_user_study/      sessions played by people on every engine (also the RL policy), by
                        situation and self-reported certainty, satisfaction, the simulated user vs people
+    10_decisions/      why the engines asked and proposed as they did (decisions.py), with example traces
 
 Sessions with an LLM fallback are counted in every section and reported apart in 1.
 """
@@ -28,15 +33,24 @@ import csv
 import json
 import pathlib
 import statistics
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 import numpy as np
 
-from . import CERTAINTY, ENGINES, SITUATIONS, STUDY_ENGINES, STUDY_ROUNDS, cost, metrics, stats
+from . import CERTAINTY, ENGINES, REPEATS, SITUATIONS, STUDY_ENGINES, STUDY_ROUNDS, cost, decisions, engines_in, metrics, stats
 from .simulator import ANSWER_IDS
 
-GOAL_FIRST_PICK = 0.5      # first-pick acceptance the app aims at
-GOAL_OVER_BASELINE = 0.15  # and how far above a baseline (checked as points and as a ratio)
+# Pass criteria, fixed before the 2026-12-08 run (engine_benchmark_results/v3-2026-12-08/PLAN.md).
+# P1-P4 per engine in each JUDGED situation, P5 in every situation.
+JUDGED = decisions.SERVED  # not_in_menu is reported, not judged: nothing served is what the user named
+GOAL_FIRST_PICK = 0.5      # P1: first-pick acceptance the app aims at
+GOAL_OVER_BASELINE = 0.15  # P2: first pick (exact) this far above each baseline, its 95% interval above 0
+GOAL_QUESTIONS = 8         # P3: median questions before the first proposal, at most
+GOAL_SUCCESS = 0.70        # P4: sessions ending on a wanted menu, at least
+GOAL_STEP_P95_MS = 1000    # P5: engine time per step, p95, at most
+MAX_USER_ERRORS = 0.01     # validity: simulated-user errors, at most; engine errors must be 0
+DEFAULT_ENGINE, ALTERNATIVE = "rl", "decision_tree"
+SWITCH_SITUATIONS = 2      # switch the default when it is significantly worse in this many JUDGED situations
 TOLERANCE = 1e-9  # a result exactly at a goal meets it despite floating-point error
 TAUS = (0.70, 0.75, 0.80, 0.85, 0.90, 0.95)
 DIRECTION = {"yes": 2, "probably_yes": 2, "any": 1, "unknown": 1, "probably_no": 0, "no": 0}
@@ -140,15 +154,15 @@ def _per_scenario(sessions, engine, key):
 
 def baseline_rows(sessions):
     rows, summary = [], []
+    engines = engines_in(sessions)
     for (situation,), judged in _sorted_groups(sessions, "situation"):
-        for engine in ENGINES:
+        for engine in engines:
             mine = _per_scenario(judged, engine, "first_guess_exact")
             if not mine:  # not served: first pick (exact) and the baselines are not defined
                 continue
-            other = next(e for e in ENGINES if e != engine)
+            others = [(e, _per_scenario(judged, e, "first_guess_exact")) for e in engines if e != engine]
             for name, values in (("no question", _per_scenario(judged, engine, "no_question_pick")),
-                                 ("random dish", _per_scenario(judged, engine, "random_pick")),
-                                 (other, _per_scenario(judged, other, "first_guess_exact"))):
+                                 ("random dish", _per_scenario(judged, engine, "random_pick")), *others):
                 shared = sorted(mine.keys() & values.keys())
                 if not shared:
                     continue
@@ -164,7 +178,7 @@ def baseline_rows(sessions):
                              "yes" if ratio_met else "no"])
                 summary.append({"situation": situation, "engine": engine, "baseline": name, "scenarios": len(shared),
                                 "first_pick": ours, "baseline_first_pick": theirs, "points": ours - theirs,
-                                "ratio": ratio})
+                                "ci": [low, high], "ratio": ratio})
     return rows, summary
 
 
@@ -214,9 +228,10 @@ def section_situations(sessions):
                     situation_rows(sessions, ("situation", "certainty", "engine")), 30)]}
 
 
-def paired(sessions, situation):
-    """[(situation, metric, n, dt, llm, diff, ci, wilcoxon p, mcnemar p)] on the situation's scenarios
-    both engines played."""
+def paired(sessions, situation, engines, summary=None):
+    """[(situation, metric, n, first, second, second - first, ci, wilcoxon p, mcnemar p)] on the
+    situation's scenarios both `engines` played."""
+    first, second = engines
     rows = [s for s in sessions if s["situation"] == situation]
     per = defaultdict(lambda: defaultdict(list))
     for row in rows:
@@ -229,35 +244,43 @@ def paired(sessions, situation):
         for engines in per.values():
             if len(engines) < 2:
                 continue
-            dt, llm = _mean(engines["decision_tree"], metric), _mean(engines["llm"], metric)
-            if dt is not None and llm is not None:
-                pairs.append((dt, llm))
+            a, b = _mean(engines[first], metric), _mean(engines[second], metric)
+            if a is not None and b is not None:
+                pairs.append((a, b))
         if not pairs:
             continue
-        diffs = [llm - dt for dt, llm in pairs]
+        diffs = [b - a for a, b in pairs]
         low, high = stats.bootstrap_ci(diffs)
         p_wilcoxon = p_mcnemar = None
         if binary:  # repeat means of a yes/no metric are heavily tied, so no Wilcoxon
-            only_dt = sum(dt >= 0.5 and llm < 0.5 for dt, llm in pairs)
-            only_llm = sum(llm >= 0.5 and dt < 0.5 for dt, llm in pairs)
-            p_mcnemar = stats.mcnemar(only_dt, only_llm)
+            only_first = sum(a >= 0.5 and b < 0.5 for a, b in pairs)
+            only_second = sum(b >= 0.5 and a < 0.5 for a, b in pairs)
+            p_mcnemar = stats.mcnemar(only_first, only_second)
         else:
             p_wilcoxon = stats.wilcoxon(diffs)
         out.append([situation, metric, len(pairs), _fmt(statistics.fmean(p[0] for p in pairs)),
                     _fmt(statistics.fmean(p[1] for p in pairs)), _fmt(statistics.fmean(diffs)),
                     f"[{_fmt(low)}, {_fmt(high)}]", _fmt(p_wilcoxon), _fmt(p_mcnemar)])
+        if summary is not None:
+            summary.append({"situation": situation, "metric": metric, "diff": statistics.fmean(diffs),
+                            "ci": [low, high]})
     return out
 
 
 def section_paired(sessions):
-    rows = [row for situation in SITUATIONS for row in paired(sessions, situation)]
+    engines = engines_in(sessions)
     title = "4. Paired tests"
+    if len(engines) != 2:
+        return {"title": title, "skipped": "Paired tests need exactly two engines."}
+    summary = []
+    rows = [row for situation in SITUATIONS for row in paired(sessions, situation, engines, summary)]
     if not rows:
         return {"title": title, "skipped": "No scenario was played by both engines."}
-    return {"title": title, "lines": [
-        "LLM - decision tree per scenario, each engine's mean over its repeats; positive = the LLM engine is "
+    first, second = engines
+    return {"title": title, "summary": {"engines": list(engines), "rows": summary}, "lines": [
+        f"{second} - {first} per scenario, each engine's mean over its repeats; positive = {second} is "
         "higher. 95% bootstrap interval; McNemar p for yes/no metrics, Wilcoxon signed-rank p for the others."],
-        "tables": [("paired.csv", "Paired comparison", ["situation", "metric", "pairs", "decision tree", "llm",
+        "tables": [("paired.csv", "Paired comparison", ["situation", "metric", "pairs", first, second,
                                                         "diff", "95% CI", "Wilcoxon p", "McNemar p"], rows, 40)]}
 
 
@@ -332,7 +355,7 @@ def section_similarity(sessions, proposals):
         rows.append([situation, "accepted" if accepted else "rejected", len(values),
                      *[_fmt(cost.percentile(values, q)) for q in (10, 25, 50, 75, 90)]])
     thresholds = []
-    for engine in ENGINES:
+    for engine in engines_in(sessions):
         group = [s for s in sessions if s["engine"] == engine and s["situation"] == "not_in_menu"]
         if group:
             thresholds.append([engine, len(group), *[_fmt(statistics.fmean((r["similarity"] or 0) >= tau
@@ -344,6 +367,138 @@ def section_similarity(sessions, proposals):
                        ["engine", "sessions", *[f">= {t:.2f}" for t in TAUS]], thresholds, 5))
     return {"title": title, "lines": ["For choosing the similarity that counts as a success when the wanted menu "
                                       "is not served."], "tables": tables, "plot": ("similarity.png", proposals)}
+
+
+CRITERIA_HEADER = ["situation", "engine", "P1 first pick", "P2 points over no question / random [CI low]",
+                   "P3 median questions to first proposal", "P4 success", "P5 step p95 (ms)", "verdict"]
+
+
+def _check(value, ok, kind="num"):
+    return f"{_fmt(value, kind)} ({'pass' if ok else 'FAIL'})"
+
+
+def validity(records, expected):
+    """Whether the run can be judged: exactly the frozen plan's sessions (`expected`, its scenario x engine
+    x repeat keys), no engine error, simulated-user errors at most MAX_USER_ERRORS. [(check, value, ok)]"""
+    played = Counter((r["scenario"], r["engine"], r["repeat"]) for r in records)
+    missing = len(expected - set(played))
+    extra = sum(n for key, n in played.items() if key not in expected) + sum(
+        n - 1 for key, n in played.items() if key in expected and n > 1)
+    engine_errors = sum(r["outcome"] == "error" and r.get("error_source") != "user" for r in records)
+    user_errors = sum(r.get("error_source") == "user" for r in records) / max(len(records), 1)
+    return [("every planned scenario x engine x repeat played once",
+             f"{len(expected) - missing} of {len(expected)}, {extra} extra", missing == 0 and extra == 0),
+            ("engine errors", engine_errors, engine_errors == 0),
+            (f"simulated-user errors (at most {MAX_USER_ERRORS:.0%})", f"{user_errors:.1%}",
+             user_errors <= MAX_USER_ERRORS)]
+
+
+def section_criteria(sessions, records, baselines, paired_summary, expected):
+    """The pass criteria per situation and engine; verdicts and the default engine only for a valid run."""
+    engines = engines_in(sessions)
+    valid = validity(records, expected)
+    is_valid = all(ok for _, _, ok in valid)
+    mark = lambda value, ok, kind="num": _check(value, ok, kind) if is_valid else _fmt(value, kind)
+    latency = {situation: cost.summary([r for r in records if r["situation"] == situation]) for situation in SITUATIONS}
+    rows, verdicts = [], defaultdict(dict)
+    for situation in SITUATIONS:
+        for engine in engines:
+            group = [r for r in sessions if r["situation"] == situation and r["engine"] == engine]
+            if not group:
+                continue
+            cells, passed = [], []
+            if situation in JUDGED:
+                first = _mean(group, "first_guess_accepted")
+                over = {b["baseline"]: b for b in baselines if b["situation"] == situation and b["engine"] == engine
+                        and b["baseline"] in ("no question", "random dish")}
+                above = len(over) == 2 and all(b["points"] >= GOAL_OVER_BASELINE - TOLERANCE and b["ci"][0] > 0
+                                               for b in over.values())
+                to_first = _values(group, "questions_to_first_proposal")
+                median = float(np.median(to_first)) if to_first else None
+                success = _mean(group, "success")
+                checks = [(first, first is not None and first >= GOAL_FIRST_PICK - TOLERANCE, "rate"),
+                          (None, above, None),
+                          (median, median is not None and median <= GOAL_QUESTIONS, "num"),
+                          (success, success is not None and success >= GOAL_SUCCESS - TOLERANCE, "rate")]
+                for value, ok, kind in checks:
+                    passed.append(ok)
+                    cells.append(mark(value, ok, kind) if kind else
+                                 " / ".join(f"{(b['points']) * 100:+.1f} [{b['ci'][0] * 100:+.1f}]"
+                                            for b in over.values())
+                                 + (f" ({'pass' if ok else 'FAIL'})" if is_valid else ""))
+            else:
+                cells = ["-"] * 4
+            p95 = latency[situation].get(engine, {}).get("step_ms_p95")
+            ok = p95 is not None and p95 <= GOAL_STEP_P95_MS
+            passed.append(ok)
+            cells.append(mark(p95, ok))
+            verdicts[situation][engine] = all(passed)
+            rows.append([situation, engine, *cells, ("pass" if all(passed) else "FAIL") if is_valid else "not judged"])
+    lines = [f"P1 first-pick acceptance >= {GOAL_FIRST_PICK:.0%}; P2 first pick (exact) at least "
+             f"{GOAL_OVER_BASELINE * 100:.0f} points above the no-question and the random baselines, the 95% "
+             f"interval's lower bound (in brackets) above 0; P3 median questions before the first proposal <= "
+             f"{GOAL_QUESTIONS}; P4 sessions ending on a wanted menu >= {GOAL_SUCCESS:.0%}: each in "
+             f"{', '.join(JUDGED)}. P5 engine time per step p95 <= {GOAL_STEP_P95_MS} ms, in every situation.",
+             "A situation passes for an engine when every criterion applied to it passes. Fixed before the run "
+             "(PLAN.md); not_in_menu is reported in the other sections, not judged.",
+             "Validity: " + "; ".join(f"{name}: {value} ({'ok' if ok else 'NOT MET'})" for name, value, ok in valid)
+             + (". The run is valid." if is_valid else ". The run is NOT valid: no verdict is drawn from it.")]
+    if not is_valid:
+        return {"title": "0. Criteria", "lines": lines, "summary": {"valid": False},
+                "tables": [("criteria.csv", "Criteria measured on an invalid run (no verdict)",
+                            CRITERIA_HEADER, rows, 20)]}
+    summary = {"valid": True, "verdicts": verdicts}
+    if set(engines) == {DEFAULT_ENGINE, ALTERNATIVE}:
+        rows_by = {r["situation"]: r for r in paired_summary if r["metric"] == "first_guess_accepted"}
+        sign = 1 if engines.index(DEFAULT_ENGINE) == 1 else -1  # paired diffs are second - first
+        worse = [s for s in JUDGED if s in rows_by and max(sign * x for x in rows_by[s]["ci"]) < 0]
+        better = [s for s in JUDGED if s in rows_by and min(sign * x for x in rows_by[s]["ci"]) > 0]
+        switch = len(worse) >= SWITCH_SITUATIONS
+        summary["default_engine"] = ALTERNATIVE if switch else DEFAULT_ENGINE
+        lines.append(f"Default engine: {DEFAULT_ENGINE}'s first pick is significantly below {ALTERNATIVE}'s "
+                     f"(95% interval of the difference below 0) in {len(worse)} of {len(JUDGED)} judged situations"
+                     f"{' (' + ', '.join(worse) + ')' if worse else ''}, and significantly above in {len(better)}"
+                     f"{' (' + ', '.join(better) + ')' if better else ''}. Rule: switch when it is below in "
+                     f"{SWITCH_SITUATIONS} or more. Recommendation: "
+                     + (f"make {ALTERNATIVE} the default." if switch else f"keep {DEFAULT_ENGINE} as the default."))
+    return {"title": "0. Criteria", "lines": lines, "summary": summary,
+            "tables": [("criteria.csv", "Pass criteria per situation and engine", CRITERIA_HEADER, rows, 20)]}
+
+
+def section_decisions(records, scenarios, index):
+    title = "10. Decisions"
+    explained = [r for r in records if any((s.get("state") or {}).get("rank") is not None
+                                           or "confidence" in (s.get("state") or {}) for s in r.get("trace", []))]
+    if not explained:
+        return {"title": title, "skipped": "No session recorded the engine's decisions (the LLM engine gives none)."}
+    order = lambda rows: sorted(rows, key=lambda row: _order(tuple(row[:2])) + tuple(row[2:3]))
+    closeness = lambda scenario, food_id: index.closeness(scenario, index.foods[scenario["menu"]][food_id])
+    failures, causes = decisions.failures(explained, scenarios, closeness)
+    label = lambda scenario, food_id: index.foods[scenario["menu"]][food_id]["display_name"]
+    rate = lambda rows, *at: [[_fmt(v, "rate") if i in at else v for i, v in enumerate(row)] for row in rows]
+    return {"title": title, "lines": [
+        "Where the wanted menu stood in each engine's proposal order (rank 1 = it would be proposed now), how "
+        "confident the engine was when it proposed, how it chose its questions, why first proposals failed "
+        "(one cause each, checked in this order: " + "; ".join(f"{k}: {v}" for k, v in decisions.CAUSES.items())
+        + "), and whether the simulated user's answers agree with the extracted features.",
+        "Example traces of the failures, chosen by scenario ID only: `10_decisions/examples.md`."],
+        "files": [("examples.md", decisions.examples(causes, scenarios, label))],
+        "tables": [("trajectory.csv", "Rank of the wanted menu after k answers (served situations)",
+                    ["situation", "engine", "k", "sessions", "median rank", "ranked first"],
+                    rate(order(decisions.trajectory(explained, scenarios)), 5), 60),
+                   ("calibration.csv", "Confidence at the first proposal (quintiles per engine) and acceptance",
+                    ["situation", "engine", "quintile", "confidence", "proposals", "accepted"],
+                    rate(order(decisions.calibration(explained, scenarios)), 5), 40),
+                   ("questions.csv", "How questions and proposals were decided",
+                    ["situation", "engine", "questions", "proposals", "first questions", "detail"],
+                    order(decisions.questions(explained)), 10),
+                   ("failures.csv", "Causes of rejected first proposals",
+                    ["situation", "engine", "cause", "failures", "share", "with a blurred answer"],
+                    rate(order(failures), 4, 5), 40),
+                   ("agreement.csv", "Simulated user's raw answers against the extracted features "
+                    f"(feature >= {decisions.HIGH}: yes expected; <= {decisions.LOW}: no expected)",
+                    ["situation", "answers", "yes expected", "answered yes-like", "no expected", "answered no-like",
+                     "answered doesn't matter"], rate(decisions.agreement(explained, scenarios), 3, 5, 6), 5)]}
 
 
 def simulator_agreement(checks):
@@ -451,7 +606,9 @@ def _table(header, rows):
             *("| " + " | ".join(str(c) for c in row) + " |" for row in rows)]
 
 
-def write(scenario_data, records, output_dir, human=None, checks=None, plots=True) -> pathlib.Path:
+def write(scenario_data, records, output_dir, human=None, checks=None, plots=True, engines=ENGINES,
+          repeats=REPEATS) -> pathlib.Path:
+    """The report. `engines` and `repeats` are the frozen plan the sessions are checked against."""
     output = pathlib.Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
     index = metrics.MenuIndex(scenario_data)
@@ -469,14 +626,19 @@ def write(scenario_data, records, output_dir, human=None, checks=None, plots=Tru
 
     study = section_user_study(human or [], checks or [], index)
     if records:
-        results = [section_main(sessions), section_baselines(sessions), section_situations(sessions),
-                   section_paired(sessions), section_latency_cost(records), section_stability(sessions),
-                   section_recommend_now(points), section_similarity(sessions, proposals), study]
+        baselines, paired_tests = section_baselines(sessions), section_paired(sessions)
+        expected = {(s, e, r) for s in scenarios for e in engines for r in range(repeats)}
+        results = [section_criteria(sessions, records, baselines.get("summary", []),
+                                    (paired_tests.get("summary") or {}).get("rows", []), expected),
+                   section_main(sessions), baselines, section_situations(sessions),
+                   paired_tests, section_latency_cost(records), section_stability(sessions),
+                   section_recommend_now(points), section_similarity(sessions, proposals), study,
+                   section_decisions(records, scenarios, index)]
     else:  # only people's sessions so far
         results, plots = [study], False
-    engines = sorted({r["engine"] for r in records}, key=ENGINES.index)
+    engines = engines_in(records)
     per_engine = ", ".join(f"{e} {sum(r['engine'] == e for r in records)}" for e in engines)
-    text = ["# Question engine benchmark: decision tree (MVP1) vs LLM engine (MVP2)", "",
+    text = [f"# Question engine benchmark: {' vs '.join(engines)}", "",
             f"{len(scenarios)} scenarios on {len(scenario_data['menus'])} menus, {len(records)} sessions "
             f"({per_engine}), {len(human or [])} sessions played by people.", ""] if records else \
            ["# Question engine user study", "", f"{len(human or [])} sessions played by people on "
@@ -493,6 +655,8 @@ def write(scenario_data, records, output_dir, human=None, checks=None, plots=Tru
             name, data = result["plot"]
             _plot(data, output / folder / name)
             text += [f"![{result['title']}]({folder}/{name})", ""]
+        for file_name, lines in result.get("files", []):
+            (output / folder / file_name).write_text("\n".join(lines) + "\n", encoding="utf-8")
         for file_name, title, header, rows, shown in result["tables"]:
             with open(output / folder / file_name, "w", encoding="utf-8-sig", newline="") as f:
                 csv.writer(f).writerows([header, *rows])

@@ -1,9 +1,9 @@
 # AI-generated: written with Claude (Anthropic) and reviewed by the team.
 """python manage.py collect_engine_sessions --scenarios scenarios.json --output sessions.jsonl
 
-Let a simulated user play every scenario on both engines, --repeats times each: the
-same number for both, since the blurred answers change with the repeat and the LLM
-engine with every call. One JSON line per session is appended as soon as it ends,
+Let a simulated user play every scenario on the --engines (default: the decision tree and
+the RL policy), --repeats times each: the same number for every engine, since the blurred
+answers change with the repeat, and the RL policy and the LLM engine with every session. One JSON line per session is appended as soon as it ends,
 and sessions already in --output are skipped, so a stopped run continues where it stopped. A session that
 ended in an error (a lost connection, an expired key) is removed and played again,
 and MAX_FAILURES errors in a row stop the run instead of spending every session.
@@ -22,7 +22,7 @@ import pathlib
 
 from django.core.management.base import BaseCommand, CommandError
 
-from question_engines.benchmark import ENGINES, SITUATIONS, harness, scenarios, simulator
+from question_engines.benchmark import ENGINES, REPEATS, SITUATIONS, STUDY_ENGINES, harness, scenarios, simulator
 from question_engines.llm.config import LLMConfigError, LLMSettings, build_llm
 
 MAX_FAILURES = 3
@@ -30,7 +30,7 @@ MAX_FAILURES = 3
 QUESTIONS, PROPOSALS = 10, 4
 
 
-def _list(text, allowed):
+def parse_list(text, allowed):
     items = [item.strip() for item in text.split(",") if item.strip()]
     unknown = sorted(set(items) - set(allowed))
     if unknown:
@@ -65,20 +65,22 @@ def estimate(tasks) -> tuple[int, int]:
     """Rough (engine, simulated user) LLM calls of `tasks`, before the cache."""
     dt = [t for t in tasks if t[1] == "decision_tree"]
     llm = [t for t in tasks if t[1] == "llm"]
+    sampled = [t for t in tasks if t[1] != "decision_tree"]
     judged = sum(t[0]["situation"] != "close_alternative" for t in tasks)
     # the decision tree asks the same fixed questions on every repeat, answered from the cache
-    user = (len({t[0]["id"] for t in dt}) + len(llm)) * QUESTIONS + judged * PROPOSALS
+    user = (len({t[0]["id"] for t in dt}) + len(sampled)) * QUESTIONS + judged * PROPOSALS
     return len(llm) * (QUESTIONS + PROPOSALS + len(harness.ANYTIME)), user
 
 
 class Command(BaseCommand):
-    help = "Play every scenario with a simulated user on both engines and store the sessions."
+    help = "Play every scenario with a simulated user on the engines and store the sessions."
 
     def add_arguments(self, parser):
         parser.add_argument("--scenarios", required=True)
         parser.add_argument("--output", required=True, help="sessions file (JSON lines), appended to")
         parser.add_argument("--situations", default=",".join(SITUATIONS))
-        parser.add_argument("--repeats", type=int, default=3, help="sessions per scenario and engine")
+        parser.add_argument("--engines", default=",".join(ENGINES), help=f"from {', '.join(STUDY_ENGINES)}")
+        parser.add_argument("--repeats", type=int, default=REPEATS, help="sessions per scenario and engine")
         parser.add_argument("--limit", type=int, default=None, help="first N scenarios per situation")
         parser.add_argument("--simulator-cache", default=None,
                             help="simulated answers cache (default: next to --output)")
@@ -86,15 +88,17 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         data = scenarios.load(options["scenarios"])
-        chosen = choose(data, _list(options["situations"], SITUATIONS), options["limit"])
+        chosen = choose(data, parse_list(options["situations"], SITUATIONS), options["limit"])
         output = pathlib.Path(options["output"])
         kept, failed = finished(output)
         done = {(row["scenario"], row["engine"], row["repeat"]) for row in map(json.loads, kept)}
-        tasks = [(scenario, engine, repeat) for engine in ENGINES for repeat in range(options["repeats"])
+        engines = parse_list(options["engines"], STUDY_ENGINES)
+        tasks = [(scenario, engine, repeat) for engine in engines for repeat in range(options["repeats"])
                  for scenario in chosen if (scenario["id"], engine, repeat) not in done]
         llm = [t for t in tasks if t[1] == "llm"]
         engine_calls, user_calls = estimate(tasks)
-        self.stdout.write(f"시나리오 {len(chosen)}개, 남은 세션 decision_tree {len(tasks) - len(llm)} / llm {len(llm)} -> "
+        per_engine = " / ".join(f"{e} {sum(t[1] == e for t in tasks)}" for e in engines)
+        self.stdout.write(f"시나리오 {len(chosen)}개, 남은 세션 {per_engine} -> "
                           f"LLM 호출 약 {engine_calls + user_calls}번 (엔진 {engine_calls}, 가상 사용자 {user_calls}; "
                           f"세션당 질문 {QUESTIONS}·제안 {PROPOSALS} 가정, 캐시 제외 전)")
         if failed:

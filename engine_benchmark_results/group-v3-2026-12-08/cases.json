@@ -1,0 +1,3758 @@
+{
+  "areas": [
+    "campus",
+    "snu_station",
+    "nakseongdae"
+  ],
+  "date": "2026-12-08",
+  "meal": "LU",
+  "seed": 20261210,
+  "catalog": "697b72b1a1a113e48f3a9f4a00b939b80f82115499df158f0835554df568dd89",
+  "restrictions": "b64ef19aaf03bfe5c7ec51e6511ac19ae18dc97c7a9f008e3ad11e205b4d277a",
+  "cases": [
+    {
+      "situation": "similar",
+      "size": 2,
+      "members": [
+        {
+          "target": 1000000063,
+          "allergy": null
+        },
+        {
+          "target": 1000000253,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 2,
+      "members": [
+        {
+          "target": 1000000238,
+          "allergy": null
+        },
+        {
+          "target": 1000000032,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 2,
+      "members": [
+        {
+          "target": 34876,
+          "allergy": null
+        },
+        {
+          "target": 1000000072,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 2,
+      "members": [
+        {
+          "target": 1000000071,
+          "allergy": null
+        },
+        {
+          "target": 1000000192,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 2,
+      "members": [
+        {
+          "target": 34778,
+          "allergy": null
+        },
+        {
+          "target": 34618,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 2,
+      "members": [
+        {
+          "target": 34826,
+          "allergy": null
+        },
+        {
+          "target": 34828,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 2,
+      "members": [
+        {
+          "target": 1000000217,
+          "allergy": null
+        },
+        {
+          "target": 1000000051,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 2,
+      "members": [
+        {
+          "target": 34621,
+          "allergy": null
+        },
+        {
+          "target": 34661,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 2,
+      "members": [
+        {
+          "target": 34636,
+          "allergy": null
+        },
+        {
+          "target": 34627,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 2,
+      "members": [
+        {
+          "target": 1000000235,
+          "allergy": null
+        },
+        {
+          "target": 1000000046,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 2,
+      "members": [
+        {
+          "target": 1000000099,
+          "allergy": null
+        },
+        {
+          "target": 34700,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 2,
+      "members": [
+        {
+          "target": 1000000244,
+          "allergy": null
+        },
+        {
+          "target": 1000000259,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 4,
+      "members": [
+        {
+          "target": 1000000151,
+          "allergy": null
+        },
+        {
+          "target": 1000000146,
+          "allergy": null
+        },
+        {
+          "target": 1000000027,
+          "allergy": null
+        },
+        {
+          "target": 34937,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 4,
+      "members": [
+        {
+          "target": 1000000195,
+          "allergy": null
+        },
+        {
+          "target": 1000000091,
+          "allergy": null
+        },
+        {
+          "target": 1000000132,
+          "allergy": null
+        },
+        {
+          "target": 1000000012,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 4,
+      "members": [
+        {
+          "target": 1000000167,
+          "allergy": null
+        },
+        {
+          "target": 1000000240,
+          "allergy": null
+        },
+        {
+          "target": 51220,
+          "allergy": null
+        },
+        {
+          "target": 1000000055,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 4,
+      "members": [
+        {
+          "target": 51215,
+          "allergy": null
+        },
+        {
+          "target": 34480,
+          "allergy": null
+        },
+        {
+          "target": 34537,
+          "allergy": null
+        },
+        {
+          "target": 34836,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 4,
+      "members": [
+        {
+          "target": 1000000029,
+          "allergy": null
+        },
+        {
+          "target": 1000000062,
+          "allergy": null
+        },
+        {
+          "target": 1000000036,
+          "allergy": null
+        },
+        {
+          "target": 34796,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 4,
+      "members": [
+        {
+          "target": 34874,
+          "allergy": null
+        },
+        {
+          "target": 34884,
+          "allergy": null
+        },
+        {
+          "target": 1000000088,
+          "allergy": null
+        },
+        {
+          "target": 1000000042,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 4,
+      "members": [
+        {
+          "target": 1000000240,
+          "allergy": null
+        },
+        {
+          "target": 1000000044,
+          "allergy": null
+        },
+        {
+          "target": 1000000257,
+          "allergy": null
+        },
+        {
+          "target": 1000000065,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 4,
+      "members": [
+        {
+          "target": 35023,
+          "allergy": null
+        },
+        {
+          "target": 34876,
+          "allergy": null
+        },
+        {
+          "target": 34872,
+          "allergy": null
+        },
+        {
+          "target": 1000000168,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 4,
+      "members": [
+        {
+          "target": 34864,
+          "allergy": null
+        },
+        {
+          "target": 1000000057,
+          "allergy": null
+        },
+        {
+          "target": 1000000034,
+          "allergy": null
+        },
+        {
+          "target": 51227,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 4,
+      "members": [
+        {
+          "target": 1000000268,
+          "allergy": null
+        },
+        {
+          "target": 1000000085,
+          "allergy": null
+        },
+        {
+          "target": 34673,
+          "allergy": null
+        },
+        {
+          "target": 1000000241,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 4,
+      "members": [
+        {
+          "target": 1000000239,
+          "allergy": null
+        },
+        {
+          "target": 1000000204,
+          "allergy": null
+        },
+        {
+          "target": 1000000168,
+          "allergy": null
+        },
+        {
+          "target": 1000000073,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 4,
+      "members": [
+        {
+          "target": 35059,
+          "allergy": null
+        },
+        {
+          "target": 34843,
+          "allergy": null
+        },
+        {
+          "target": 35044,
+          "allergy": null
+        },
+        {
+          "target": 34525,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 6,
+      "members": [
+        {
+          "target": 1000000215,
+          "allergy": null
+        },
+        {
+          "target": 1000000146,
+          "allergy": null
+        },
+        {
+          "target": 1000000096,
+          "allergy": null
+        },
+        {
+          "target": 1000000027,
+          "allergy": null
+        },
+        {
+          "target": 1000000256,
+          "allergy": null
+        },
+        {
+          "target": 34940,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 6,
+      "members": [
+        {
+          "target": 34847,
+          "allergy": null
+        },
+        {
+          "target": 34751,
+          "allergy": null
+        },
+        {
+          "target": 34996,
+          "allergy": null
+        },
+        {
+          "target": 34706,
+          "allergy": null
+        },
+        {
+          "target": 34462,
+          "allergy": null
+        },
+        {
+          "target": 34712,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 6,
+      "members": [
+        {
+          "target": 1000000226,
+          "allergy": null
+        },
+        {
+          "target": 1000000257,
+          "allergy": null
+        },
+        {
+          "target": 1000000211,
+          "allergy": null
+        },
+        {
+          "target": 1000000166,
+          "allergy": null
+        },
+        {
+          "target": 1000000186,
+          "allergy": null
+        },
+        {
+          "target": 1000000082,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 6,
+      "members": [
+        {
+          "target": 1000000062,
+          "allergy": null
+        },
+        {
+          "target": 1000000029,
+          "allergy": null
+        },
+        {
+          "target": 34802,
+          "allergy": null
+        },
+        {
+          "target": 1000000110,
+          "allergy": null
+        },
+        {
+          "target": 34800,
+          "allergy": null
+        },
+        {
+          "target": 1000000229,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 6,
+      "members": [
+        {
+          "target": 1000000050,
+          "allergy": null
+        },
+        {
+          "target": 34760,
+          "allergy": null
+        },
+        {
+          "target": 1000000101,
+          "allergy": null
+        },
+        {
+          "target": 1000000243,
+          "allergy": null
+        },
+        {
+          "target": 39781,
+          "allergy": null
+        },
+        {
+          "target": 1000000093,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 6,
+      "members": [
+        {
+          "target": 1000000114,
+          "allergy": null
+        },
+        {
+          "target": 1000000199,
+          "allergy": null
+        },
+        {
+          "target": 1000000111,
+          "allergy": null
+        },
+        {
+          "target": 1000000158,
+          "allergy": null
+        },
+        {
+          "target": 1000000181,
+          "allergy": null
+        },
+        {
+          "target": 1000000032,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 6,
+      "members": [
+        {
+          "target": 1000000254,
+          "allergy": null
+        },
+        {
+          "target": 1000000061,
+          "allergy": null
+        },
+        {
+          "target": 1000000216,
+          "allergy": null
+        },
+        {
+          "target": 34633,
+          "allergy": null
+        },
+        {
+          "target": 34816,
+          "allergy": null
+        },
+        {
+          "target": 34820,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 6,
+      "members": [
+        {
+          "target": 1000000157,
+          "allergy": null
+        },
+        {
+          "target": 34691,
+          "allergy": null
+        },
+        {
+          "target": 1000000160,
+          "allergy": null
+        },
+        {
+          "target": 1000000078,
+          "allergy": null
+        },
+        {
+          "target": 1000000035,
+          "allergy": null
+        },
+        {
+          "target": 1000000110,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 6,
+      "members": [
+        {
+          "target": 1000000043,
+          "allergy": null
+        },
+        {
+          "target": 1000000044,
+          "allergy": null
+        },
+        {
+          "target": 1000000200,
+          "allergy": null
+        },
+        {
+          "target": 1000000022,
+          "allergy": null
+        },
+        {
+          "target": 1000000171,
+          "allergy": null
+        },
+        {
+          "target": 1000000024,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 6,
+      "members": [
+        {
+          "target": 35011,
+          "allergy": null
+        },
+        {
+          "target": 34446,
+          "allergy": null
+        },
+        {
+          "target": 35008,
+          "allergy": null
+        },
+        {
+          "target": 34449,
+          "allergy": null
+        },
+        {
+          "target": 34474,
+          "allergy": null
+        },
+        {
+          "target": 35002,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 6,
+      "members": [
+        {
+          "target": 34670,
+          "allergy": null
+        },
+        {
+          "target": 34606,
+          "allergy": null
+        },
+        {
+          "target": 34612,
+          "allergy": null
+        },
+        {
+          "target": 34673,
+          "allergy": null
+        },
+        {
+          "target": 34621,
+          "allergy": null
+        },
+        {
+          "target": 34618,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 6,
+      "members": [
+        {
+          "target": 1000000147,
+          "allergy": null
+        },
+        {
+          "target": 1000000234,
+          "allergy": null
+        },
+        {
+          "target": 1000000253,
+          "allergy": null
+        },
+        {
+          "target": 1000000236,
+          "allergy": null
+        },
+        {
+          "target": 1000000200,
+          "allergy": null
+        },
+        {
+          "target": 1000000097,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 8,
+      "members": [
+        {
+          "target": 34667,
+          "allergy": null
+        },
+        {
+          "target": 34618,
+          "allergy": null
+        },
+        {
+          "target": 34664,
+          "allergy": null
+        },
+        {
+          "target": 34603,
+          "allergy": null
+        },
+        {
+          "target": 34606,
+          "allergy": null
+        },
+        {
+          "target": 34661,
+          "allergy": null
+        },
+        {
+          "target": 34609,
+          "allergy": null
+        },
+        {
+          "target": 34658,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 8,
+      "members": [
+        {
+          "target": 34987,
+          "allergy": null
+        },
+        {
+          "target": 34990,
+          "allergy": null
+        },
+        {
+          "target": 34943,
+          "allergy": null
+        },
+        {
+          "target": 34958,
+          "allergy": null
+        },
+        {
+          "target": 34946,
+          "allergy": null
+        },
+        {
+          "target": 34984,
+          "allergy": null
+        },
+        {
+          "target": 34880,
+          "allergy": null
+        },
+        {
+          "target": 34981,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 8,
+      "members": [
+        {
+          "target": 1000000056,
+          "allergy": null
+        },
+        {
+          "target": 34900,
+          "allergy": null
+        },
+        {
+          "target": 1000000045,
+          "allergy": null
+        },
+        {
+          "target": 1000000132,
+          "allergy": null
+        },
+        {
+          "target": 1000000126,
+          "allergy": null
+        },
+        {
+          "target": 1000000128,
+          "allergy": null
+        },
+        {
+          "target": 1000000118,
+          "allergy": null
+        },
+        {
+          "target": 1000000131,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 8,
+      "members": [
+        {
+          "target": 34664,
+          "allergy": null
+        },
+        {
+          "target": 34670,
+          "allergy": null
+        },
+        {
+          "target": 34661,
+          "allergy": null
+        },
+        {
+          "target": 34667,
+          "allergy": null
+        },
+        {
+          "target": 34609,
+          "allergy": null
+        },
+        {
+          "target": 34606,
+          "allergy": null
+        },
+        {
+          "target": 1000000198,
+          "allergy": null
+        },
+        {
+          "target": 34621,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 8,
+      "members": [
+        {
+          "target": 1000000031,
+          "allergy": null
+        },
+        {
+          "target": 1000000191,
+          "allergy": null
+        },
+        {
+          "target": 1000000152,
+          "allergy": null
+        },
+        {
+          "target": 1000000071,
+          "allergy": null
+        },
+        {
+          "target": 1000000260,
+          "allergy": null
+        },
+        {
+          "target": 1000000095,
+          "allergy": null
+        },
+        {
+          "target": 1000000148,
+          "allergy": null
+        },
+        {
+          "target": 1000000255,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 8,
+      "members": [
+        {
+          "target": 1000000032,
+          "allergy": null
+        },
+        {
+          "target": 34679,
+          "allergy": null
+        },
+        {
+          "target": 34670,
+          "allergy": null
+        },
+        {
+          "target": 1000000114,
+          "allergy": null
+        },
+        {
+          "target": 34676,
+          "allergy": null
+        },
+        {
+          "target": 1000000252,
+          "allergy": null
+        },
+        {
+          "target": 1000000111,
+          "allergy": null
+        },
+        {
+          "target": 1000000085,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 8,
+      "members": [
+        {
+          "target": 1000000105,
+          "allergy": null
+        },
+        {
+          "target": 1000000148,
+          "allergy": null
+        },
+        {
+          "target": 1000000097,
+          "allergy": null
+        },
+        {
+          "target": 51221,
+          "allergy": null
+        },
+        {
+          "target": 1000000044,
+          "allergy": null
+        },
+        {
+          "target": 1000000107,
+          "allergy": null
+        },
+        {
+          "target": 1000000236,
+          "allergy": null
+        },
+        {
+          "target": 1000000149,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 8,
+      "members": [
+        {
+          "target": 1000000220,
+          "allergy": null
+        },
+        {
+          "target": 1000000269,
+          "allergy": null
+        },
+        {
+          "target": 1000000032,
+          "allergy": null
+        },
+        {
+          "target": 1000000259,
+          "allergy": null
+        },
+        {
+          "target": 1000000181,
+          "allergy": null
+        },
+        {
+          "target": 1000000111,
+          "allergy": null
+        },
+        {
+          "target": 1000000241,
+          "allergy": null
+        },
+        {
+          "target": 1000000085,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 8,
+      "members": [
+        {
+          "target": 1000000120,
+          "allergy": null
+        },
+        {
+          "target": 1000000149,
+          "allergy": null
+        },
+        {
+          "target": 34627,
+          "allergy": null
+        },
+        {
+          "target": 1000000082,
+          "allergy": null
+        },
+        {
+          "target": 1000000236,
+          "allergy": null
+        },
+        {
+          "target": 1000000171,
+          "allergy": null
+        },
+        {
+          "target": 1000000024,
+          "allergy": null
+        },
+        {
+          "target": 1000000192,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 8,
+      "members": [
+        {
+          "target": 34775,
+          "allergy": null
+        },
+        {
+          "target": 34612,
+          "allergy": null
+        },
+        {
+          "target": 34670,
+          "allergy": null
+        },
+        {
+          "target": 34603,
+          "allergy": null
+        },
+        {
+          "target": 34621,
+          "allergy": null
+        },
+        {
+          "target": 34661,
+          "allergy": null
+        },
+        {
+          "target": 34618,
+          "allergy": null
+        },
+        {
+          "target": 34787,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 8,
+      "members": [
+        {
+          "target": 1000000161,
+          "allergy": null
+        },
+        {
+          "target": 1000000212,
+          "allergy": null
+        },
+        {
+          "target": 1000000086,
+          "allergy": null
+        },
+        {
+          "target": 1000000231,
+          "allergy": null
+        },
+        {
+          "target": 1000000100,
+          "allergy": null
+        },
+        {
+          "target": 1000000164,
+          "allergy": null
+        },
+        {
+          "target": 1000000049,
+          "allergy": null
+        },
+        {
+          "target": 1000000173,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "similar",
+      "size": 8,
+      "members": [
+        {
+          "target": 34955,
+          "allergy": null
+        },
+        {
+          "target": 34952,
+          "allergy": null
+        },
+        {
+          "target": 34943,
+          "allergy": null
+        },
+        {
+          "target": 34987,
+          "allergy": null
+        },
+        {
+          "target": 34946,
+          "allergy": null
+        },
+        {
+          "target": 34958,
+          "allergy": null
+        },
+        {
+          "target": 34978,
+          "allergy": null
+        },
+        {
+          "target": 34949,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 2,
+      "members": [
+        {
+          "target": 34474,
+          "allergy": null
+        },
+        {
+          "target": 34849,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 2,
+      "members": [
+        {
+          "target": 45618,
+          "allergy": null
+        },
+        {
+          "target": 1000000270,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 2,
+      "members": [
+        {
+          "target": 1000000247,
+          "allergy": null
+        },
+        {
+          "target": 1000000214,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 2,
+      "members": [
+        {
+          "target": 1000000045,
+          "allergy": null
+        },
+        {
+          "target": 1000000214,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 2,
+      "members": [
+        {
+          "target": 1000000029,
+          "allergy": null
+        },
+        {
+          "target": 1000000270,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 2,
+      "members": [
+        {
+          "target": 35056,
+          "allergy": null
+        },
+        {
+          "target": 1000000214,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 2,
+      "members": [
+        {
+          "target": 34999,
+          "allergy": null
+        },
+        {
+          "target": 1000000245,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 2,
+      "members": [
+        {
+          "target": 1000000046,
+          "allergy": null
+        },
+        {
+          "target": 1000000214,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 2,
+      "members": [
+        {
+          "target": 1000000193,
+          "allergy": null
+        },
+        {
+          "target": 1000000270,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 2,
+      "members": [
+        {
+          "target": 1000000066,
+          "allergy": null
+        },
+        {
+          "target": 1000000101,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 2,
+      "members": [
+        {
+          "target": 34449,
+          "allergy": null
+        },
+        {
+          "target": 34849,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 2,
+      "members": [
+        {
+          "target": 35342,
+          "allergy": null
+        },
+        {
+          "target": 34849,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 4,
+      "members": [
+        {
+          "target": 34818,
+          "allergy": null
+        },
+        {
+          "target": 1000000048,
+          "allergy": null
+        },
+        {
+          "target": 34615,
+          "allergy": null
+        },
+        {
+          "target": 1000000150,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 4,
+      "members": [
+        {
+          "target": 1000000099,
+          "allergy": null
+        },
+        {
+          "target": 1000000214,
+          "allergy": null
+        },
+        {
+          "target": 34886,
+          "allergy": null
+        },
+        {
+          "target": 34763,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 4,
+      "members": [
+        {
+          "target": 1000000093,
+          "allergy": null
+        },
+        {
+          "target": 34898,
+          "allergy": null
+        },
+        {
+          "target": 1000000219,
+          "allergy": null
+        },
+        {
+          "target": 1000000161,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 4,
+      "members": [
+        {
+          "target": 1000000191,
+          "allergy": null
+        },
+        {
+          "target": 1000000270,
+          "allergy": null
+        },
+        {
+          "target": 34766,
+          "allergy": null
+        },
+        {
+          "target": 1000000150,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 4,
+      "members": [
+        {
+          "target": 34721,
+          "allergy": null
+        },
+        {
+          "target": 1000000214,
+          "allergy": null
+        },
+        {
+          "target": 34898,
+          "allergy": null
+        },
+        {
+          "target": 34937,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 4,
+      "members": [
+        {
+          "target": 35008,
+          "allergy": null
+        },
+        {
+          "target": 34898,
+          "allergy": null
+        },
+        {
+          "target": 1000000101,
+          "allergy": null
+        },
+        {
+          "target": 1000000216,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 4,
+      "members": [
+        {
+          "target": 1000000242,
+          "allergy": null
+        },
+        {
+          "target": 34898,
+          "allergy": null
+        },
+        {
+          "target": 1000000214,
+          "allergy": null
+        },
+        {
+          "target": 41627,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 4,
+      "members": [
+        {
+          "target": 34733,
+          "allergy": null
+        },
+        {
+          "target": 1000000254,
+          "allergy": null
+        },
+        {
+          "target": 34937,
+          "allergy": null
+        },
+        {
+          "target": 34927,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 4,
+      "members": [
+        {
+          "target": 1000000142,
+          "allergy": null
+        },
+        {
+          "target": 34854,
+          "allergy": null
+        },
+        {
+          "target": 1000000219,
+          "allergy": null
+        },
+        {
+          "target": 34796,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 4,
+      "members": [
+        {
+          "target": 1000000213,
+          "allergy": null
+        },
+        {
+          "target": 1000000086,
+          "allergy": null
+        },
+        {
+          "target": 34838,
+          "allergy": null
+        },
+        {
+          "target": 34772,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 4,
+      "members": [
+        {
+          "target": 45614,
+          "allergy": null
+        },
+        {
+          "target": 1000000270,
+          "allergy": null
+        },
+        {
+          "target": 34847,
+          "allergy": null
+        },
+        {
+          "target": 1000000201,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 4,
+      "members": [
+        {
+          "target": 34748,
+          "allergy": null
+        },
+        {
+          "target": 34849,
+          "allergy": null
+        },
+        {
+          "target": 1000000214,
+          "allergy": null
+        },
+        {
+          "target": 1000000101,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 6,
+      "members": [
+        {
+          "target": 34573,
+          "allergy": null
+        },
+        {
+          "target": 35338,
+          "allergy": null
+        },
+        {
+          "target": 1000000086,
+          "allergy": null
+        },
+        {
+          "target": 34894,
+          "allergy": null
+        },
+        {
+          "target": 1000000180,
+          "allergy": null
+        },
+        {
+          "target": 1000000214,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 6,
+      "members": [
+        {
+          "target": 34892,
+          "allergy": null
+        },
+        {
+          "target": 1000000216,
+          "allergy": null
+        },
+        {
+          "target": 1000000101,
+          "allergy": null
+        },
+        {
+          "target": 34558,
+          "allergy": null
+        },
+        {
+          "target": 1000000219,
+          "allergy": null
+        },
+        {
+          "target": 34800,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 6,
+      "members": [
+        {
+          "target": 1000000016,
+          "allergy": null
+        },
+        {
+          "target": 1000000270,
+          "allergy": null
+        },
+        {
+          "target": 34849,
+          "allergy": null
+        },
+        {
+          "target": 1000000254,
+          "allergy": null
+        },
+        {
+          "target": 34594,
+          "allergy": null
+        },
+        {
+          "target": 34727,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 6,
+      "members": [
+        {
+          "target": 1000000119,
+          "allergy": null
+        },
+        {
+          "target": 34849,
+          "allergy": null
+        },
+        {
+          "target": 1000000270,
+          "allergy": null
+        },
+        {
+          "target": 34492,
+          "allergy": null
+        },
+        {
+          "target": 35011,
+          "allergy": null
+        },
+        {
+          "target": 1000000254,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 6,
+      "members": [
+        {
+          "target": 51231,
+          "allergy": null
+        },
+        {
+          "target": 1000000214,
+          "allergy": null
+        },
+        {
+          "target": 35338,
+          "allergy": null
+        },
+        {
+          "target": 34736,
+          "allergy": null
+        },
+        {
+          "target": 34495,
+          "allergy": null
+        },
+        {
+          "target": 1000000086,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 6,
+      "members": [
+        {
+          "target": 34594,
+          "allergy": null
+        },
+        {
+          "target": 1000000178,
+          "allergy": null
+        },
+        {
+          "target": 1000000211,
+          "allergy": null
+        },
+        {
+          "target": 34898,
+          "allergy": null
+        },
+        {
+          "target": 34754,
+          "allergy": null
+        },
+        {
+          "target": 34495,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 6,
+      "members": [
+        {
+          "target": 1000000180,
+          "allergy": null
+        },
+        {
+          "target": 1000000150,
+          "allergy": null
+        },
+        {
+          "target": 34806,
+          "allergy": null
+        },
+        {
+          "target": 34573,
+          "allergy": null
+        },
+        {
+          "target": 41618,
+          "allergy": null
+        },
+        {
+          "target": 34504,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 6,
+      "members": [
+        {
+          "target": 34721,
+          "allergy": null
+        },
+        {
+          "target": 1000000216,
+          "allergy": null
+        },
+        {
+          "target": 1000000151,
+          "allergy": null
+        },
+        {
+          "target": 34898,
+          "allergy": null
+        },
+        {
+          "target": 34483,
+          "allergy": null
+        },
+        {
+          "target": 1000000136,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 6,
+      "members": [
+        {
+          "target": 1000000136,
+          "allergy": null
+        },
+        {
+          "target": 34886,
+          "allergy": null
+        },
+        {
+          "target": 1000000101,
+          "allergy": null
+        },
+        {
+          "target": 1000000228,
+          "allergy": null
+        },
+        {
+          "target": 1000000216,
+          "allergy": null
+        },
+        {
+          "target": 34826,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 6,
+      "members": [
+        {
+          "target": 34906,
+          "allergy": null
+        },
+        {
+          "target": 1000000214,
+          "allergy": null
+        },
+        {
+          "target": 34806,
+          "allergy": null
+        },
+        {
+          "target": 1000000178,
+          "allergy": null
+        },
+        {
+          "target": 1000000048,
+          "allergy": null
+        },
+        {
+          "target": 1000000213,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 6,
+      "members": [
+        {
+          "target": 1000000104,
+          "allergy": null
+        },
+        {
+          "target": 1000000150,
+          "allergy": null
+        },
+        {
+          "target": 34854,
+          "allergy": null
+        },
+        {
+          "target": 34814,
+          "allergy": null
+        },
+        {
+          "target": 1000000074,
+          "allergy": null
+        },
+        {
+          "target": 34812,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 6,
+      "members": [
+        {
+          "target": 39781,
+          "allergy": null
+        },
+        {
+          "target": 34886,
+          "allergy": null
+        },
+        {
+          "target": 1000000219,
+          "allergy": null
+        },
+        {
+          "target": 1000000214,
+          "allergy": null
+        },
+        {
+          "target": 1000000100,
+          "allergy": null
+        },
+        {
+          "target": 34999,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 8,
+      "members": [
+        {
+          "target": 34670,
+          "allergy": null
+        },
+        {
+          "target": 34898,
+          "allergy": null
+        },
+        {
+          "target": 1000000270,
+          "allergy": null
+        },
+        {
+          "target": 34495,
+          "allergy": null
+        },
+        {
+          "target": 34896,
+          "allergy": null
+        },
+        {
+          "target": 1000000083,
+          "allergy": null
+        },
+        {
+          "target": 1000000219,
+          "allergy": null
+        },
+        {
+          "target": 1000000211,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 8,
+      "members": [
+        {
+          "target": 35050,
+          "allergy": null
+        },
+        {
+          "target": 34898,
+          "allergy": null
+        },
+        {
+          "target": 1000000086,
+          "allergy": null
+        },
+        {
+          "target": 34495,
+          "allergy": null
+        },
+        {
+          "target": 1000000048,
+          "allergy": null
+        },
+        {
+          "target": 1000000184,
+          "allergy": null
+        },
+        {
+          "target": 34854,
+          "allergy": null
+        },
+        {
+          "target": 1000000089,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 8,
+      "members": [
+        {
+          "target": 1000000230,
+          "allergy": null
+        },
+        {
+          "target": 1000000214,
+          "allergy": null
+        },
+        {
+          "target": 34898,
+          "allergy": null
+        },
+        {
+          "target": 34937,
+          "allergy": null
+        },
+        {
+          "target": 1000000219,
+          "allergy": null
+        },
+        {
+          "target": 1000000114,
+          "allergy": null
+        },
+        {
+          "target": 1000000173,
+          "allergy": null
+        },
+        {
+          "target": 1000000139,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 8,
+      "members": [
+        {
+          "target": 34588,
+          "allergy": null
+        },
+        {
+          "target": 1000000061,
+          "allergy": null
+        },
+        {
+          "target": 34561,
+          "allergy": null
+        },
+        {
+          "target": 1000000076,
+          "allergy": null
+        },
+        {
+          "target": 34896,
+          "allergy": null
+        },
+        {
+          "target": 1000000074,
+          "allergy": null
+        },
+        {
+          "target": 34727,
+          "allergy": null
+        },
+        {
+          "target": 1000000114,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 8,
+      "members": [
+        {
+          "target": 1000000070,
+          "allergy": null
+        },
+        {
+          "target": 1000000150,
+          "allergy": null
+        },
+        {
+          "target": 41627,
+          "allergy": null
+        },
+        {
+          "target": 1000000086,
+          "allergy": null
+        },
+        {
+          "target": 34796,
+          "allergy": null
+        },
+        {
+          "target": 34810,
+          "allergy": null
+        },
+        {
+          "target": 1000000159,
+          "allergy": null
+        },
+        {
+          "target": 1000000202,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 8,
+      "members": [
+        {
+          "target": 1000000040,
+          "allergy": null
+        },
+        {
+          "target": 1000000150,
+          "allergy": null
+        },
+        {
+          "target": 34718,
+          "allergy": null
+        },
+        {
+          "target": 1000000213,
+          "allergy": null
+        },
+        {
+          "target": 1000000048,
+          "allergy": null
+        },
+        {
+          "target": 34812,
+          "allergy": null
+        },
+        {
+          "target": 1000000216,
+          "allergy": null
+        },
+        {
+          "target": 1000000086,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 8,
+      "members": [
+        {
+          "target": 41624,
+          "allergy": null
+        },
+        {
+          "target": 34849,
+          "allergy": null
+        },
+        {
+          "target": 1000000101,
+          "allergy": null
+        },
+        {
+          "target": 1000000173,
+          "allergy": null
+        },
+        {
+          "target": 1000000219,
+          "allergy": null
+        },
+        {
+          "target": 1000000214,
+          "allergy": null
+        },
+        {
+          "target": 1000000213,
+          "allergy": null
+        },
+        {
+          "target": 1000000094,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 8,
+      "members": [
+        {
+          "target": 34504,
+          "allergy": null
+        },
+        {
+          "target": 1000000270,
+          "allergy": null
+        },
+        {
+          "target": 34996,
+          "allergy": null
+        },
+        {
+          "target": 1000000137,
+          "allergy": null
+        },
+        {
+          "target": 1000000086,
+          "allergy": null
+        },
+        {
+          "target": 1000000150,
+          "allergy": null
+        },
+        {
+          "target": 1000000173,
+          "allergy": null
+        },
+        {
+          "target": 1000000238,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 8,
+      "members": [
+        {
+          "target": 34946,
+          "allergy": null
+        },
+        {
+          "target": 34854,
+          "allergy": null
+        },
+        {
+          "target": 1000000086,
+          "allergy": null
+        },
+        {
+          "target": 34495,
+          "allergy": null
+        },
+        {
+          "target": 1000000150,
+          "allergy": null
+        },
+        {
+          "target": 1000000264,
+          "allergy": null
+        },
+        {
+          "target": 1000000074,
+          "allergy": null
+        },
+        {
+          "target": 34739,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 8,
+      "members": [
+        {
+          "target": 34468,
+          "allergy": null
+        },
+        {
+          "target": 1000000161,
+          "allergy": null
+        },
+        {
+          "target": 34898,
+          "allergy": null
+        },
+        {
+          "target": 34483,
+          "allergy": null
+        },
+        {
+          "target": 1000000101,
+          "allergy": null
+        },
+        {
+          "target": 34772,
+          "allergy": null
+        },
+        {
+          "target": 1000000219,
+          "allergy": null
+        },
+        {
+          "target": 1000000144,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 8,
+      "members": [
+        {
+          "target": 34468,
+          "allergy": null
+        },
+        {
+          "target": 1000000086,
+          "allergy": null
+        },
+        {
+          "target": 1000000214,
+          "allergy": null
+        },
+        {
+          "target": 1000000101,
+          "allergy": null
+        },
+        {
+          "target": 34555,
+          "allergy": null
+        },
+        {
+          "target": 34772,
+          "allergy": null
+        },
+        {
+          "target": 1000000184,
+          "allergy": null
+        },
+        {
+          "target": 1000000264,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "conflict",
+      "size": 8,
+      "members": [
+        {
+          "target": 34787,
+          "allergy": null
+        },
+        {
+          "target": 34849,
+          "allergy": null
+        },
+        {
+          "target": 1000000064,
+          "allergy": null
+        },
+        {
+          "target": 1000000173,
+          "allergy": null
+        },
+        {
+          "target": 34830,
+          "allergy": null
+        },
+        {
+          "target": 1000000086,
+          "allergy": null
+        },
+        {
+          "target": 34483,
+          "allergy": null
+        },
+        {
+          "target": 1000000214,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 2,
+      "members": [
+        {
+          "target": 34775,
+          "allergy": "pork"
+        },
+        {
+          "target": 1000000110,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 2,
+      "members": [
+        {
+          "target": 1000000009,
+          "allergy": "wheat"
+        },
+        {
+          "target": 1000000236,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 2,
+      "members": [
+        {
+          "target": 1000000100,
+          "allergy": "egg"
+        },
+        {
+          "target": 1000000091,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 2,
+      "members": [
+        {
+          "target": 1000000019,
+          "allergy": "wheat"
+        },
+        {
+          "target": 35056,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 2,
+      "members": [
+        {
+          "target": 1000000190,
+          "allergy": "pork"
+        },
+        {
+          "target": 1000000259,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 2,
+      "members": [
+        {
+          "target": 1000000195,
+          "allergy": "pork"
+        },
+        {
+          "target": 1000000110,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 2,
+      "members": [
+        {
+          "target": 34882,
+          "allergy": "pork"
+        },
+        {
+          "target": 34843,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 2,
+      "members": [
+        {
+          "target": 1000000012,
+          "allergy": "egg"
+        },
+        {
+          "target": 1000000232,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 2,
+      "members": [
+        {
+          "target": 1000000137,
+          "allergy": "wheat"
+        },
+        {
+          "target": 51221,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 2,
+      "members": [
+        {
+          "target": 34501,
+          "allergy": "egg"
+        },
+        {
+          "target": 1000000012,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 2,
+      "members": [
+        {
+          "target": 1000000013,
+          "allergy": "wheat"
+        },
+        {
+          "target": 1000000190,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 2,
+      "members": [
+        {
+          "target": 1000000214,
+          "allergy": "egg"
+        },
+        {
+          "target": 1000000147,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 4,
+      "members": [
+        {
+          "target": 1000000052,
+          "allergy": "egg"
+        },
+        {
+          "target": 1000000116,
+          "allergy": null
+        },
+        {
+          "target": 51219,
+          "allergy": null
+        },
+        {
+          "target": 34531,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 4,
+      "members": [
+        {
+          "target": 34900,
+          "allergy": "egg"
+        },
+        {
+          "target": 34679,
+          "allergy": null
+        },
+        {
+          "target": 1000000106,
+          "allergy": null
+        },
+        {
+          "target": 34908,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 4,
+      "members": [
+        {
+          "target": 1000000099,
+          "allergy": "egg"
+        },
+        {
+          "target": 34851,
+          "allergy": null
+        },
+        {
+          "target": 34724,
+          "allergy": null
+        },
+        {
+          "target": 1000000047,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 4,
+      "members": [
+        {
+          "target": 1000000036,
+          "allergy": "egg"
+        },
+        {
+          "target": 1000000147,
+          "allergy": null
+        },
+        {
+          "target": 1000000009,
+          "allergy": null
+        },
+        {
+          "target": 1000000220,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 4,
+      "members": [
+        {
+          "target": 34854,
+          "allergy": "pork"
+        },
+        {
+          "target": 34456,
+          "allergy": null
+        },
+        {
+          "target": 34961,
+          "allergy": null
+        },
+        {
+          "target": 1000000124,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 4,
+      "members": [
+        {
+          "target": 1000000242,
+          "allergy": "milk"
+        },
+        {
+          "target": 1000000091,
+          "allergy": null
+        },
+        {
+          "target": 34946,
+          "allergy": null
+        },
+        {
+          "target": 1000000003,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 4,
+      "members": [
+        {
+          "target": 1000000143,
+          "allergy": "egg"
+        },
+        {
+          "target": 1000000140,
+          "allergy": null
+        },
+        {
+          "target": 1000000206,
+          "allergy": null
+        },
+        {
+          "target": 34440,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 4,
+      "members": [
+        {
+          "target": 1000000145,
+          "allergy": "wheat"
+        },
+        {
+          "target": 51215,
+          "allergy": null
+        },
+        {
+          "target": 34727,
+          "allergy": null
+        },
+        {
+          "target": 1000000268,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 4,
+      "members": [
+        {
+          "target": 1000000256,
+          "allergy": "pork"
+        },
+        {
+          "target": 34781,
+          "allergy": null
+        },
+        {
+          "target": 1000000148,
+          "allergy": null
+        },
+        {
+          "target": 1000000239,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 4,
+      "members": [
+        {
+          "target": 1000000264,
+          "allergy": "wheat"
+        },
+        {
+          "target": 51229,
+          "allergy": null
+        },
+        {
+          "target": 1000000034,
+          "allergy": null
+        },
+        {
+          "target": 34949,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 4,
+      "members": [
+        {
+          "target": 1000000145,
+          "allergy": "wheat"
+        },
+        {
+          "target": 34896,
+          "allergy": null
+        },
+        {
+          "target": 1000000225,
+          "allergy": null
+        },
+        {
+          "target": 34990,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 4,
+      "members": [
+        {
+          "target": 41624,
+          "allergy": "pork"
+        },
+        {
+          "target": 1000000154,
+          "allergy": null
+        },
+        {
+          "target": 1000000078,
+          "allergy": null
+        },
+        {
+          "target": 1000000234,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 6,
+      "members": [
+        {
+          "target": 1000000068,
+          "allergy": "milk"
+        },
+        {
+          "target": 34757,
+          "allergy": null
+        },
+        {
+          "target": 34996,
+          "allergy": null
+        },
+        {
+          "target": 34896,
+          "allergy": null
+        },
+        {
+          "target": 1000000235,
+          "allergy": null
+        },
+        {
+          "target": 1000000172,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 6,
+      "members": [
+        {
+          "target": 51219,
+          "allergy": "milk"
+        },
+        {
+          "target": 34483,
+          "allergy": null
+        },
+        {
+          "target": 34927,
+          "allergy": null
+        },
+        {
+          "target": 34477,
+          "allergy": null
+        },
+        {
+          "target": 34703,
+          "allergy": null
+        },
+        {
+          "target": 1000000117,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 6,
+      "members": [
+        {
+          "target": 1000000096,
+          "allergy": "milk"
+        },
+        {
+          "target": 35014,
+          "allergy": null
+        },
+        {
+          "target": 45618,
+          "allergy": null
+        },
+        {
+          "target": 1000000241,
+          "allergy": null
+        },
+        {
+          "target": 1000000056,
+          "allergy": null
+        },
+        {
+          "target": 34794,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 6,
+      "members": [
+        {
+          "target": 1000000127,
+          "allergy": "wheat"
+        },
+        {
+          "target": 34772,
+          "allergy": null
+        },
+        {
+          "target": 34561,
+          "allergy": null
+        },
+        {
+          "target": 34543,
+          "allergy": null
+        },
+        {
+          "target": 1000000151,
+          "allergy": null
+        },
+        {
+          "target": 1000000132,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 6,
+      "members": [
+        {
+          "target": 1000000214,
+          "allergy": "pork"
+        },
+        {
+          "target": 1000000036,
+          "allergy": null
+        },
+        {
+          "target": 1000000245,
+          "allergy": null
+        },
+        {
+          "target": 34618,
+          "allergy": null
+        },
+        {
+          "target": 1000000228,
+          "allergy": null
+        },
+        {
+          "target": 1000000202,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 6,
+      "members": [
+        {
+          "target": 1000000019,
+          "allergy": "wheat"
+        },
+        {
+          "target": 1000000114,
+          "allergy": null
+        },
+        {
+          "target": 34709,
+          "allergy": null
+        },
+        {
+          "target": 1000000017,
+          "allergy": null
+        },
+        {
+          "target": 34934,
+          "allergy": null
+        },
+        {
+          "target": 34978,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 6,
+      "members": [
+        {
+          "target": 34912,
+          "allergy": "milk"
+        },
+        {
+          "target": 1000000126,
+          "allergy": null
+        },
+        {
+          "target": 1000000114,
+          "allergy": null
+        },
+        {
+          "target": 1000000082,
+          "allergy": null
+        },
+        {
+          "target": 34618,
+          "allergy": null
+        },
+        {
+          "target": 1000000232,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 6,
+      "members": [
+        {
+          "target": 34760,
+          "allergy": "pork"
+        },
+        {
+          "target": 1000000241,
+          "allergy": null
+        },
+        {
+          "target": 1000000180,
+          "allergy": null
+        },
+        {
+          "target": 1000000247,
+          "allergy": null
+        },
+        {
+          "target": 1000000190,
+          "allergy": null
+        },
+        {
+          "target": 1000000249,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 6,
+      "members": [
+        {
+          "target": 1000000006,
+          "allergy": "wheat"
+        },
+        {
+          "target": 1000000120,
+          "allergy": null
+        },
+        {
+          "target": 34492,
+          "allergy": null
+        },
+        {
+          "target": 1000000094,
+          "allergy": null
+        },
+        {
+          "target": 1000000002,
+          "allergy": null
+        },
+        {
+          "target": 1000000216,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 6,
+      "members": [
+        {
+          "target": 1000000006,
+          "allergy": "milk"
+        },
+        {
+          "target": 34984,
+          "allergy": null
+        },
+        {
+          "target": 35038,
+          "allergy": null
+        },
+        {
+          "target": 1000000216,
+          "allergy": null
+        },
+        {
+          "target": 34501,
+          "allergy": null
+        },
+        {
+          "target": 34784,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 6,
+      "members": [
+        {
+          "target": 1000000006,
+          "allergy": "wheat"
+        },
+        {
+          "target": 34751,
+          "allergy": null
+        },
+        {
+          "target": 1000000231,
+          "allergy": null
+        },
+        {
+          "target": 1000000021,
+          "allergy": null
+        },
+        {
+          "target": 1000000228,
+          "allergy": null
+        },
+        {
+          "target": 34824,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 6,
+      "members": [
+        {
+          "target": 1000000056,
+          "allergy": "wheat"
+        },
+        {
+          "target": 1000000236,
+          "allergy": null
+        },
+        {
+          "target": 1000000159,
+          "allergy": null
+        },
+        {
+          "target": 34763,
+          "allergy": null
+        },
+        {
+          "target": 1000000083,
+          "allergy": null
+        },
+        {
+          "target": 1000000167,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 8,
+      "members": [
+        {
+          "target": 1000000134,
+          "allergy": "milk"
+        },
+        {
+          "target": 34570,
+          "allergy": null
+        },
+        {
+          "target": 1000000039,
+          "allergy": null
+        },
+        {
+          "target": 34818,
+          "allergy": null
+        },
+        {
+          "target": 34431,
+          "allergy": null
+        },
+        {
+          "target": 34428,
+          "allergy": null
+        },
+        {
+          "target": 34843,
+          "allergy": null
+        },
+        {
+          "target": 1000000173,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 8,
+      "members": [
+        {
+          "target": 1000000160,
+          "allergy": "pork"
+        },
+        {
+          "target": 34718,
+          "allergy": null
+        },
+        {
+          "target": 1000000062,
+          "allergy": null
+        },
+        {
+          "target": 34851,
+          "allergy": null
+        },
+        {
+          "target": 1000000264,
+          "allergy": null
+        },
+        {
+          "target": 1000000151,
+          "allergy": null
+        },
+        {
+          "target": 34981,
+          "allergy": null
+        },
+        {
+          "target": 1000000044,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 8,
+      "members": [
+        {
+          "target": 1000000135,
+          "allergy": "milk"
+        },
+        {
+          "target": 34712,
+          "allergy": null
+        },
+        {
+          "target": 1000000228,
+          "allergy": null
+        },
+        {
+          "target": 1000000250,
+          "allergy": null
+        },
+        {
+          "target": 1000000186,
+          "allergy": null
+        },
+        {
+          "target": 1000000194,
+          "allergy": null
+        },
+        {
+          "target": 1000000106,
+          "allergy": null
+        },
+        {
+          "target": 34796,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 8,
+      "members": [
+        {
+          "target": 34798,
+          "allergy": "egg"
+        },
+        {
+          "target": 34712,
+          "allergy": null
+        },
+        {
+          "target": 1000000208,
+          "allergy": null
+        },
+        {
+          "target": 34700,
+          "allergy": null
+        },
+        {
+          "target": 34639,
+          "allergy": null
+        },
+        {
+          "target": 35017,
+          "allergy": null
+        },
+        {
+          "target": 34984,
+          "allergy": null
+        },
+        {
+          "target": 1000000115,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 8,
+      "members": [
+        {
+          "target": 34449,
+          "allergy": "milk"
+        },
+        {
+          "target": 1000000110,
+          "allergy": null
+        },
+        {
+          "target": 1000000023,
+          "allergy": null
+        },
+        {
+          "target": 35032,
+          "allergy": null
+        },
+        {
+          "target": 1000000001,
+          "allergy": null
+        },
+        {
+          "target": 34958,
+          "allergy": null
+        },
+        {
+          "target": 1000000220,
+          "allergy": null
+        },
+        {
+          "target": 1000000159,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 8,
+      "members": [
+        {
+          "target": 1000000022,
+          "allergy": "pork"
+        },
+        {
+          "target": 35062,
+          "allergy": null
+        },
+        {
+          "target": 1000000255,
+          "allergy": null
+        },
+        {
+          "target": 1000000190,
+          "allergy": null
+        },
+        {
+          "target": 34949,
+          "allergy": null
+        },
+        {
+          "target": 1000000006,
+          "allergy": null
+        },
+        {
+          "target": 1000000216,
+          "allergy": null
+        },
+        {
+          "target": 1000000093,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 8,
+      "members": [
+        {
+          "target": 1000000188,
+          "allergy": "wheat"
+        },
+        {
+          "target": 1000000209,
+          "allergy": null
+        },
+        {
+          "target": 34880,
+          "allergy": null
+        },
+        {
+          "target": 34621,
+          "allergy": null
+        },
+        {
+          "target": 34830,
+          "allergy": null
+        },
+        {
+          "target": 1000000265,
+          "allergy": null
+        },
+        {
+          "target": 34876,
+          "allergy": null
+        },
+        {
+          "target": 1000000251,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 8,
+      "members": [
+        {
+          "target": 34501,
+          "allergy": "pork"
+        },
+        {
+          "target": 1000000055,
+          "allergy": null
+        },
+        {
+          "target": 1000000266,
+          "allergy": null
+        },
+        {
+          "target": 34609,
+          "allergy": null
+        },
+        {
+          "target": 1000000059,
+          "allergy": null
+        },
+        {
+          "target": 34510,
+          "allergy": null
+        },
+        {
+          "target": 1000000209,
+          "allergy": null
+        },
+        {
+          "target": 34609,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 8,
+      "members": [
+        {
+          "target": 1000000044,
+          "allergy": "egg"
+        },
+        {
+          "target": 51220,
+          "allergy": null
+        },
+        {
+          "target": 34916,
+          "allergy": null
+        },
+        {
+          "target": 34908,
+          "allergy": null
+        },
+        {
+          "target": 1000000224,
+          "allergy": null
+        },
+        {
+          "target": 1000000221,
+          "allergy": null
+        },
+        {
+          "target": 51222,
+          "allergy": null
+        },
+        {
+          "target": 34742,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 8,
+      "members": [
+        {
+          "target": 1000000149,
+          "allergy": "wheat"
+        },
+        {
+          "target": 35056,
+          "allergy": null
+        },
+        {
+          "target": 35035,
+          "allergy": null
+        },
+        {
+          "target": 1000000062,
+          "allergy": null
+        },
+        {
+          "target": 1000000187,
+          "allergy": null
+        },
+        {
+          "target": 34721,
+          "allergy": null
+        },
+        {
+          "target": 34898,
+          "allergy": null
+        },
+        {
+          "target": 1000000221,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 8,
+      "members": [
+        {
+          "target": 35017,
+          "allergy": "pork"
+        },
+        {
+          "target": 34990,
+          "allergy": null
+        },
+        {
+          "target": 34978,
+          "allergy": null
+        },
+        {
+          "target": 1000000206,
+          "allergy": null
+        },
+        {
+          "target": 1000000147,
+          "allergy": null
+        },
+        {
+          "target": 34748,
+          "allergy": null
+        },
+        {
+          "target": 34812,
+          "allergy": null
+        },
+        {
+          "target": 1000000069,
+          "allergy": null
+        }
+      ]
+    },
+    {
+      "situation": "restricted",
+      "size": 8,
+      "members": [
+        {
+          "target": 34916,
+          "allergy": "egg"
+        },
+        {
+          "target": 34757,
+          "allergy": null
+        },
+        {
+          "target": 1000000162,
+          "allergy": null
+        },
+        {
+          "target": 34946,
+          "allergy": null
+        },
+        {
+          "target": 34462,
+          "allergy": null
+        },
+        {
+          "target": 1000000054,
+          "allergy": null
+        },
+        {
+          "target": 1000000102,
+          "allergy": null
+        },
+        {
+          "target": 1000000255,
+          "allergy": null
+        }
+      ]
+    }
+  ]
+}

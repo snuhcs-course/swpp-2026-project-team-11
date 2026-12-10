@@ -22,7 +22,7 @@ from question_engines.benchmark import (SITUATIONS, STUDY_ENGINES, cost, harness
                                         simulator, stats)
 from recommend.management.commands import play_engine_session
 
-from .helpers import CANDIDATES, MENU, OTHERS, FakeEngineLLM, FakeUserLLM, ScriptedUser
+from .helpers import CANDIDATES, MENU, OTHERS, FakeEngineLLM, FakeUserLLM, ScriptedUser, features
 
 MENU_ID = "2026-10-13/LU"
 COUNTS = {"in_menu": 3, "multiple": 3, "not_in_menu": 3, "close_alternative": 3}
@@ -132,7 +132,7 @@ class CertaintyTests(SimpleTestCase):
 
     def test_blurred_answers_are_vague_or_turned_around(self):
         answers = Counter(simulator.blur("probably_yes", "low", "s", i, 0) for i in range(4000))
-        self.assertEqual(set(answers) - {"probably_yes"}, {"unknown", "any", "probably_no"})
+        self.assertEqual(set(answers) - {"probably_yes"}, {"any", "probably_no"})  # the app has no "Not sure"
 
 
 class SimulatorTests(SimpleTestCase):
@@ -218,7 +218,10 @@ class PlayTests(SimpleTestCase):
             if factory.engine == "decision_tree":
                 state = record["trace"][0]["state"]
                 self.assertEqual(len(state["top"]), 5)
-                self.assertEqual(set(state["planning"]), {"reason", "best_question_id", "best_question_gain"})
+                self.assertEqual(set(state["planning"]),
+                                 {"reason", "best_question_id", "best_question_gain", "lookahead_used"})
+                self.assertIn(state["rank"], range(1, len(CANDIDATES) + 1))  # where 짬뽕 stands
+                self.assertEqual(record["trace"][0]["question_id"][:2], "q:")
                 self.assertIsNone(record["llm_calls"])
             else:
                 self.assertIsNone(record["trace"][0]["state"])
@@ -233,6 +236,16 @@ class PlayTests(SimpleTestCase):
         self.assertIn("0", record["anytime"])  # restored from a snapshot
         self.assertIsNone(record["llm"])
         self.assertEqual(factory.build().language, "ko")
+
+    def test_an_rl_replay_of_a_scenario_and_repeat_takes_the_same_path(self):
+        factory, item = harness.EngineFactory("rl", MENU), scenario("in_menu", "짬뽕")
+        path = lambda record: [step.get("question_id") or step.get("proposal") for step in record["trace"]]
+        plays = [harness.play(factory, item, ScriptedUser(answer="any", accept=False), repeat)
+                 for repeat in (0, 0, 1)]
+        self.assertEqual(path(plays[0]), path(plays[1]))
+        self.assertEqual(plays[0]["seed"], harness.session_seed(item["id"], 0))
+        self.assertNotEqual(plays[0]["seed"], plays[2]["seed"])
+        self.assertIsNone(harness.play(harness.EngineFactory("decision_tree", MENU), item, ScriptedUser())["seed"])
 
     def test_the_decision_tree_uses_the_servers_policy(self):
         with self.settings(RECOMMEND_DT_POLICY="greedy"):
@@ -523,7 +536,7 @@ class ReportPieceTests(SimpleTestCase):
                         "interactions": 3, "similarity": 0.9, "engine_ms": 900.0},
                 base | {"engine": "llm", "success": False, "first_guess_accepted": False, "questions": 4,
                         "interactions": 5, "similarity": 0.8, "engine_ms": 800.0}]
-        table = {row[1]: row for row in report.paired(rows, "in_menu")}
+        table = {row[1]: row for row in report.paired(rows, "in_menu", ("decision_tree", "llm"))}
         self.assertEqual(table["success"][2:6], [1, "0.000", "0.500", "0.500"])
         self.assertEqual(table["questions"][5], "-1.000")
 
@@ -532,7 +545,7 @@ class ReportPieceTests(SimpleTestCase):
         rows = [{"scenario": f"s{i}", "situation": "in_menu", "engine": engine, "success": engine == "llm" or i < 2,
                  "questions": 4 + i if engine == "llm" else 2}
                 for i in range(8) for engine in ("decision_tree", "llm")]
-        table = {row[1]: row for row in report.paired(rows, "in_menu")}
+        table = {row[1]: row for row in report.paired(rows, "in_menu", ("decision_tree", "llm"))}
         self.assertEqual(table["success"][7], "-")  # 0/1 means are all tied: no Wilcoxon
         self.assertNotEqual(table["success"][8], "-")
         self.assertNotEqual(table["questions"][7], "-")
@@ -578,9 +591,12 @@ class CommandTests(TestCase):
                                        feature_version=FEATURE_VERSION)
             MenuItem.objects.create(date=datetime.date(2026, 10, 13), meal="LU", restaurant=hall, raw_name=c["name"],
                                     food=food, price=5000)
-        for other in OTHERS:
-            Food.objects.create(name=other["name"], is_food=True, food_group=other["food_group"],
-                                features=other["features"], feature_version=FEATURE_VERSION)
+        for other in OTHERS:  # served the day before: the not-served targets
+            food = Food.objects.create(name=other["name"], is_food=True, food_group=other["food_group"],
+                                       features=other["features"], feature_std=features(),
+                                       feature_version=FEATURE_VERSION)
+            MenuItem.objects.create(date=datetime.date(2026, 10, 12), meal="LU", restaurant=hall,
+                                    raw_name=other["name"], food=food, price=5000)
         environment = mock.patch.dict(os.environ, SIMULATOR_KEY)
         environment.start()
         self.addCleanup(environment.stop)
@@ -636,14 +652,15 @@ class CommandTests(TestCase):
         self.build()
         user = FakeUserLLM()
         self.fakes(user_llm=user)
-        self.assertIn("decision_tree 12 / llm 12", self.collect("--dry-run"))  # 3 repeats each
+        self.assertIn("decision_tree 12 / rl 12", self.collect("--dry-run"))  # 3 repeats each, the default engines
+        self.assertIn("decision_tree 12 / llm 12", self.collect("--dry-run", "--engines", "decision_tree,llm"))
         self.assertEqual(user.calls, [])
         self.assertFalse(self.sessions.exists())
 
     def test_collect_stores_every_session_and_continues(self):
         self.build()
         self.fakes()
-        self.collect("--repeats", "2", "--situations", "in_menu,multiple")
+        self.collect("--repeats", "2", "--situations", "in_menu,multiple", "--engines", "decision_tree,llm")
         rows = self.lines(self.sessions)
         self.assertEqual(Counter(r["engine"] for r in rows), {"decision_tree": 4, "llm": 4})
         self.assertEqual({r["repeat"] for r in rows}, {0, 1})
@@ -653,7 +670,8 @@ class CommandTests(TestCase):
         self.assertEqual(set(rows[0]["simulator"]), {"calls", "input_tokens", "output_tokens"})
         self.assertEqual(sum(r["simulator"]["calls"] for r in rows),
                          sum(r["simulator"]["input_tokens"] for r in rows) // 300)
-        self.assertIn("decision_tree 2 / llm 2", self.collect("--repeats", "3", "--situations", "in_menu,multiple"))
+        self.assertIn("decision_tree 2 / llm 2", self.collect("--repeats", "3", "--situations", "in_menu,multiple",
+                                                              "--engines", "decision_tree,llm"))
         self.assertEqual(len(self.lines(self.sessions)), 12)
         self.assertTrue(self.sessions.with_suffix(".simcache.jsonl").exists())
 
@@ -684,11 +702,12 @@ class CommandTests(TestCase):
         self.collect("--repeats", "2")
         folder = self.folder / "report"
         call_command("benchmark_engines", "--scenarios", str(self.scenarios), "--sessions", str(self.sessions),
-                     "--output-dir", str(folder), stdout=io.StringIO())
+                     "--repeats", "2", "--output-dir", str(folder), stdout=io.StringIO())
         text = (folder / "report.md").read_text(encoding="utf-8")
-        for heading in ("## 1. Main metrics", "## 2. Baselines", "## 3. Situations", "## 4. Paired tests",
-                        "## 5. Latency and cost", "## 6. Stability", "## 7. Recommend now", "## 8. Similarity",
-                        "## 9. User study\n\nSkipped"):
+        for heading in ("# Question engine benchmark: decision_tree vs rl", "## 0. Criteria", "## 1. Main metrics",
+                        "## 2. Baselines", "## 3. Situations", "## 4. Paired tests", "## 5. Latency and cost",
+                        "## 6. Stability", "## 7. Recommend now", "## 8. Similarity", "## 9. User study\n\nSkipped",
+                        "## 10. Decisions"):
             self.assertIn(heading, text)
         self.assertIn("(`1_main_metrics/main.csv`)", text)
         self.assertIn("| situation | engine | sessions | questions / session | questions to accept | first pick | "
@@ -706,7 +725,15 @@ class CommandTests(TestCase):
                           "4_questions_latency_cost.png", "5_first_pick_by_certainty.png"])
         summary = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
         self.assertEqual(set(summary["1_main_metrics"]), set(COUNTS))
-        self.assertEqual(set(summary["1_main_metrics"]["in_menu"]), {"decision_tree", "llm"})
+        self.assertEqual(set(summary["1_main_metrics"]["in_menu"]), {"decision_tree", "rl"})
+        self.assertTrue(summary["0_criteria"]["valid"])
+        self.assertIn(summary["0_criteria"]["default_engine"], ("rl", "decision_tree"))
+        self.assertEqual(set(summary["0_criteria"]["verdicts"]), set(COUNTS))
+        self.assertIn("rl - decision_tree per scenario", text)
+        for name in ("trajectory", "calibration", "questions", "failures", "agreement"):
+            self.assertTrue((folder / "10_decisions" / f"{name}.csv").exists())
+        self.assertTrue((folder / "10_decisions" / "examples.md").read_text(encoding="utf-8").startswith(
+            "# Example decisions"))
         self.assertEqual(summary["5_latency_and_cost"]["in_menu"]["decision_tree"]["cost_usd"], 0.0)
 
     def play(self, human, tester="lee", pick="4", certainty="1", fail_at=None, failure=RuntimeError):
@@ -851,6 +878,16 @@ class CommandTests(TestCase):
         self.assertEqual(judge(close, 1), (False, "rule_only", 0))
         self.assertEqual(judge(scenario("in_menu", "짬뽕"), 5), (False, "person", 1))
 
+    def test_scenarios_keep_the_areas_and_take_not_served_menus_from_the_week_before(self):
+        hall = Restaurant.objects.get(code="hall")
+        food = Food.objects.create(name="오래된카레", is_food=True, food_group="카레", features=features(rice=1.0),
+                                   feature_std=features(), feature_version=FEATURE_VERSION)
+        MenuItem.objects.create(date=datetime.date(2026, 10, 5), meal="LU", restaurant=hall, raw_name="오래된카레",
+                                food=food, price=5000)  # eight days before
+        data = self.build("not_in_menu:6")
+        self.assertEqual(data["menus"][MENU_ID]["areas"], ["campus"])
+        self.assertEqual({s["targets"][0]["name"] for s in data["scenarios"]}, {"마라탕", "치즈볶음밥"})
+
     def test_not_served_targets_have_current_features(self):
         Food.objects.filter(name="마라탕").update(feature_version="v1")
         data = self.build("not_in_menu:1")
@@ -859,7 +896,8 @@ class CommandTests(TestCase):
     def test_pipeline_keeps_scenarios_sessions_and_sections_in_one_folder(self):
         results = self.folder / "results"
         args = ["run_engine_benchmark", "--name", "trial", "--date", "2026-10-13", "--counts",
-                "in_menu:1,close_alternative:1", "--repeats", "1", "--results-dir", str(results)]
+                "in_menu:1,close_alternative:1", "--repeats", "1", "--results-dir", str(results),
+                "--engines", "decision_tree,llm"]
         engine = FakeEngineLLM()
         self.fakes(engine_llm=engine)
         out = io.StringIO()
@@ -871,11 +909,13 @@ class CommandTests(TestCase):
         config = json.loads((folder / "config.json").read_text(encoding="utf-8"))
         self.assertEqual(config["counts"], {"in_menu": 1, "close_alternative": 1})
         limited = ["run_engine_benchmark", "--name", "limited", "--date", "2026-10-13", "--counts", "in_menu:2",
-                   "--limit", "1", "--repeats", "1", "--results-dir", str(results)]
+                   "--limit", "1", "--repeats", "1", "--results-dir", str(results), "--engines", "decision_tree,llm"]
         call_command(*limited, stdout=io.StringIO())
         self.assertEqual(json.loads((results / "limited" / "config.json").read_text(encoding="utf-8"))["counts"],
                          {"in_menu": 1})  # played, not built
         collection = config["collection"]
+        self.assertEqual(collection["engines"], ["decision_tree", "llm"])
+        self.assertEqual(collection["rl_policy"]["version"], "personal.53.3")
         self.assertEqual(collection["simulator_model"], "google:gemini-3.5-flash")
         self.assertEqual((collection["simulator_prompt_id"], collection["simulator_prompts"]["system"]),
                          (simulator.PROMPT_ID, simulator.SYSTEM_PROMPT))
