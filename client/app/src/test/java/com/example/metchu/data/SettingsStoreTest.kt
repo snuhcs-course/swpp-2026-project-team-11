@@ -2,7 +2,6 @@ package com.example.metchu.data
 
 import com.example.metchu.data.model.Engine
 import com.example.metchu.data.repository.Setup
-import com.example.metchu.data.repository.engineAvailable
 import com.example.metchu.data.repository.setupStep
 import com.example.metchu.data.repository.storedSetup
 import com.example.metchu.data.repository.Area
@@ -13,24 +12,20 @@ import com.example.metchu.data.repository.storedAreas
 import com.example.metchu.data.repository.storedPrices
 import com.example.metchu.data.repository.usableEngine
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsStoreTest {
     @Test
-    fun rlIsTheDefaultAndReplacesAStoredLlmChoice() {
-        assertEquals(Engine.RL, usableEngine(null))
-        assertEquals(Engine.RL, usableEngine(Engine.LLM))
-        assertEquals(Engine.RL, usableEngine(Engine.RL))
-        assertEquals(Engine.DECISION_TREE, usableEngine(Engine.DECISION_TREE))
+    fun theDecisionTreeIsTheDefaultForMissingOrUnsupportedChoices() {
+        assertEquals(Engine.DECISION_TREE, usableEngine(null))
+        assertEquals(Engine.DECISION_TREE, usableEngine(Engine.LLM))
+        assertEquals(Engine.DECISION_TREE, usableEngine("old_engine"))
     }
 
     @Test
-    fun onlyTheEnginesTheAppRunsCanBePicked() {
-        assertTrue(engineAvailable(Engine.DECISION_TREE))
-        assertTrue(engineAvailable(Engine.RL))
-        assertFalse(engineAvailable(Engine.LLM))
+    fun bothSupportedChoicesArePreserved() {
+        assertEquals(Engine.DECISION_TREE, usableEngine(Engine.DECISION_TREE))
+        assertEquals(Engine.RL, usableEngine(Engine.RL))
     }
 
     @Test
