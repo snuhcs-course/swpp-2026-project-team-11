@@ -97,6 +97,7 @@ import com.example.metchu.ui.result.ResultScreen
 import com.example.metchu.ui.settings.AllergySettingsScreen
 import com.example.metchu.ui.settings.DeveloperScreen
 import com.example.metchu.ui.settings.LanguageSettingsScreen
+import com.example.metchu.ui.settings.RecommendationSettingsScreen
 import com.example.metchu.ui.settings.SettingsPage
 import com.example.metchu.ui.settings.SettingsScreen
 import com.example.metchu.ui.setup.AllergyPickScreen
@@ -659,6 +660,7 @@ private fun Settings(
             SettingsPage.MAIN -> SettingsScreen(
                 account = account,
                 allergies = allergies,
+                engine = engine,
                 onAccount = { open(if (account == null) SettingsPage.LOGIN else SettingsPage.ACCOUNT) },
                 onPage = open,
                 onBack = back
@@ -702,10 +704,9 @@ private fun Settings(
                 )
             }
             SettingsPage.ALLERGIES -> AllergySettingsScreen(allergies, onAllergies, back)
+            SettingsPage.RECOMMENDATION -> RecommendationSettingsScreen(engine, onEngine, back)
             SettingsPage.LANGUAGE -> LanguageSettingsScreen(back)
             SettingsPage.DEVELOPER -> DeveloperScreen(
-                engine = engine,
-                onEngine = onEngine,
                 signedIn = account != null,
                 cleared = cleared,
                 onClear = accounts::clear,

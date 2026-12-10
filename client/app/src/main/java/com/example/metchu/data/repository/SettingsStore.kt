@@ -81,11 +81,7 @@ fun setupStep(to: Setup, from: Setup, locationAllowed: Boolean): Setup = when {
     else -> Setup.MY_LOCATION.previous
 }
 
-/** RL unless the decision tree was picked: the LLM engine is switched off, so a stored choice of it falls back too. */
-fun usableEngine(stored: String?): String = if (stored == Engine.DECISION_TREE) stored else Engine.RL
-
-/** Whether [engine] can be picked now. */
-fun engineAvailable(engine: String): Boolean = usableEngine(engine) == engine
+fun usableEngine(stored: String?): String = if (stored == Engine.RL) Engine.RL else Engine.DECISION_TREE
 
 /** The filter's and settings' choices and the first launch's progress, kept on this device between launches. */
 class SettingsStore(context: Context) {

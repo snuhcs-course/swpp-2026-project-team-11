@@ -78,10 +78,11 @@
 
     <string name="settings_allergies">알러지</string>
     <string name="allergies_disclaimer">알러지 정보는 메뉴 이름을 보고 AI가 추정했어요.\n정확한 식재료 정보는 식당에서 한 번 더 확인해 주세요.</string>
-    <string name="engine_decision_tree">결정 트리 엔진</string>
-    <string name="engine_rl">강화학습 (RL) 엔진</string>
-    <string name="engine_llm">LLM 엔진</string>
-    <string name="engine_unavailable">지금은 사용할 수 없어요</string>
+    <string name="settings_recommendation">추천 방식</string>
+    <string name="recommendation_default">기본 추천</string>
+    <string name="recommendation_default_detail">취향을 조금 더 물어보고 추천해요.</string>
+    <string name="recommendation_quick">빠른 추천</string>
+    <string name="recommendation_quick_detail">질문을 줄이고 음식 후보를 먼저 보여줘요.</string>
     <string name="allergies_none">없음</string>
     <string name="settings_location">위치 권한</string>
     <string name="settings_location_on">허용됨</string>
