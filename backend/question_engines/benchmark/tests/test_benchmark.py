@@ -237,6 +237,16 @@ class PlayTests(SimpleTestCase):
         self.assertIsNone(record["llm"])
         self.assertEqual(factory.build().language, "ko")
 
+    def test_an_rl_replay_of_a_scenario_and_repeat_takes_the_same_path(self):
+        factory, item = harness.EngineFactory("rl", MENU), scenario("in_menu", "짬뽕")
+        path = lambda record: [step.get("question_id") or step.get("proposal") for step in record["trace"]]
+        plays = [harness.play(factory, item, ScriptedUser(answer="any", accept=False), repeat)
+                 for repeat in (0, 0, 1)]
+        self.assertEqual(path(plays[0]), path(plays[1]))
+        self.assertEqual(plays[0]["seed"], harness.session_seed(item["id"], 0))
+        self.assertNotEqual(plays[0]["seed"], plays[2]["seed"])
+        self.assertIsNone(harness.play(harness.EngineFactory("decision_tree", MENU), item, ScriptedUser())["seed"])
+
     def test_the_decision_tree_uses_the_servers_policy(self):
         with self.settings(RECOMMEND_DT_POLICY="greedy"):
             engine = harness.EngineFactory("decision_tree", MENU).build()
@@ -692,7 +702,7 @@ class CommandTests(TestCase):
         self.collect("--repeats", "2")
         folder = self.folder / "report"
         call_command("benchmark_engines", "--scenarios", str(self.scenarios), "--sessions", str(self.sessions),
-                     "--output-dir", str(folder), stdout=io.StringIO())
+                     "--repeats", "2", "--output-dir", str(folder), stdout=io.StringIO())
         text = (folder / "report.md").read_text(encoding="utf-8")
         for heading in ("# Question engine benchmark: decision_tree vs rl", "## 0. Criteria", "## 1. Main metrics",
                         "## 2. Baselines", "## 3. Situations", "## 4. Paired tests", "## 5. Latency and cost",

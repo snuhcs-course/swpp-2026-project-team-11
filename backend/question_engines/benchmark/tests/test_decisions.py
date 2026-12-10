@@ -83,7 +83,7 @@ class CauseTests(SimpleTestCase):
         self.assertEqual(self.cause(question("rice", "no", 9), proposal(1, 9, forced=True), closeness=.99), "cap")
         self.assertEqual(self.cause(question("rice", "no", 9),
                                     proposal(1, 9, planning={"reason": "explicit_question_limit"})), "cap")
-        self.assertEqual(self.cause(question("rice", "no", 2), proposal(1, 2), closeness=.96), "twin")
+        self.assertEqual(self.cause(question("rice", "no", 2), proposal(1, 2), closeness=.96), "high_mean_similarity")
         self.assertEqual(self.cause(question("rice", "no", 2), proposal(1, 5)), "early_stop")
         self.assertEqual(self.cause(question("spicy", "no", 9), proposal(1, 6)), "wrong_belief_conflict")
         self.assertEqual(self.cause(question("rice", "no", 9), proposal(1, 6)), "wrong_belief_inference")
@@ -142,12 +142,14 @@ def session(situation, engine, scenario, accepted, exact=True, success=True, to_
 
 
 class CriteriaTests(SimpleTestCase):
-    def criteria(self, sessions, records=None):
-        records = records or [{"situation": s["situation"], "engine": s["engine"], "engine_ms": 10.0,
-                               "step_ms": [10.0], "outcome": "accepted"} for s in sessions]
+    def criteria(self, sessions, records=None, expected=None):
+        records = records or [{"scenario": s["scenario"], "situation": s["situation"], "engine": s["engine"],
+                               "repeat": 0, "engine_ms": 10.0, "step_ms": [10.0], "outcome": "accepted"}
+                              for s in sessions]
+        expected = expected or {(r["scenario"], r["engine"], r["repeat"]) for r in records}
         baselines = report.baseline_rows(sessions)[1]
         paired = report.section_paired(sessions).get("summary", {}).get("rows", [])
-        return report.section_criteria(sessions, records, baselines, paired)
+        return report.section_criteria(sessions, records, baselines, paired, expected)
 
     def test_every_criterion_must_pass_in_a_judged_situation(self):
         sessions = [session("in_menu", engine, f"s{i}", accepted=engine == "rl" or i < 5)
@@ -158,8 +160,9 @@ class CriteriaTests(SimpleTestCase):
         self.assertEqual(result["summary"]["default_engine"], "rl")
         rl = next(row for row in result["tables"][0][3] if row[1] == "rl")
         self.assertEqual(rl[-1], "pass")
-        slow = self.criteria(sessions, [{"situation": "in_menu", "engine": e, "engine_ms": 1.0, "step_ms": [2000.0],
-                                         "outcome": "accepted"} for e in ("decision_tree", "rl")])
+        slow = self.criteria(sessions, [{"scenario": s["scenario"], "situation": "in_menu", "engine": s["engine"],
+                                         "repeat": 0, "engine_ms": 1.0, "step_ms": [2000.0], "outcome": "accepted"}
+                                        for s in sessions])
         self.assertFalse(slow["summary"]["verdicts"]["in_menu"]["rl"])  # P5
 
     def test_more_questions_or_fewer_successes_fail(self):
@@ -179,13 +182,28 @@ class CriteriaTests(SimpleTestCase):
         self.assertEqual(result["summary"]["default_engine"], "decision_tree")
         self.assertIn("below decision_tree's (95% interval of the difference below 0) in 2 of 3", result["lines"][3])
 
-    def test_a_run_with_an_engine_error_or_a_missing_session_is_not_valid(self):
-        sessions = [session("in_menu", engine, "s0", True) for engine in ("decision_tree", "rl")]
-        failed = [{"situation": "in_menu", "engine": "rl", "outcome": "error", "error_source": "engine",
-                   "engine_ms": 1.0, "step_ms": [1.0]}]
-        self.assertFalse(report.section_criteria(sessions, failed, [], [])["summary"]["valid"])
-        self.assertIn("NOT valid", report.section_criteria(sessions[:1] + [session("in_menu", "rl", "s1", True)],
-                                                           failed[:0], [], [])["lines"][2])
+    def test_a_partial_run_gets_no_verdict_or_default_engine(self):
+        sessions = [session("in_menu", engine, f"s{i}", accepted=engine == "rl")
+                    for i in range(20) for engine in ("decision_tree", "rl")]
+        planned = {(f"s{i}", engine, r) for i in range(200) for engine in ("decision_tree", "rl") for r in range(3)}
+        result = self.criteria(sessions, expected=planned)
+        self.assertEqual(result["summary"], {"valid": False})
+        self.assertIn("40 of 1200, 0 extra (NOT MET)", result["lines"][2])
+        self.assertFalse(any("Default engine" in line for line in result["lines"]))
+        self.assertEqual({row[-1] for row in result["tables"][0][3]}, {"not judged"})
+        self.assertFalse(any("pass" in str(cell) or "FAIL" in str(cell) for row in result["tables"][0][3]
+                             for cell in row))
+
+    def test_a_repeated_session_or_an_engine_error_is_not_valid(self):
+        sessions = [session("in_menu", engine, f"s{i}", True) for i in range(5) for engine in ("decision_tree", "rl")]
+        records = [{"scenario": s["scenario"], "situation": "in_menu", "engine": s["engine"], "repeat": 0,
+                    "engine_ms": 1.0, "step_ms": [1.0], "outcome": "accepted"} for s in sessions]
+        expected = {(r["scenario"], r["engine"], 0) for r in records}
+        self.assertTrue(self.criteria(sessions, records, expected)["summary"]["valid"])
+        repeated = self.criteria(sessions, records + records[:1], expected)
+        self.assertIn("10 of 10, 1 extra (NOT MET)", repeated["lines"][2])
+        failed = records[:-1] + [records[-1] | {"outcome": "error", "error_source": "engine"}]
+        self.assertEqual(self.criteria(sessions, failed, expected)["summary"], {"valid": False})
 
 
 class FeatureTests(SimpleTestCase):
