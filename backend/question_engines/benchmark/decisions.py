@@ -22,13 +22,14 @@ from collections import Counter, defaultdict
 import numpy as np
 
 SERVED = ("in_menu", "multiple", "close_alternative")
-TWIN = 0.95  # a proposal this similar to the wanted menu cannot be told apart by any question
+SIMILAR = 0.95  # mean feature similarity; a single feature can still tell the menus apart
 TOP = 5
 HIGH, LOW = 0.7, 0.3  # an extracted feature this high (low) makes yes (no) the expected answer
 YES, NO = {"yes", "probably_yes"}, {"no", "probably_no"}
 CAUSES = {
     "cap": "the engine had to propose: the question limit, or RL's 20 answers and verdicts",
-    "twin": f"the proposal is at least {TWIN} similar to a wanted menu: no question tells them apart",
+    "high_mean_similarity": f"the proposal's features are at least {SIMILAR} similar to a wanted menu's on "
+                            "average: close overall, though a single feature can still differ",
     "early_stop": f"a wanted menu was ranked 2-{TOP} when the engine proposed: it stopped asking too early",
     "wrong_belief_conflict": f"no wanted menu in the top {TOP}, and a raw answer contradicts the wanted menus' "
                              "extracted features: the simulated user and the features disagree",
@@ -74,8 +75,8 @@ def cause(record, scenario, closeness) -> dict | None:
     planning = state.get("planning") or {}
     if state.get("forced") or planning.get("reason") == "explicit_question_limit":
         name = "cap"
-    elif (closeness(step["proposal"]) or 0) >= TWIN:
-        name = "twin"
+    elif (closeness(step["proposal"]) or 0) >= SIMILAR:
+        name = "high_mean_similarity"
     elif state.get("rank") is not None and state["rank"] <= TOP:
         name = "early_stop"
     elif any(contradicts(s.get("raw") or s["answer"], s.get("question_id", "").removeprefix("q:"),
