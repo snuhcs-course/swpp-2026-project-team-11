@@ -164,6 +164,55 @@ Taking the best menu of a restaurant also favors restaurants with many menus, wh
 
 ## Results
 
+### v3 data: 2026-12-08 lunch, every area
+
+The setup:
+- Criteria 1–5 are unchanged from Iteration 4.
+- The cases were frozen before any run (`group-v3-2026-12-08/cases.json`, seed 20261210,
+  committed in `9542fd2` with the plan,
+  [PLAN.md](../../../engine_benchmark_results/v3-2026-12-08/PLAN.md)).
+- The menus are those a room with all three areas gets: 513 menus at 605 restaurants. There
+  are 12 groups per situation and size, so 48 groups per situation.
+- The LLM members, `openai:gpt-6-luna` with prompt `92061c13844e`, made 4,686 calls: 1.84M
+  input and 0.30M output tokens.
+- The `separate` arm is still the decision tree. RL ranks dish types, not restaurants.
+
+| | similar | conflict | restricted |
+| --- | ---: | ---: | ---: |
+| LLM members | fails 2, 3 | passes | passes |
+| oracle members | passes | fails 4 | passes |
+| questions: group / separate (LLM) | 20.0 / 54.1 | 20.0 / 53.3 | 20.0 / 50.1 |
+| regret per member: group | .042 | .035 | .023 |
+| separate / matched / most menus | .022 / .040 / .084 | .024 / .045 / .039 | .012 / .024 / .050 |
+| group − separate (95%) | +.020 [+.012, +.030] | +.011 [+.004, +.018] | +.011 [+.004, +.018] |
+| group − matched (95%) | +.001 [−.011, +.013] | −.010 [−.017, −.003] | −.001 [−.008, +.006] |
+| told-menu similarity: group / most menus | .895 / .839 | .811 / .773 | .860 / .825 |
+
+Findings:
+- **Criterion 1 passes in every situation.** The group asks 37–40% of the separate questions.
+- **`similar` misses its two criteria narrowly.** For criterion 2, its regret is .0201 above
+  `separate`, against a limit of .02. For criterion 3, it is .001 above `separate_matched`.
+- **In `conflict`, the shared question beats `separate_matched`.** With the same number of
+  questions it is better by −.010, with the interval entirely below 0. Every Iteration 4 LLM
+  interval contained 0.
+- **Why the group decided as it did** (LLM members):
+  - Every group asked all 4 rounds.
+  - Questions were chosen for their decision value in 52%, 70% and 81% of rounds
+    (`similar`, `conflict`, `restricted`), and otherwise for information.
+  - The true best restaurant's median rank under the group score fell over the rounds:
+    127 → 27.5 (`similar`), 36 → 30 (`conflict`) and 15 → 12 (`restricted`).
+  - Of the groups with regret above .02 (32, 26 and 21 of 48), all but one had a member
+    whose wanted menu was not among their 5 likeliest (`member_belief`).
+- **Members who do not answer (oracle members, `oracle-timeouts.json`).** Compared with
+  `group` on the same cases:
+  - one absent member in groups of 4 or more raises regret per member by .003, .004 and
+    .002;
+  - losing 20% of answers raises it by .003, .005 and .000.
+- `no_one_unhappy` did not raise the least satisfied member (`similar`: .903 against .910
+  for `balanced`).
+
+### v2 data: 2026-11-10 lunch
+
 Since 2026-11-11 the menus are the 11/10 lunch from a copy of the live server's food DB
 taken 2026-11-10 23:27 (release `local-hours-fab28cd3fe36`; kept outside Git): 244
 cafeteria menus at 22 restaurants and 6,227 general menus at 584 restaurants. The live
@@ -171,7 +220,7 @@ release also filters general menus by opening hours (4,227 at lunch); `main` doe
 yet. LLM members used `openai:gpt-6-luna`, prompt `45d1d4125724`, in every run. Later
 answer caches started from earlier runs', so only new questions were paid for.
 
-### Current engine: one shared question (2026-11-12)
+#### One shared question (2026-11-12)
 
 Judged by criteria 1–5 on cases frozen before any run
 (`group-2026-11-10-{cafeteria,general}-shared/`, seed 20261116): 12 groups per situation
@@ -239,7 +288,7 @@ and kept asking about restaurants. Every variant asked 4 rounds. `max_rounds` wa
 the per-member engine below: six rounds lowered general `similar` to .040 but at 48% of
 the separate questions, while `separate_matched` reached .034.
 
-### Earlier versions
+#### Earlier versions
 
 Each version's cases, answers and reports are in `engine_benchmark_results/`; the
 detailed tables are in this file's Git history. They have the faults fixed above:

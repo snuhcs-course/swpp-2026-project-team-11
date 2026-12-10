@@ -247,6 +247,75 @@ each) and $0.018 on OpenRouter. `--dry-run` prints an estimate, and `--limit` an
 
 ## Results
 
+### 2026-12-08 (v3): RL `personal.53.3` and the decision tree
+
+The setup:
+- 200 scenarios, 50 per situation, on the 2026-12-08 lunch and dinner menus, every area
+  (513 and 499 candidates).
+- Each engine played every scenario 3 times: 1,200 sessions.
+- Decision tree `preference`, no question limit. Simulated user `openai:gpt-6-luna`, prompt
+  `92061c13844e`: 7,714 calls, 3.83M input and 0.57M output tokens.
+- The plan, the scenarios and the thresholds were committed in `9542fd2`, before the run
+  ([PLAN.md](../../../engine_benchmark_results/v3-2026-12-08/PLAN.md)).
+- The run is valid: every scenario was played 3 times on each engine, with 0 engine errors
+  and 0 simulated-user errors.
+
+Full report: `engine_benchmark_results/v3-2026-12-08/report.md`. Its failure examples are
+in `10_decisions/examples.md`.
+
+| Situation | Questions / session, DT / RL | Median questions to the first proposal, DT / RL | First pick, DT / RL (RL − DT, 95%) | Success, DT / RL | Step p95, DT / RL |
+|---|---|---|---|---|---|
+| `in_menu` | 16.6 / 11.4 | 11 / 7 | 36.0% / 17.3% (−18.7 [−30.0, −8.7]) | 28.7% / 20.7% | 35 / 227 ms |
+| `multiple` | 15.7 / 10.9 | 9 / 6 | 14.7% / 10.0% (−4.7 [−13.3, +4.0]) | 18.7% / 8.7% | 35 / 227 ms |
+| `not_in_menu` | 16.1 / 10.3 | 10 / 7 | 27.3% / 24.0% (−3.3 [−12.7, +6.7]) | - | 35 / 228 ms |
+| `close_alternative` | 17.1 / 11.9 | 10 / 7 | 12.0% / 2.7% (−9.3 [−16.7, −2.7]) | 53.3% / 30.0% | 34 / 242 ms |
+
+Findings:
+
+- **RL reaches a proposal with about 30% fewer questions.**
+  - In every situation it asks 4.8–5.7 fewer questions per session than the decision tree,
+    and has 4.3–5.7 fewer interactions (p < 0.001 everywhere).
+  - It is the only engine that meets the 8-question budget before its first proposal (P3).
+    RL's median is 6–7 questions; the decision tree's is 9–11.
+- **Acceptance is comparable where the wanted dish is ambiguous or not served.**
+  - In `multiple` and `not_in_menu`, RL's first pick is not significantly different from
+    the decision tree's.
+  - When users accept, the accepted menu is as close to what they wanted with either
+    engine (difference 0.000 in `in_menu`).
+  - In `not_in_menu`, the simulated user accepts any dish that satisfies the same craving.
+    This situation comes closest to "propose something the user would like".
+- **Where one specific dish is wanted (`in_menu`, `close_alternative`), the decision tree's
+  longer questioning buys a higher first pick** (+18.7 and +9.3 points). There, the
+  simulated user accepts only "essentially the dish you have in mind", so the first pick
+  measures pinpointing one dish.
+- **Early "recommend now" picks are closer for RL.** This analysis was added after the
+  results and is not judged.
+  - After 0, 2 and 4 questions, RL's pick is closer to the wanted menu by +0.011 to +0.050
+    similarity.
+  - The 95% interval is above 0 in all 12 situation × question-count cells.
+  - Exact hits at that point are rare for both engines.
+- **Pass criteria (PLAN.md).**
+  - Neither engine meets P1 (first pick ≥ 50%), P2 or P4 (success ≥ 70%) in any judged
+    situation.
+  - RL meets P3 in all three; the decision tree in none. Both meet P5 (step p95 ≤ 1 s).
+  - The default-engine rule fixed before the run compares first picks only. Since RL's is
+    significantly lower in 2 of 3 judged situations, the rule points to the decision tree.
+- **Uncertain answers decide most failures.**
+  - With no blurred answers (high certainty), first pick in `in_menu` is 70.6% for the
+    decision tree and 39.2% for RL. With 15% blurred (medium), it is 25.5% and 7.8%.
+  - The simulated user's raw answers agree with the extracted features 87–99% of the time.
+  - Most rejected first proposals have no wanted menu in the engine's top 5, and no answer
+    contradicts its features (`wrong_belief_inference`: RL 67%, decision tree 40% in
+    `in_menu`).
+  - The pool is about five times the 2026-10-20 campus menu (104 dishes). After 8 answers
+    the wanted menu's median rank is about 20 for the decision tree and 36 for RL.
+- **RL's confidence does not predict acceptance.** Its most confident fifth of first
+  proposals was accepted 2.7% of the time in `in_menu`. It asks its highest-valued question
+  about 40% of the time, because it samples its questions, and opens with "korean" 93–98%
+  of the time.
+- **Limitation:** on 12/08 the live server had uncommitted edits in the decision tree
+  (`engine.py`, `planning.py`). The run used the committed decision tree. RL is unaffected.
+
 ### 2026-10-20
 
 100 scenarios on the 2026-10-20 lunch menu (104 dishes), both engines 3 times each (600
