@@ -162,7 +162,9 @@ the same way, so the comparison is fair: the same scenarios, the same simulated 
 same prompts asked one question at a time, the same blurring, the same verdict rule,
 and the same number of repeats per scenario (`--repeats`, default 3). The decision tree
 is deterministic, but the blurred answers change with the repeat; the RL policy samples its
-questions, so its sessions also differ from repeat to repeat. In the first full
+questions, so its sessions also differ from repeat to repeat. Its random generator is seeded
+from the scenario and the repeat (`session_seed`, recorded as `seed`), so a rerun takes the same
+paths and finds its answers in the cache. In the first full
 run, 3 instead of 5 LLM repeats would have widened the first pick's standard error by
 only 5% (most of it comes from sampling 100 scenarios).
 
@@ -222,7 +224,7 @@ Every table has one row per situation and engine.
 
 | # | Section | What it shows |
 |---|---|---|
-| 0 | Criteria | the pass criteria P1-P5 per engine and situation, the run's validity, and the default-engine rule (constants in `report.py`, fixed in PLAN.md before the run) |
+| 0 | Criteria | the pass criteria P1-P5 per engine and situation, the run's validity, and the default-engine rule (constants in `report.py`, fixed in PLAN.md before the run). Valid means every scenario × engine × repeat of the plan (`benchmark_engines --engines --repeats`) played exactly once, no engine error and at most 1% simulated-user errors; an invalid run gets no verdict and no default-engine recommendation |
 | 1 | Main metrics | questions / session, questions to accept, first pick (and exact), latency p50/p95, cost / session; also LLM sessions with and without a fallback |
 | 2 | Baselines | first pick (exact) against proposing without a question, a random dish and the other engine, as points and as a ratio, with a 95% interval; served situations only |
 | 3 | Situations | success, first pick, interactions, giving up, similarity, regret, rank by situation and certainty |
@@ -232,7 +234,7 @@ Every table has one row per situation and engine.
 | 7 | Recommend now | success and similarity after k questions |
 | 8 | Similarity | similarity of accepted and rejected proposals, for the not-served threshold |
 | 9 | User study | people's sessions on all three engines by situation and by self-reported certainty, satisfaction (1-5), the simulated user's agreement with people on answers and on the verdicts people gave |
-| 10 | Decisions | why the engines decided as they did (`decisions.py`): the wanted menu's rank after k answers, confidence at the first proposal against its acceptance, how questions were chosen, one cause per rejected first proposal (`CAUSES`, checked in order: forced, a feature twin, stopped early with the menu ranked 2-5, an answer contradicting the extracted features, the engine's own inference), the simulated user's answers against the features, and `examples.md` (the first two failures of each kind by scenario ID) |
+| 10 | Decisions | why the engines decided as they did (`decisions.py`): the wanted menu's rank after k answers, confidence at the first proposal against its acceptance, how questions were chosen, one cause per rejected first proposal (`CAUSES`, checked in order: forced, high mean feature similarity to a wanted menu, stopped early with the menu ranked 2-5, an answer contradicting the extracted features, the engine's own inference), the simulated user's answers against the features, and `examples.md` (the first two failures of each kind by scenario ID) |
 
 ## Cost
 
@@ -257,8 +259,11 @@ The setup:
   `92061c13844e`: 7,714 calls, 3.83M input and 0.57M output tokens.
 - The plan, the scenarios and the thresholds were committed in `9542fd2`, before the run
   ([PLAN.md](../../../engine_benchmark_results/v3-2026-12-08/PLAN.md)).
-- The run is valid: every scenario was played 3 times on each engine, with 0 engine errors
-  and 0 simulated-user errors.
+- The run is valid: each of the 1,200 planned scenario × engine × repeat sessions was played
+  once, with 0 engine errors and 0 simulated-user errors.
+- These RL sessions were played before RL was seeded per session: in 24 of the 200 scenarios its
+  first action differed between repeats. The report regenerates exactly from the saved traces;
+  a fresh rerun of RL would take new paths and ask the simulated user again.
 
 Full report: `engine_benchmark_results/v3-2026-12-08/report.md`. Its failure examples are
 in `10_decisions/examples.md`.

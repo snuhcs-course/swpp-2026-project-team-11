@@ -209,3 +209,24 @@ python manage.py benchmark_group --date 2026-12-08 --meal LU --area campus --are
   results were seen. The frozen cases use a different seed (20261210), and the group
   criteria were frozen in Iteration 4. No threshold here was set or changed after any
   result.
+
+## Notes after the PR review (2026-12-10)
+
+Added after the results, in answer to review comments on PR #88. The sections above are
+unchanged; no threshold, scenario or case was changed.
+- **Validity.** The check now compares the recorded scenario × engine × repeat keys with the
+  frozen plan (200 scenarios × 2 engines × 3 repeats). Before, it took the scenarios from
+  the sessions present, so a partial run could pass. An invalid run now gets no verdict and no
+  default-engine recommendation. This run has all 1,200 sessions, once each, so its verdicts
+  stand.
+- **`twin` is now `high_mean_similarity`.** The rule is unchanged: mean feature similarity
+  ≥ .95 over the 53 features. A mean can hide one distinguishing feature: in 32 of the 86
+  such failures, one feature differs by .5 or more from the closest wanted menu. The cause
+  therefore does not mean that no question could tell the two menus apart.
+- **RL replays.** "A rerun is reproducible" (Simulated user) holds for the simulated
+  user's answers and the decision tree, not for RL's paths. The `--seed` above builds the
+  scenarios. RL sampled its questions from an unseeded generator: in 24 of the 200
+  scenarios, its first action differed between repeats. The report regenerates exactly
+  from the saved traces (`sessions/sessions.jsonl`). A fresh run of RL would take new paths
+  and ask the simulated user again. Later runs seed RL per scenario and repeat, and record the
+  seed.
