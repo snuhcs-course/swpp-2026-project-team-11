@@ -1,0 +1,9 @@
+﻿situation,engine,questions,proposals,first questions,detail
+in_menu,decision_tree,2497,461,"korean 50%, chewy 50%",proposals: question_cost_exceeds_value 100.0%; questions using two-question lookahead 4.9%
+in_menu,rl,1704,597,"korean 97%, rice 2%, stewed 1%","asked the top-valued question 38.2%; asked a question valued <= its cost 24.6%; mean probability of the asked question 62.8%; mean probability of proposing, at its proposals 76.5%; proposals forced 6.2%"
+multiple,decision_tree,2356,582,"korean 50%, chewy 50%",proposals: question_cost_exceeds_value 100.0%; questions using two-question lookahead 6.5%
+multiple,rl,1639,648,"korean 93%, stewed 5%, chewy 1%","asked the top-valued question 39.2%; asked a question valued <= its cost 23.6%; mean probability of the asked question 61.3%; mean probability of proposing, at its proposals 75.8%; proposals forced 2.6%"
+not_in_menu,decision_tree,2409,510,"chewy 52%, korean 48%",proposals: question_cost_exceeds_value 100.0%; questions using two-question lookahead 4.9%
+not_in_menu,rl,1551,517,"korean 98%, stewed 2%","asked the top-valued question 41.6%; asked a question valued <= its cost 22.4%; mean probability of the asked question 64.7%; mean probability of proposing, at its proposals 78.0%; proposals forced 6.4%"
+close_alternative,decision_tree,2570,557,"korean 52%, chewy 48%",proposals: question_cost_exceeds_value 100.0%; questions using two-question lookahead 5.6%
+close_alternative,rl,1787,673,"korean 95%, stewed 4%, rice 1%","asked the top-valued question 41.4%; asked a question valued <= its cost 25.3%; mean probability of the asked question 63.0%; mean probability of proposing, at its proposals 77.2%; proposals forced 6.7%"

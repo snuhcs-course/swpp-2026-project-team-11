@@ -1,0 +1,9 @@
+﻿situation,engine,sessions,success,first pick,interactions,gave up,similarity,regret,rank
+in_menu,decision_tree,150,28.7%,36.0%,19.7,40.7%,0.971,0.029,0.990
+in_menu,rl,150,20.7%,17.3%,15.3,58.0%,0.970,0.030,0.990
+multiple,decision_tree,150,18.7%,14.7%,19.6,58.0%,0.964,0.036,0.977
+multiple,rl,150,8.7%,10.0%,15.2,70.7%,0.944,0.056,0.941
+not_in_menu,decision_tree,150,-,27.3%,19.5,46.7%,0.905,0.036,0.948
+not_in_menu,rl,150,-,24.0%,13.8,52.0%,0.892,0.043,0.921
+close_alternative,decision_tree,150,53.3%,12.0%,20.8,46.7%,1.000,0.000,1.000
+close_alternative,rl,150,30.0%,2.7%,16.4,70.0%,1.000,0.000,1.000

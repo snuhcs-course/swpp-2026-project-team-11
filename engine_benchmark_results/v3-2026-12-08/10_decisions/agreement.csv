@@ -1,0 +1,4 @@
+﻿situation,answers,yes expected,answered yes-like,no expected,answered no-like,answered doesn't matter
+in_menu,1213,301,97.3%,912,91.4%,1.1%
+not_in_menu,1153,299,96.3%,854,86.7%,0.1%
+close_alternative,1219,278,99.3%,941,88.9%,1.6%

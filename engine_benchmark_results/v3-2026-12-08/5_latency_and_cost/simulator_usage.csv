@@ -1,0 +1,9 @@
+﻿situation,engine,calls,input tokens,output tokens
+in_menu,decision_tree,1499,"685,741","95,525"
+in_menu,rl,582,"371,048","35,152"
+multiple,decision_tree,1577,"745,972","137,762"
+multiple,rl,689,"449,869","57,178"
+not_in_menu,decision_tree,1427,"678,068","109,374"
+not_in_menu,rl,550,"350,605","48,647"
+close_alternative,decision_tree,1171,"458,213","72,877"
+close_alternative,rl,219,"85,892","11,937"

@@ -1,0 +1,9 @@
+﻿situation,engine,P1 first pick,P2 points over no question / random [CI low],P3 median questions to first proposal,P4 success,P5 step p95 (ms),verdict
+in_menu,decision_tree,36.0% (FAIL),+14.7 [+6.0] / +14.5 [+5.8] (FAIL),11.0 (FAIL),28.7% (FAIL),34.7 (pass),FAIL
+in_menu,rl,17.3% (FAIL),+8.0 [+2.7] / +7.8 [+2.5] (FAIL),7.000 (pass),20.7% (FAIL),227.1 (pass),FAIL
+multiple,decision_tree,14.7% (FAIL),+0.7 [-5.3] / +2.2 [-0.5] (FAIL),9.000 (FAIL),18.7% (FAIL),34.7 (pass),FAIL
+multiple,rl,10.0% (FAIL),+2.0 [+0.0] / +1.5 [-0.5] (FAIL),6.000 (pass),8.7% (FAIL),227.1 (pass),FAIL
+not_in_menu,decision_tree,-,-,-,-,34.9 (pass),pass
+not_in_menu,rl,-,-,-,-,228.4 (pass),pass
+close_alternative,decision_tree,12.0% (FAIL),+12.0 [+5.3] / +11.8 [+5.1] (FAIL),10.0 (FAIL),53.3% (FAIL),33.6 (pass),FAIL
+close_alternative,rl,2.7% (FAIL),+2.7 [+0.7] / +2.5 [+0.5] (FAIL),7.000 (pass),30.0% (FAIL),241.9 (pass),FAIL

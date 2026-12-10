@@ -1,0 +1,9 @@
+﻿situation,engine,sessions,questions / session,questions to accept,first pick,first pick (exact),latency p50 (ms),latency p95 (ms),cost / session,first pick >= 50%
+in_menu,decision_tree,150,16.6,13.0,36.0%,14.7%,218.1,408.1,$0.00000,no
+in_menu,rl,150,11.4,9.540,17.3%,8.0%,"3,266.3","3,946.1",$0.00000,no
+multiple,decision_tree,150,15.7,13.0,14.7%,2.7%,261.2,408.2,$0.00000,no
+multiple,rl,150,10.9,8.977,10.0%,2.0%,"3,222.0","3,919.6",$0.00000,no
+not_in_menu,decision_tree,150,16.1,13.4,27.3%,-,229.6,381.9,$0.00000,no
+not_in_menu,rl,150,10.3,7.931,24.0%,-,"2,856.8","3,926.1",$0.00000,no
+close_alternative,decision_tree,150,17.1,14.2,12.0%,12.0%,203.1,359.5,$0.00000,no
+close_alternative,rl,150,11.9,10.5,2.7%,2.7%,"3,509.4","4,359.2",$0.00000,no

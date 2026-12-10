@@ -1,0 +1,25 @@
+﻿situation,engine,cause,failures,share,with a blurred answer
+in_menu,decision_tree,early_stop,14,14.6%,28.6%
+in_menu,decision_tree,twin,10,10.4%,70.0%
+in_menu,decision_tree,wrong_belief_conflict,34,35.4%,97.1%
+in_menu,decision_tree,wrong_belief_inference,38,39.6%,86.8%
+in_menu,rl,early_stop,16,12.9%,31.2%
+in_menu,rl,twin,2,1.6%,100.0%
+in_menu,rl,wrong_belief_conflict,23,18.5%,56.5%
+in_menu,rl,wrong_belief_inference,83,66.9%,67.5%
+multiple,decision_tree,early_stop,13,10.2%,15.4%
+multiple,decision_tree,twin,15,11.7%,46.7%
+multiple,decision_tree,wrong_belief_conflict,51,39.8%,68.6%
+multiple,decision_tree,wrong_belief_inference,49,38.3%,57.1%
+multiple,rl,early_stop,8,5.9%,37.5%
+multiple,rl,twin,6,4.4%,33.3%
+multiple,rl,wrong_belief_conflict,30,22.2%,60.0%
+multiple,rl,wrong_belief_inference,91,67.4%,51.6%
+close_alternative,decision_tree,early_stop,24,18.2%,29.2%
+close_alternative,decision_tree,twin,31,23.5%,48.4%
+close_alternative,decision_tree,wrong_belief_conflict,47,35.6%,76.6%
+close_alternative,decision_tree,wrong_belief_inference,30,22.7%,73.3%
+close_alternative,rl,early_stop,19,13.0%,21.1%
+close_alternative,rl,twin,22,15.1%,27.3%
+close_alternative,rl,wrong_belief_conflict,38,26.0%,65.8%
+close_alternative,rl,wrong_belief_inference,67,45.9%,53.7%
