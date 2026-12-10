@@ -14,7 +14,7 @@ from .policy import CHECKPOINT_SHA256, FEATURE_KEYS, MODEL_VERSION, prepare
 
 
 class RLEngine:
-    def __init__(self, candidates, *, max_questions=None, language="en"):
+    def __init__(self, candidates, *, max_questions=None, language="en", seed=None):
         candidates = list(candidates)
         ids = [food["food_id"] for food in candidates]
         if any(type(i) is not int or i <= 0 for i in ids) or len(set(ids)) != len(ids):
@@ -35,7 +35,7 @@ class RLEngine:
         self._max_questions = max_questions
         self._answers = np.full(len(FEATURE_KEYS), -1, dtype=np.int8)
         self._rejected = np.zeros(len(ids), dtype=bool)
-        self._rng = np.random.default_rng()
+        self._rng = np.random.default_rng(seed)
         self._rng_history = []
         self._events = []
         self._step = None

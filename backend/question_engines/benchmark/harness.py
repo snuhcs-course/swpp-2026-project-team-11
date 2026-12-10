@@ -20,7 +20,9 @@ each proposal with its verdict and how it was reached (judged_by: rule, simulato
 rule_only for a close alternative, person); at each step of the decision tree and the
 RL policy why it asked or proposed (explain: its ranking, where the wanted menu stands
 in it, the value of its questions); and each LLM engine call (latency, attempts,
-fallback reason, tokens, cost).
+fallback reason, tokens, cost). The RL engine samples its questions from a seed made
+from the scenario and the repeat (session_seed, recorded as `seed`), so a replay with
+the same answers takes the same path.
 
 A session ends when a proposal is accepted, after MAX_REJECTIONS rejected
 proposals ("gave_up"), when the engine has nothing left ("unavailable"), or on an
@@ -34,6 +36,8 @@ LLM calls count every attempt, retries included.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import time
 
 import numpy as np
@@ -81,12 +85,12 @@ class EngineFactory:
         self.schema = get_feature_schema()
         self.context = {"date": menu["date"], "meal": menu["meal"], "feature_version": menu["feature_version"]}
 
-    def build(self):
+    def build(self, seed=None):
         if self.engine == "decision_tree":
             return DecisionTreeEngine(self.menu["candidates"], self.schema, context=self.context,
                                       config=self.config | {"policy": settings.RECOMMEND_DT_POLICY})
         if self.engine == "rl":
-            return RLEngine(self.menu["candidates"], **self.config)
+            return RLEngine(self.menu["candidates"], **self.config, seed=seed)
         return LLMEngine(self.menu["candidates"], llm=self.llm, config=self.config)
 
     def restore(self, snapshot):
@@ -224,19 +228,25 @@ def _rl_state(engine, wanted, rejected):
     return state
 
 
+def session_seed(scenario_id, repeat) -> int:
+    """The RL engine's seed for one session: a replay of the scenario and repeat samples the same questions."""
+    digest = hashlib.sha256(json.dumps([scenario_id, repeat], ensure_ascii=False).encode()).digest()
+    return int.from_bytes(digest[:8], "big")
+
+
 def play(factory, scenario, user, repeat=0, anytime=ANYTIME) -> dict:
     """Run one session. `user` answers questions ({"answer", ...}) and judges proposals
     ({"accepted", "judged_by"}): SimulatedUser, HumanUser."""
     record = {"scenario": scenario["id"], "situation": scenario["situation"], "certainty": scenario["certainty"],
               "menu": scenario["menu"], "engine": factory.engine, "repeat": repeat, "outcome": None,
               "final_food_id": None, "first_guess_accepted": None, "first_guess_exact": None,
-              "questions": 0, "guesses": 0,
+              "questions": 0, "guesses": 0, "seed": session_seed(scenario["id"], repeat) if factory.engine == "rl" else None,
               "trace": [], "anytime": {}, "error": None, "error_source": None}
     clock, engine, branches = Clock(), None, []
     wanted = frozenset(food_id for target in scenario["targets"] for food_id in target["matches"])
     rejected = set()
     try:
-        engine = clock(factory.build)
+        engine = clock(factory.build, record["seed"])
         step = clock(engine.start)
         pending = set(anytime)
         for _ in range(MAX_STEPS):
