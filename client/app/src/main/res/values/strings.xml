@@ -190,7 +190,7 @@
     <string name="loading">Loading</string>
     <string name="error_server">Oops, something went wrong on the server. Shall we try again in a moment?</string>
     <string name="error_engine_unavailable">This way of asking isn’t available right now. Pick another one in Settings.</string>
-    <string name="error_area_llm">Away from the cafeterias I can’t ask with the LLM. Pick another way in Settings.</string>
+    <string name="error_area_llm">This option only works on campus. Select just Campus and try again.</string>
     <string name="error_session_settings">I can’t start with these choices. Please check what you picked.</string>
     <string name="error_session_lost">The recommendation got cut off. Shall we start over?</string>
 
