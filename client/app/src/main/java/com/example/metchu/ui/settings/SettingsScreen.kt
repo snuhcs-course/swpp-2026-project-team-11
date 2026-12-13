@@ -19,7 +19,6 @@ import com.example.metchu.R
 import com.example.metchu.data.model.Allergen
 import com.example.metchu.data.model.Engine
 import com.example.metchu.data.repository.Account
-import com.example.metchu.data.repository.engineAvailable
 import com.example.metchu.ui.account.Clearing
 import com.example.metchu.ui.account.SavedList
 import com.example.metchu.ui.common.CircleToggle
@@ -36,17 +35,24 @@ import com.example.metchu.ui.result.MapNotices
 import com.example.metchu.ui.theme.Type
 
 /** The settings' pages (Figma 02-settings); every one but [MAIN] goes back to it, but a saved [PLACE] to its list. */
-enum class SettingsPage { MAIN, LOGIN, ACCOUNT, BOOKMARKS, HISTORY, PLACE, ALLERGIES, LANGUAGE, DEVELOPER }
+enum class SettingsPage { MAIN, LOGIN, ACCOUNT, BOOKMARKS, HISTORY, PLACE, ALLERGIES, RECOMMENDATION, LANGUAGE, DEVELOPER }
 
 /**
  * The settings: the account (the login page for a guest, [onAccount]), a box of the saved lists,
- * one of the allergies, the location permission and the language (what is picked or allowed on
+ * one of the allergies, recommendation style, location permission and language (what is picked or allowed on
  * the right), NAVER's map notices ([MapNotices], the SDK's own screens) and the developer menu. Each row
  * opens its page with [onPage]; the location row asks for it, or opens the app's system settings once
  * Android will not ask again or to take it back.
  */
 @Composable
-fun SettingsScreen(account: Account?, allergies: List<Allergen>, onAccount: () -> Unit, onPage: (SettingsPage) -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(
+    account: Account?,
+    allergies: List<Allergen>,
+    engine: String,
+    onAccount: () -> Unit,
+    onPage: (SettingsPage) -> Unit,
+    onBack: () -> Unit
+) {
     val context = LocalContext.current
     Page(stringResource(R.string.settings), onBack) {
         ListBox {
@@ -67,6 +73,10 @@ fun SettingsScreen(account: Account?, allergies: List<Allergen>, onAccount: () -
                 value = if (allergies.isEmpty()) stringResource(R.string.allergies_none) else allergies.map { stringResource(it.label) }.joinToString(", "),
                 chevron = true
             ) { onPage(SettingsPage.ALLERGIES) }
+            ListRow(
+                stringResource(R.string.settings_recommendation), Modifier.testTag("settingsRecommendation"),
+                value = stringResource(recommendationStyleLabel(engine)), chevron = true
+            ) { onPage(SettingsPage.RECOMMENDATION) }
             val location = rememberLocationPermission()
             ListRow(
                 stringResource(R.string.settings_location), Modifier.testTag("settingsLocation"),
@@ -123,21 +133,35 @@ fun LanguageSettingsScreen(onBack: () -> Unit) {
     }
 }
 
-private val Engines = listOf(
-    Engine.DECISION_TREE to R.string.engine_decision_tree,
-    Engine.RL to R.string.engine_rl,
-    Engine.LLM to R.string.engine_llm
-)
+private fun recommendationStyleLabel(engine: String): Int =
+    if (engine == Engine.RL) R.string.recommendation_quick else R.string.recommendation_default
+
+@Composable
+fun RecommendationSettingsScreen(engine: String, onEngine: (String) -> Unit, onBack: () -> Unit) {
+    Page(stringResource(R.string.settings_recommendation), onBack) {
+        ListBox {
+            ListRow(
+                stringResource(recommendationStyleLabel(Engine.DECISION_TREE)),
+                Modifier.testTag("engine_${Engine.DECISION_TREE}"),
+                detail = stringResource(R.string.recommendation_default_detail),
+                checked = engine == Engine.DECISION_TREE
+            ) { onEngine(Engine.DECISION_TREE) }
+            ListRow(
+                stringResource(recommendationStyleLabel(Engine.RL)),
+                Modifier.testTag("engine_${Engine.RL}"),
+                detail = stringResource(R.string.recommendation_quick_detail),
+                checked = engine == Engine.RL, divider = false
+            ) { onEngine(Engine.RL) }
+        }
+    }
+}
 
 /**
- * For the team: which engine asks the questions (one that is off now shows so and cannot be
- * picked), and starting over. [onReset] takes the app back to its first launch. Clearing the
+ * For the team: [onReset] takes the app back to its first launch. Clearing the
  * account's lists needs an account ([signedIn]); each row then says how it went ([cleared]).
  */
 @Composable
 fun DeveloperScreen(
-    engine: String,
-    onEngine: (String) -> Unit,
     signedIn: Boolean,
     cleared: Map<SavedList, Clearing>,
     onClear: (SavedList) -> Unit,
@@ -145,16 +169,6 @@ fun DeveloperScreen(
     onBack: () -> Unit
 ) {
     Page(stringResource(R.string.settings_developer), onBack) {
-        ListBox {
-            Engines.forEachIndexed { i, (id, label) ->
-                val available = engineAvailable(id)
-                ListRow(
-                    stringResource(label), Modifier.testTag("engine_$id"),
-                    value = if (available) null else stringResource(R.string.engine_unavailable),
-                    checked = available && id == engine, enabled = available, divider = i < Engines.lastIndex
-                ) { onEngine(id) }
-            }
-        }
         ListBox {
             ListRow(stringResource(R.string.dev_reset), Modifier.testTag("resetApp"), onClick = onReset)
             ClearRow(R.string.dev_clear_bookmarks, cleared[SavedList.BOOKMARKS], signedIn, Modifier.testTag("clearBookmarks"), divider = true) {

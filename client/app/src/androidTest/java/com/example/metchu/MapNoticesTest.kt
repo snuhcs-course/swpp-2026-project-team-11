@@ -7,6 +7,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.example.metchu.data.model.Engine
 import com.example.metchu.ui.result.plainOptions
 import com.example.metchu.ui.settings.SettingsScreen
 import com.naver.maps.map.NaverMapOptions
@@ -31,7 +32,9 @@ class MapNoticesTest {
 
     @Test
     fun theSettingsRowsOpenTheSdksLegalNoticeAndLicences() {
-        compose.setContent { SettingsScreen(null, emptyList(), onAccount = {}, onPage = {}, onBack = {}) }
+        compose.setContent {
+            SettingsScreen(null, emptyList(), Engine.DECISION_TREE, onAccount = {}, onPage = {}, onBack = {})
+        }
         for (screen in listOf(LegalNoticeActivity::class.java, OpenSourceLicenseActivity::class.java)) {
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             val opened = instrumentation.addMonitor(screen.name, Instrumentation.ActivityResult(0, null), true)

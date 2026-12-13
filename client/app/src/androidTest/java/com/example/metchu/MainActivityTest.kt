@@ -239,7 +239,7 @@ class MainActivityTest {
             pickMeal(meal)
             api.reply(question)
             tap("start")
-            assertEquals("create $code rl @campus,snu_station,nakseongdae en", api.calls.last())
+            assertEquals("create $code decision_tree @campus,snu_station,nakseongdae en", api.calls.last())
             tap("back")
         }
     }
@@ -253,7 +253,7 @@ class MainActivityTest {
         tap("back")
         api.reply(question)
         tap("start")
-        assertEquals("create ${other.code} rl @campus,snu_station,nakseongdae en", api.calls.last())
+        assertEquals("create ${other.code} decision_tree @campus,snu_station,nakseongdae en", api.calls.last())
     }
 
     @Test
@@ -375,7 +375,7 @@ class MainActivityTest {
         pickMeal(R.string.meal_lunch)
         api.reply(question)
         tap("start")
-        assertEquals("create LU rl @campus,snu_station,nakseongdae egg,pine_nut en", api.calls.last())
+        assertEquals("create LU decision_tree @campus,snu_station,nakseongdae egg,pine_nut en", api.calls.last())
 
         // Done, so the next launch goes straight home.
         relaunch()
@@ -472,7 +472,7 @@ class MainActivityTest {
 
     @Test
     fun resettingTheAppStartsTheFirstLaunchAgainStillSignedIn() {
-        SettingsStore(context).engine = Engine.DECISION_TREE
+        SettingsStore(context).engine = Engine.RL
         AllergyStore(context).allergies = listOf(Allergen.MILK)
         relaunch()
         tap("settings")
@@ -483,7 +483,7 @@ class MainActivityTest {
         if (context.hasLocationPermission()) comeBack()
         compose.onNodeWithText(text(R.string.intro_start)).assertIsDisplayed()
         assertEquals(Setup.GREETING, SettingsStore(context).setup)
-        assertEquals(Engine.RL, SettingsStore(context).engine)
+        assertEquals(Engine.DECISION_TREE, SettingsStore(context).engine)
         assertEquals(emptyList<Allergen>(), AllergyStore(context).allergies)
         assertEquals(listOf("login metchu_user"), authApi.calls)
     }
@@ -507,15 +507,17 @@ class MainActivityTest {
         pickMeal(R.string.meal_lunch)
         api.reply(question)
         tap("start")
-        assertEquals("create LU rl @campus,snu_station,nakseongdae milk en", api.calls.last())
+        assertEquals("create LU decision_tree @campus,snu_station,nakseongdae milk en", api.calls.last())
     }
 
     @Test
-    fun theLlmEngineCannotBeChosen() {
+    fun recommendationStyleShowsTheDefaultAndQuickChoices() {
         tap("settings")
-        tap("settingsDeveloper")
-        compose.onNodeWithTag("engine_llm").performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithTag("engine_rl").assertIsSelected()
+        compose.onNodeWithTag("settingsRecommendation").assert(hasText(text(R.string.recommendation_default)))
+        tap("settingsRecommendation")
+        compose.onNodeWithTag("engine_decision_tree").assertIsSelected()
+        compose.onNodeWithTag("engine_rl").assert(!isSelected())
+        compose.onNodeWithTag("engine_llm").assertDoesNotExist()
     }
 
     /** The language is the app's, not the test's: it is switched back the same way before the test ends. */
@@ -550,15 +552,29 @@ class MainActivityTest {
     }
 
     @Test
-    fun aSavedLlmChoiceRunsRlAfterRelaunch() {
+    fun aSavedLlmChoiceRunsTheDefaultAfterRelaunch() {
         SettingsStore(context).engine = Engine.LLM
         relaunch()
         tap("settings")
-        tap("settingsDeveloper")
-        compose.onNodeWithTag("engine_rl").performScrollTo().assertIsSelected()
-        compose.onNodeWithTag("engine_llm").assert(!isSelected())
+        tap("settingsRecommendation")
+        compose.onNodeWithTag("engine_decision_tree").assertIsSelected()
         tap("back")
         tap("back")
+        pickMeal(R.string.meal_lunch)
+        api.reply(question)
+        tap("start")
+        assertEquals("create LU decision_tree @campus,snu_station,nakseongdae en", api.calls.last())
+    }
+
+    @Test
+    fun quickPicksChosenInTheSettingsSurviveRelaunch() {
+        tap("settings")
+        tap("settingsRecommendation")
+        tap("engine_rl")
+        tap("back")
+        compose.onNodeWithTag("settingsRecommendation").assert(hasText(text(R.string.recommendation_quick)))
+        tap("back")
+        relaunch()
         pickMeal(R.string.meal_lunch)
         api.reply(Fixtures.state("question_rl"))
         tap("start")
@@ -567,9 +583,11 @@ class MainActivityTest {
 
     @Test
     fun theDecisionTreeChosenInTheSettingsSurvivesRelaunch() {
+        SettingsStore(context).engine = Engine.RL
+        relaunch()
         tap("settings")
-        tap("settingsDeveloper")
-        compose.onNodeWithTag("engine_decision_tree").performScrollTo().performClick()
+        tap("settingsRecommendation")
+        tap("engine_decision_tree")
         tap("back")
         tap("back")
         relaunch()
