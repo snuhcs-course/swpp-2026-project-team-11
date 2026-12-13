@@ -81,6 +81,7 @@ fun setupStep(to: Setup, from: Setup, locationAllowed: Boolean): Setup = when {
     else -> Setup.MY_LOCATION.previous
 }
 
+/** Keep an explicit Quick picks choice. Missing and legacy LLM choices use the default decision tree. */
 fun usableEngine(stored: String?): String = if (stored == Engine.RL) Engine.RL else Engine.DECISION_TREE
 
 /** The filter's and settings' choices and the first launch's progress, kept on this device between launches. */

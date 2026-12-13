@@ -2,11 +2,11 @@
 
 Which question engine should the app ship? The engines play the same scenarios
 against a simulated user, and people play some sessions by hand (the user study)
-to check the simulation. Benchmarks are experiments that inform this choice; the
-pytest tests check that the benchmark code works. Since `v3-2026-12-08` the engines
-are the app's: the RL policy (the default) and the decision tree (selectable in
-Settings). The LLM engine, switched off in the app, can still be played
-(`--engines decision_tree,llm`), as in the 2026-10-20 run.
+to check the simulation. The `v3-2026-12-08` benchmark compares the two personal
+recommendation styles in **Settings → Recommendation style**. **Default** uses
+the decision tree and **Quick picks** uses the RL policy. The December beta build
+used RL by default. The benchmark also supports the LLM engine via
+`--engines decision_tree,llm`, as in the 2026-10-20 run.
 
 **Main metrics, per situation and engine:** questions per session, first-pick
 acceptance rate, latency per session and cost per session. The goal is a first pick

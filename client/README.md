@@ -596,7 +596,7 @@ Errors are `{"error": {"code", "message"}}`:
 | Status | `code` | Meaning |
 | --- | --- | --- |
 | 400 | `invalid_request` | Invalid request fields. A rejected start request stays on the filter so the user can change settings, including when an older server does not recognize RL. |
-| 400 | `area_llm_unsupported` | The LLM engine with any area besides campus. The app says to change the engine in Settings and offers no retry |
+| 400 | `area_llm_unsupported` | For compatibility, this response to a legacy LLM request prompts the user to select Campus only. Both current styles support every area. |
 | 404 | `session_not_found` | Unknown session; the app returns to the filter |
 | 409 | `stale_step` | The question or guess is no longer current. The body also carries `state`, and the app redraws from it |
 | 503 | `engine_unavailable` | The selected engine is unavailable (for example missing LLM configuration or invalid stored features for RL). The app stays on the filter and offers no retry |
